@@ -458,6 +458,14 @@ export default function App() {
           </button>
           <button
             type="button"
+            className={`top-button ${mapOpen ? 'is-on' : ''}`}
+            onClick={() => { setMapOpen(true); setOverheadOpen(false); }}
+            title="Carte plein écran (V)"
+          >
+            CARTE
+          </button>
+          <button
+            type="button"
             className={`top-button ${overheadOpen ? 'is-on' : ''}`}
             onClick={() => { setOverheadOpen(true); setMapOpen(false); }}
             title="Panneau overhead (O)"
