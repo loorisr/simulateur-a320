@@ -192,6 +192,12 @@ function setupCruise(s: SimState): void {
   s.fcu.spdManaged = true;
   s.fcu.hdgManaged = true;
   s.fcu.hdg = roundTo(course - s.magVarDeg, 1);
+  s.systems.press.mode = 'AUTO';
+  s.systems.press.cabinAltFt = 7000;
+  s.systems.press.targetCabinAltFt = 7000;
+  s.systems.press.deltaPsi = 8.96;
+  s.systems.press.outflow = 0.6;
+  s.systems.press.warning = false;
   s.phase = 'CRUISE';
   s.mcduMessage = 'CROISIÈRE — AP1 / NAV / ALT';
   s.mcduMessageAt = s.startedAt;

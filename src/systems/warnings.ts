@@ -12,21 +12,45 @@ export function collectWarnings(s: SimState): EcamWarning[] {
   if (s.time < s.systems.warnings.fireTestUntil) add('FIRE TEST', 'warning', 'FIRE');
   if (!s.systems.electrical.acBusPowered) add('AC BUS OFF', 'warning', 'ELEC');
   if (!s.systems.electrical.dcBusPowered) add('DC BUS OFF', 'warning', 'ELEC');
-  if (s.systems.press.warning) add('CABIN ALT', 'warning', 'PRESS');
+  s.engines.forEach((eng, i) => {
+    if (eng.running && !(i === 0 ? s.systems.electrical.gen1 : s.systems.electrical.gen2)) {
+      add(`GEN ${i + 1} OFF`, 'caution', 'ELEC');
+    }
+  });
+  if (s.systems.press.cabinAltFt > 9550) add('CABIN ALT HIGH', 'warning', 'PRESS');
+  if (s.systems.press.deltaPsi > 9.5) add('DELTA P HIGH', 'warning', 'PRESS');
   if (s.autolandWarning) add('AUTOLAND', 'warning', 'AUTO FLT');
   if (s.alerts.stall) add('STALL', 'warning', 'F/CTL');
-  if (s.systems.hyd.green.pressurePsi < 1000) add('HYD GREEN LO', 'caution', 'HYD');
-  if (s.systems.hyd.blue.pressurePsi < 1000) add('HYD BLUE LO', 'caution', 'HYD');
-  if (s.systems.hyd.yellow.pressurePsi < 1000) add('HYD YELLOW LO', 'caution', 'HYD');
+  for (const [name, circuit] of [
+    ['GREEN', s.systems.hyd.green],
+    ['BLUE', s.systems.hyd.blue],
+    ['YELLOW', s.systems.hyd.yellow],
+  ] as const) {
+    if (circuit.pressurePsi < 1000) add(`HYD ${name} LO`, 'caution', 'HYD');
+    if (circuit.pumpOn && circuit.pressurePsi < 1000) add(`HYD ${name} PUMP`, 'caution', 'HYD');
+    if (circuit.reservoirPct < 30) add(`HYD ${name} RSVR LO`, 'caution', 'HYD');
+  }
   if (s.systems.hyd.brakeHot) add('BRAKE HOT', 'caution', 'BRK');
   if (s.systems.apu.fault) add('APU FAULT', 'caution', 'APU');
+  if (s.engines[0].running && s.systems.air.pack1 && !s.onGround && s.systems.electrical.acBusPowered && !s.systems.air.supply) {
+    add('PACK 1 FAULT', 'caution', 'AIR');
+  }
+  if (s.engines[1].running && s.systems.air.pack2 && !s.onGround && s.systems.electrical.acBusPowered && !s.systems.air.supply) {
+    add('PACK 2 FAULT', 'caution', 'AIR');
+  }
   if (s.fuelKg < 1500) add('FUEL LOW', 'caution', 'FUEL');
+  if (Math.abs(s.systems.fuel.innerLeftKg - s.systems.fuel.innerRightKg) > 1500) {
+    add('FUEL IMBALANCE', 'caution', 'FUEL');
+  }
   if (s.systems.fuel.lowPressure && s.engines.some((e) => e.running)) add('FUEL LO PR', 'caution', 'FUEL');
   if (s.alerts.speedLow) add('SPEED LOW', 'caution', 'F/CTL');
   s.engines.forEach((eng, i) => {
     if (eng.running && eng.oilPressurePsi < 20) {
       add(`ENG ${i + 1} OIL LO PR`, 'caution', 'ENG');
     }
+    if (eng.running && eng.egtC > 900) add(`ENG ${i + 1} EGT HIGH`, 'caution', 'ENG');
+    if (eng.running && eng.oilTempC > 150) add(`ENG ${i + 1} OIL HOT`, 'caution', 'ENG');
+    if (eng.running && eng.vibration > 0.8) add(`ENG ${i + 1} VIB HIGH`, 'caution', 'ENG');
   });
   if (adirsAligning(s)) add('ADIRS ALIGN', 'advisory', 'NAV');
   s.systems.failures.engineFire.forEach((fire, i) => {

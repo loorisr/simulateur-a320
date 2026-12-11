@@ -41,7 +41,7 @@ Navigateurs conseillés : Chrome, Firefox ou Edge récents (Web Worker, Web Audi
 | **3. Cockpit** | Overhead A320, E/WD enrichi + 13 pages SD avec synoptiques, avion froid | ✅ |
 | **4. Carburant et moteurs** | Réservoirs, pompes, X FEED, démarrage APU, N2/EGT, huile, MCDU INIT B/FUEL PRED | ✅ |
 | **5. Air et cabine** | Packs, vannes/sorties pack, 3 zones, pressurisation, ECAM COND/PRESS | ✅ |
-| **6. Hydraulique et alertes** | Circuits green/blue/yellow, PTU, freins, feux, feu moteur/cargo smoke, MASTER WARN/CAUT | 🟡 exhaustivité des pannes encore partielle |
+| **6. Hydraulique et alertes** | Circuits green/blue/yellow, PTU, freins, feux, feu/fumée, MASTER WARN/CAUT, inventaire d’alertes des systèmes simulés | ✅ |
 | **7. Vol complet** | Scénario LFBO→LFPG, check-list 43 items, vol automatisé froid → arrêt moteurs | ✅ |
 
 Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion froid — parking LFBO** est ajouté : batteries coupées, APU arrêtée, écrans noirs. Ouvrir **OVHD (O)**, mettre BAT 1/2 et EXT PWR sous tension, démarrer l’APU, puis APU GEN ; les ADIRS s’alignent en 30 s.
@@ -62,12 +62,13 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 10. **Deux moteurs** : N1/N2/EGT/débit/poussée indépendants, consommation carburant, masse = ZFW + carburant, panne sèche.
 11. **UI** : MCDU, FCU et barre de commandes mémorisés ; la carte Leaflet est chargée en différé.
 
-**Tests : 98 tests passent**, dont :
+**Tests : 108 tests passent**, dont :
 - **20 ILS sans vent** : toucher entre −60 et −240 ft/min, écart < 5 m, 300–900 m après le seuil, arrêt sur piste.
 - **20 ILS × vent de face 30 kt, travers 20 kt, arrière 10 kt** : mêmes critères.
 - décollage, AP/NAV/ALT, moteurs/carburant, QNH, Mach, CAT 3, relief, vent au sol.
 - **vol complet LFBO → LFPG** : avion froid, APU, deux moteurs, décollage, croisière, descente, LOC/G/S, autoland, inverseurs, roulage et arrêt moteurs ;
 - **SID/STAR** : construction, insertion sans doublon, séquencement des branches, caps et sélection MCDU ;
+- **inventaire des alertes** : déclenchement/résolution GEN, moteurs, hydraulique, pressurisation, packs et carburant ;
 - banc headless mesuré à **> 1 400× le temps réel**.
 
 ---
@@ -118,6 +119,20 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 - Tests : `tests/emergency.test.ts` couvre armement, déploiement, refus en vol/porte ouverte et commande EVAC.
 
 
+## Inventaire des alertes (systèmes simulés)
+
+- **ELEC** : AC BUS OFF, DC BUS OFF, GEN 1 OFF, GEN 2 OFF.
+- **ENG** : ENG 1/2 FIRE, EGT HIGH, OIL LO PR, OIL HOT, VIB HIGH.
+- **APU** : APU FIRE, APU FAULT.
+- **HYD** : GREEN/BLUE/YELLOW LO, PUMP, RSVR LO, BRAKE HOT.
+- **PRESS** : CABIN ALT HIGH, DELTA P HIGH.
+- **AIR** : PACK 1/2 FAULT.
+- **FUEL** : FUEL LOW, FUEL LO PR, FUEL IMBALANCE.
+- **F/CTL** : STALL, SPEED LOW, AUTOLAND.
+- **DOOR/CARGO** : DOOR OPEN, CARGO FWD/AFT SMOKE, glissières/EVAC.
+- **NAV** : ADIRS ALIGN ; **FIRE** : FIRE TEST.
+- Tests : `tests/alerts.test.ts` couvre chaque famille, le MASTER CAUT/WARN et la résolution des alertes.
+
 ## Phase 6 — hydraulique, freins, feux et MASTER WARN/CAUT
 
 - **Circuits hydrauliques** green/blue/yellow : pompes, pression 3 000 PSI, réservoirs, PTU.
@@ -127,7 +142,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 - **FIRE TEST** : déclenche réellement un warning temporaire.
 - **MASTER WARN / MASTER CAUT** : bandeau cliquable, alarmes sonores, acquittement ; réarmement sur nouvelle alerte.
 - **ECAM HYD** : pressions, pompes, PTU, freins, température.
-- **Alertes ECAM centralisées** : AC/DC, faisceau HYD, freins, cabine, APU, carburant, ADIRS, FIRE TEST, DOOR OPEN, pression d’huile moteur basse, **ENG FIRE**, **APU FIRE**, **CARGO SMOKE**, glissières/EVAC.
+- **Alertes ECAM centralisées** : AC/DC, GEN 1/2 OFF, HYD LO/PUMP/RSVR, BRAKE HOT, CABIN ALT HIGH, DELTA P HIGH, PACK 1/2 FAULT, FUEL LOW/LO PR/IMBALANCE, ENG FIRE/EGT HIGH/OIL LO PR/OIL HOT/VIB HIGH, APU FIRE/FAULT, CARGO SMOKE, DOOR OPEN, ADIRS ALIGN, AUTOLAND, STALL, SPEED LOW.
 
 ## Phase 5 — air conditionné et pressurisation
 
@@ -268,7 +283,7 @@ Le moteur de simulation est **indépendant du navigateur** (`src/sim/simulation.
 `src/navdata/data.ts` est généré depuis **OurAirports** (domaine public) par `scripts/build-navdata.mjs`. Les **fréquences ILS sont fictives/démonstration**, sans effet sur la validité du guidage.
 
 Limites actuelles :
-- alertes ECAM : feux moteur/APU, fumée cargo et suppression halon simulés, mais pas de liste exhaustive des pannes multiples ;
+- alertes ECAM : inventaire complet pour les systèmes simulés ; les pannes non modélisées (ELAC/SEC, anti-skid, etc.) restent hors périmètre ;
 - pages SD complètes visuellement, mais certaines valeurs restent simplifiées (synoptiques non interactifs) ;
 - page DOOR et glissières/EVAC simulées, mais sans évacuation 3D ni animation des toboggans ;
 - cockpit en CSS/SVG : disposition et synoptiques améliorés, sans rendu 3D ni photos propriétaires ;
