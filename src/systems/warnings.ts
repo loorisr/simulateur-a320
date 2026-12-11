@@ -43,6 +43,7 @@ export function collectWarnings(s: SimState): EcamWarning[] {
   }
   if (s.systems.hyd.brakeAccuPsi < 800) add('BRAKE ACCU LO', 'caution', 'BRK');
   if (s.systems.hyd.brakeHot) add('BRAKE HOT', 'caution', 'BRK');
+  if (!s.systems.hyd.antiSkid) add('ANTI SKID OFF', 'caution', 'BRK');
   if (s.systems.apu.fault) add('APU FAULT', 'caution', 'APU');
   if (s.systems.air.bleedLeakA) add('BLEED A LEAK', 'warning', 'AIR');
   if (s.systems.air.bleedLeakB) add('BLEED B LEAK', 'warning', 'AIR');

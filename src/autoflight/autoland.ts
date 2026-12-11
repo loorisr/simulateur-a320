@@ -147,11 +147,10 @@ export function autolandGroundSteer(s: SimState): number {
 }
 
 /** Automatic braking requested by the LO/MED/MAX selection. */
-export function autobrakeBrake(mode: AutobrakeMode, speedKt: number): number {
+export function autobrakeBrake(mode: AutobrakeMode, speedKt: number, friction = 1): number {
   if (mode === 'OFF' || speedKt < 3) return 0;
-  if (mode === 'LO') return 0.32;
-  if (mode === 'MED') return 0.56;
-  return 0.85;
+  const base = mode === 'LO' ? 0.32 : mode === 'MED' ? 0.56 : 0.85;
+  return base * friction;
 }
 
 export function autolandCapability(

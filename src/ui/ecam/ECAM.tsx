@@ -97,6 +97,7 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
   if (e.loadShedActive) memos.push({ text: 'LOAD SHED', tone: 'warn' });
   if (state.systems.warnings.emerCancActive) memos.push({ text: 'EMER CANC', tone: 'warn' });
   if (state.holdActive && state.holdIdent) memos.push({ text: `HOLD ${state.holdIdent}`, tone: 'warn' });
+  if (state.runwayCond === 'CONTAMINATED') memos.push({ text: 'RWY CONTAMINATED', tone: 'warn' });
   if (state.tawsAlert) memos.push({ text: state.tawsAlert, tone: 'danger' });
   if (state.tcasAlert) memos.push({ text: state.tcasAlert, tone: state.tcasRaCmd ? 'danger' : 'warn' });
   if (state.tcasRaCmd) memos.push({ text: state.tcasRaCmd === 'CLIMB' ? 'RA CLIMB' : 'RA DESCEND', tone: 'danger' });

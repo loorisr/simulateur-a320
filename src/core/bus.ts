@@ -113,6 +113,8 @@ export interface HydraulicCircuit {
   leak: boolean;
 }
 
+export type RunwayCond = 'DRY' | 'WET' | 'CONTAMINATED';
+
 export interface HydraulicSystemState {
   green: HydraulicCircuit;
   blue: HydraulicCircuit;
@@ -123,6 +125,7 @@ export interface HydraulicSystemState {
   brakeTempC: number;
   brakeHot: boolean;
   brakeAccuPsi: number;
+  antiSkid: boolean;
 }
 
 export interface LightsState {
@@ -404,6 +407,8 @@ export interface SimState {
   reverserDeployed: boolean;
   brake: number; // 0..1
   parkingBrake: boolean;
+  tiller: number; // nosewheel tiller -1..1 (Q/E keys)
+  runwayCond: RunwayCond;
 
   // Autopilot / flight director
   fd: boolean;
@@ -679,6 +684,7 @@ export function createInitialState(): SimState {
         brakeTempC: 20,
         brakeHot: false,
         brakeAccuPsi: 3000,
+        antiSkid: true,
       },
       lights: {
         nav: false,
@@ -737,6 +743,8 @@ export function createInitialState(): SimState {
     reverserDeployed: false,
     brake: 0,
     parkingBrake: true,
+    tiller: 0,
+    runwayCond: 'DRY',
 
     fd: true,
     ap1: false,

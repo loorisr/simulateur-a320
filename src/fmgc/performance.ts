@@ -146,6 +146,22 @@ export function targetSpeed(s: SimState, managed: ManagedTarget): ManagedTarget 
   };
 }
 
+/** Estimated landing distance (m) for the EFB, including condition factors. */
+export function landingDistanceM(
+  weightKg: number,
+  headwindKt: number,
+  flaps: number,
+  cond: 'DRY' | 'WET' | 'CONTAMINATED',
+): number {
+  const wT = weightKg / 1000;
+  const base = 1450 + Math.max(0, wT - 60) * 12;
+  const flapAdd = [600, 350, 180, 60, 0][clamp(Math.round(flaps), 0, 4)];
+  const windFactor = headwindKt >= 0 ? Math.max(0.72, 1 - headwindKt * 0.008) : 1 - headwindKt * 0.012;
+  const condFactor = cond === 'WET' ? 1.3 : cond === 'CONTAMINATED' ? 1.8 : 1;
+  // 15 % operational margin included.
+  return Math.round((base + flapAdd) * windFactor * condFactor * 1.15);
+}
+
 /** Top-of-descent distance (3° rule, + deceleration). */
 export function todDistanceNm(currentAltFt: number, targetAltFt: number): number {
   const delta = Math.max(0, currentAltFt - targetAltFt);

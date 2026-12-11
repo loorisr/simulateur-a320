@@ -8,7 +8,7 @@ import type { SimCommand } from '../worker/protocol';
 import { stepEngines } from '../sim/engines';
 import { handleSystemControl, stepSystems } from '../systems';
 import { hydraulicPressureOk } from '../systems/hydraulic';
-import { stepFlightModel } from '../sim/flightModel';
+import { stepFlightModel, runwayFriction } from '../sim/flightModel';
 import { updateAdirs } from '../sim/adirs';
 import { updateRadioNav } from '../sim/radionav';
 import { DEFAULT_WEATHER, WEATHER_PRESETS, atisString, metarString, type Weather } from '../sim/weather';
@@ -57,6 +57,7 @@ let weather: Weather = {
   windSurface: { directionDeg: 275, speedKt: 8 },
 };
 let axes = { pitch: 0, roll: 0 };
+let tillerAxis = 0;
 let brakeAxis = 0;
 let manual = { vsFpm: 0, bankDeg: 0 };
 let wasOnGround = state.onGround;
@@ -345,7 +346,8 @@ function step(dt: number): void {
     state.brake = clamp(brakeAxis, 0, 1);
     if (state.autolandPhase === 'ROLL_OUT') {
       steerInput = autolandGroundSteer(state);
-      const autoBrake = autobrakeBrake(state.autobrake, state.iasKt);
+      const grip = runwayFriction(state.runwayCond);
+      const autoBrake = autobrakeBrake(state.autobrake, state.iasKt, grip);
       state.autobrakeActive = autoBrake > 0;
       state.brake = Math.max(state.brake, autoBrake);
       if (state.iasKt < 5) state.brake = 1;
@@ -359,6 +361,7 @@ function step(dt: number): void {
     pitchInput: axes.pitch,
     rollInput: axes.roll,
     steerInput,
+    tillerInput: tillerAxis,
   });
 
   updateAdirs(state, weather);
@@ -1039,6 +1042,22 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
       updateFmsState();
       break;
     }
+    case 'setRunwayCond': {
+      const cond = cmd.cond;
+      if (cond !== 'DRY' && cond !== 'WET' && cond !== 'CONTAMINATED') {
+        message('INVALID RWY COND');
+        break;
+      }
+      s.runwayCond = cond;
+      message(
+        cond === 'DRY'
+          ? 'RWY DRY — NORMAL BRAKING'
+          : cond === 'WET'
+            ? 'RWY WET — BRAKING REDUCED'
+            : 'RWY CONTAMINATED — BRAKING POOR',
+      );
+      break;
+    }
     case 'takeoffCalc': {
       const wT = s.grossWeightKg / 1000;
       const base = 118 + (wT - 55) * 1.9;
@@ -1211,6 +1230,8 @@ function handleCommand(cmd: SimCommand): void {
     case 'axis': {
       axes.pitch = clamp(cmd.pitch, -1, 1);
       axes.roll = clamp(cmd.roll, -1, 1);
+      tillerAxis = clamp(cmd.tiller ?? 0, -1, 1);
+      state.tiller = tillerAxis;
       if (
         Math.hypot(axes.pitch, axes.roll) > 0.55 &&
         (state.ap1 || state.ap2)
@@ -1301,6 +1322,7 @@ function handleCommand(cmd: SimCommand): void {
       } else if (cmd.action === 'reset') {
         state = createScenario(cmd.scenarioId ?? 'takeoff');
         axes = { pitch: 0, roll: 0 };
+        tillerAxis = 0;
         brakeAxis = 0;
         manual = { vsFpm: 0, bankDeg: 0 };
         athr.reset(state.n1);
@@ -1365,6 +1387,7 @@ export function resetSimulation(scenarioId = 'takeoff'): void {
 export function loadSimulationState(next: SimState): void {
   state = next;
   axes = { pitch: 0, roll: 0 };
+  tillerAxis = 0;
   brakeAxis = 0;
   manual = { vsFpm: 0, bankDeg: 0 };
   athr.reset(state.n1);

@@ -1,6 +1,6 @@
 /** Message protocol between the UI and the Web Worker. */
 
-import type { AutobrakeMode, SimState } from '../core/bus';
+import type { AutobrakeMode, RunwayCond, SimState } from '../core/bus';
 import type { SystemControl } from '../systems';
 import type { Weather } from '../sim/weather';
 
@@ -17,7 +17,7 @@ export type ApButton =
   | 'toga';
 
 export type SimCommand =
-  | { type: 'axis'; pitch: number; roll: number }
+  | { type: 'axis'; pitch: number; roll: number; tiller?: number }
   | { type: 'brake'; value: number }
   | { type: 'throttle'; value: number }
   | { type: 'fcu'; control: FcuControl; action: FcuAction; value?: number }
@@ -63,7 +63,8 @@ export type SimCommand =
         | 'setCostIndex'
         | 'setLoad'
         | 'setWeatherPreset'
-        | 'setFuelTotal';
+        | 'setFuelTotal'
+        | 'setRunwayCond';
       origin?: string;
       destination?: string;
       value?: number;
@@ -71,6 +72,7 @@ export type SimCommand =
       index?: number;
       altFt?: number | null;
       spdKt?: number | null;
+      cond?: RunwayCond;
       runway?: string | null;
       field?: 'v1' | 'vr' | 'v2' | 'flex' | 'vapp' | 'transAlt' | 'costIndex' | 'pax' | 'cargo' | 'cg';
       radio?: 'nav1' | 'nav2' | 'ils';

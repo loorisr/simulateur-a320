@@ -20,6 +20,8 @@ const KEYS = [
   ['V', 'Full-screen map (Leaflet)'],
   ['O', 'Overhead panel / systems'],
   ['K', 'Interactive full-flight checklist'],
+  ['C', 'Electronic flight bag (perf + QRH)'],
+  ['Q / E', 'Nosewheel tiller (on ground)'],
   ['P', 'Pause'],
   ['1 / 2 / 4 / 8', 'Simulation speed ×1, ×2, ×4, ×8'],
   ['Ctrl+S', 'Save progress to a file'],

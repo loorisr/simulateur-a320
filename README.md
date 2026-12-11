@@ -64,7 +64,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 10. **Deux moteurs** : N1/N2/EGT/débit/poussée indépendants, consommation carburant, masse = ZFW + carburant, panne sèche.
 11. **UI** : MCDU, FCU et barre de commandes mémorisés ; la carte Leaflet est chargée en différé.
 
-**Tests : 119 tests passent**, dont :
+**Tests : 140 tests passent**, dont :
 - **20 ILS sans vent** : toucher entre −60 et −240 ft/min, écart < 5 m, 300–900 m après le seuil, arrêt sur piste.
 - **20 ILS × vent de face 30 kt, travers 20 kt, arrière 10 kt** : mêmes critères.
 - décollage, AP/NAV/ALT, moteurs/carburant, QNH, Mach, CAT 3, relief, vent au sol.
@@ -76,6 +76,9 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 - **ECAM procédural** : CLR/RCL/STS/EMER CANC/T.O CONFIG, mémos T.O/LDG INHIBIT, limites N1/EGT, ILS CAT/GS ;
 - **FMGC** : HOLD, SEC F-PLN, missed approach, EFOB, METAR/ATIS, TAWS/TCAS ;
 - **sauvegarde** : snapshot fichier JSON, validation, restauration via `loadState` ;
+- **sol et freinage** : tiller Q/E, frein différentiel, anti-skid, pistes DRY/WET/CONTAMINATED, CLB/DES managés contraints ;
+- **EFB** : atterrissage requis/disponible, masse & centrage, QRH avec état live ;
+- **sonorisation** : cloche feu continue, cavalry répétée, chimes cabine, C-chord 1000 ft, TA/RA TCAS ;
 - **inventaire des alertes** : déclenchement/résolution GEN, moteurs, hydraulique, pressurisation, packs et carburant ;
 - banc headless mesuré à **> 1 400× le temps réel**.
 
@@ -170,7 +173,14 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 - **TCAS** : 3 intrus déterministes, TA/RA avec ordre CLIMB/DESCEND, alerte ECAM.
 - **Météo** : presets CAVOK/RAIN/CROSSWIND/STORM/WINTER, METAR et ATIS générés (affichés via PROG/MCDU).
 
-## Sauvegarde / chargement (fichier)
+## EFB et sol
+
+- **EFB** (touche C) : onglet LAND PERF (distance requise vs disponible selon GW, vent, volets et état de piste, avec marge et verdict), WEIGHT & BAL (PAX/cargo, CG et enveloppe), QRH (ENG FIRE, CARGO SMOKE, FUEL IMBALANCE, HYD LO, EMER ELEC, WINDSHEAR avec état live).
+- **Freinage réaliste** : anti-skid débrayable (overhead HYD, alerte ECAM), grip DRY 1 / WET 0,62 / CONTAMINATED 0,38 appliqué aux freins et à l’autobrake ; accumulateur conservé.
+- **Direction au sol** : palonnier (A/D, petit braquage) + **tiller Q/E** (grand braquage, pleine autorité à l’arrêt, évanoui à 60 kt) + frein différentiel (palonnier + freins).
+- **Montée/descente managées contraintes** : palier automatique aux contraintes ALT du point actif (< 25 NM) en CLB comme en DES.
+- **Aural** : cloche feu continue (coupée par EMER CANC), cavalry répétée sur AUTOLAND warning, chime cabine EVAC/caution, C-chord à 1000 ft de l’altitude, TA/RA TCAS.
+- Tests : `tests/groundEfb.test.ts` (grip, autobrake, anti-skid, tiller, différentiel, palier CLB, LDG, cloche feu).
 
 - Boutons **SAVE / LOAD** dans la barre supérieure : SAVE télécharge `a320-progress-<scénario>-<date>-<heure>.json` (état complet + météo), LOAD le relit après validation et restaure la simulation (`PROGRESS LOADED`).
 - Fichier invalide ou corrompu = message d’erreur propre, sans planter.
@@ -350,7 +360,7 @@ Limites actuelles :
 - cockpit en CSS/SVG : disposition et synoptiques améliorés, sans rendu 3D ni photos propriétaires ;
 - électrique : batteries 23 Ah avec décharge/recharge, onduleur statique et délestage simulés ; pas de délestage par bus individuel ;
 - phase 4/5/7 terminées : démarrage, huile, INIT B/FUEL PRED, packs détaillés, vol complet automatisé ;
-- MCDU : HOLD, SEC F-PLN et missed approach gérés côté simulation ; pas encore de pages MCDU dédiées ni de transitions SID/STAR sélectionnables ;
+- MCDU : HOLD, SEC F-PLN et missed approach gérés côté simulation **et** en pages dédiées ; contraintes ALT/SPD saisies en F-PLN et respectées en CLB/DES managés ; transitions SID/STAR insérables ; VOR/DME en brut (pas d’approche non-précision guidée) ;
 - TAWS/TCAS simplifiés d’entraînement (pas de base terrain ni de trafic réel) ;
 - SID/STAR de démonstration construites sur la base locale ; pas de procédures AIRAC officielles ni d’import CSV à chaud/IndexedDB ;
 - fréquences ILS publiées mais non maintenues NOTAM ;

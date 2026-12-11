@@ -42,6 +42,20 @@ export interface FlightModelCommand {
   rollInput: number;
   /** Ground steering imposed by the AP (ROLL OUT); takes priority over rollInput. */
   steerInput?: number;
+  /** Nosewheel tiller (-1..1); full authority at standstill, fading by 60 kt. */
+  tillerInput?: number;
+}
+
+/** Braking friction factor for the reported runway condition. */
+export function runwayFriction(cond: SimState['runwayCond']): number {
+  switch (cond) {
+    case 'WET':
+      return 0.62;
+    case 'CONTAMINATED':
+      return 0.38;
+    default:
+      return 1;
+  }
 }
 
 export function stepFlightModel(s: SimState, dt: number, cmd: FlightModelCommand): void {
@@ -92,9 +106,12 @@ function stepOnGround(
   const thrust = s.engines[0].thrustN + s.engines[1].thrustN;
   const rolling = s.parkingBrake ? weight * 0.5 : weight * A320.rollingFriction;
   const brakeFactor = s.systems.hyd.brakePressurePsi > 500 ? 1 : 0.05;
+  // Slippery runways and a failed/disconnected anti-skid degrade braking.
+  const grip =
+    runwayFriction(s.runwayCond) * (s.systems.hyd.antiSkid ? 1 : 0.75);
   const brakes = (s.parkingBrake
     ? weight * 0.55
-    : s.brake * weight * A320.brakeMax + s.spoilers * weight * 0.09) * brakeFactor;
+    : s.brake * weight * A320.brakeMax + s.spoilers * weight * 0.09) * brakeFactor * grip;
   const reverse =
     s.reverserDeployed && s.tasKt > 1 && s.engines.some((eng) => eng.running)
       ? weight * 0.16
@@ -115,14 +132,27 @@ function stepOnGround(
   s.trackTrueDeg = norm360(toDeg(Math.atan2(east, north)));
   s.trackMagDeg = norm360(s.trackTrueDeg - s.magVarDeg);
 
-  // Ground steering (nose wheel / rudder, simplified).
-  const steerInput = cmd.steerInput ?? cmd.rollInput;
-  const steerRate =
-    s.autolandPhase === 'ROLL_OUT'
-      ? clamp(10 - s.tasKt * 0.03, 3, 10)
-      : clamp(7 - s.tasKt * 0.035, 1.4, 7);
-  if (Math.abs(steerInput) > 0.05) {
-    s.hdgTrueDeg = norm360(s.hdgTrueDeg + steerInput * steerRate * dt);
+  // Ground steering: AP rollout has priority; otherwise the rudder pedals
+  // (small nosewheel deflection) blend with the tiller (large deflection at
+  // low speed). Pedals + brakes also give differential braking.
+  if (cmd.steerInput != null) {
+    const steerRate =
+      s.autolandPhase === 'ROLL_OUT'
+        ? clamp(10 - s.tasKt * 0.03, 3, 10)
+        : clamp(7 - s.tasKt * 0.035, 1.4, 7);
+    if (Math.abs(cmd.steerInput) > 0.05) {
+      s.hdgTrueDeg = norm360(s.hdgTrueDeg + cmd.steerInput * steerRate * dt);
+    }
+  } else {
+    const rudder = clamp(cmd.rollInput, -1, 1);
+    const tiller = clamp(cmd.tillerInput ?? 0, -1, 1);
+    const tillerAuth = clamp(1 - s.tasKt / 60, 0, 1);
+    const rudderRate = clamp(7 - s.tasKt * 0.035, 1.4, 7) * 0.35;
+    let yaw = rudder * rudderRate + tiller * 22 * tillerAuth;
+    if (s.brake > 0.1) yaw += rudder * s.brake * 9 * grip;
+    if (Math.abs(yaw) > 0.03) {
+      s.hdgTrueDeg = norm360(s.hdgTrueDeg + yaw * dt);
+    }
   }
 
   if (s.gsKt > 0.5) {

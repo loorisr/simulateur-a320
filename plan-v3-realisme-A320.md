@@ -83,9 +83,8 @@
 
 ## Reste à faire
 
-- **MCDU** : pages HOLD, SEC F-PLN, TAKEOFF (V1/VR/V2+FLEX calculés), METAR/ATIS ; édition des contraintes ALT/SPD par point ; transitions SID/STAR sélectionnables ; approches VOR/DME de base.
-- **Sons ECAM** : cloche feu continue, cavalry AP disconnect, chimes cabine, triple-click (synthèse WebAudio, sans asset).
-- **Sol/vol** : roulette avant séparée du palonnier, frein différentiel, piste contaminée, anti-skid.
+- **Sons ECAM** : volume global et coupure individuelle par alarme (actuellement un seul interrupteur SOUND).
+- **Sol/vol** : piste contaminée avec spray visuel, hydroplanage, usure freins/plaquettes persistante.
 - **Cockpit** : côté F/O (PFD 2 / ND 2), ISIS, EFIS VOR/ADF/TERRAIN.
 - **Training** : station instructeur (V1 cut, windshear, unreliable speed), débriefing/export vol CSV/KML, replay.
-- **Save/load** : raccourci clavier, slots multiples.
+- **Save/load** : slots multiples nommés.

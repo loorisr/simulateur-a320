@@ -24,6 +24,7 @@ import { ChecklistPanel } from './ui/ChecklistPanel';
 import { QuickOverhead } from './ui/QuickOverhead';
 import { PedestalAux } from './ui/PedestalAux';
 import { EvacuationView } from './ui/evacuation/EvacuationView';
+import { EfbOverlay } from './ui/Efb';
 import { createSnapshot, describeProgress, downloadSnapshot, readSnapshotFile } from './ui/progressSave';
 
 function utcClock(state: SimState): string {
@@ -126,6 +127,7 @@ export default function App() {
   const [overheadOpen, setOverheadOpen] = useState(false);
   const [checklistOpen, setChecklistOpen] = useState(false);
   const [evacViewOpen, setEvacViewOpen] = useState(false);
+  const [efbOpen, setEfbOpen] = useState(false);
   const [saveInfo, setSaveInfo] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const openHelp = useCallback(() => setHelpOpen(true), []);
@@ -134,7 +136,7 @@ export default function App() {
 
   const stateRef = useRef<SimState | null>(null);
   const keys = useRef(new Set<string>());
-  const axesRef = useRef({ pitch: 0, roll: 0 });
+  const axesRef = useRef({ pitch: 0, roll: 0, tiller: 0 });
   const helpRef = useRef(helpOpen);
   helpRef.current = helpOpen;
   const mapRef = useRef(mapOpen);
@@ -143,6 +145,8 @@ export default function App() {
   overheadRef.current = overheadOpen;
   const evacRef = useRef(evacViewOpen);
   evacRef.current = evacViewOpen;
+  const efbRef = useRef(efbOpen);
+  efbRef.current = efbOpen;
 
   useEffect(() => {
     stateRef.current = state;
@@ -168,9 +172,14 @@ export default function App() {
     const right = k.has('ArrowRight') || k.has('KeyD');
     const pitch = (up ? 1 : 0) - (down ? 1 : 0);
     const roll = (right ? 1 : 0) - (left ? 1 : 0);
-    if (pitch !== axesRef.current.pitch || roll !== axesRef.current.roll) {
-      axesRef.current = { pitch, roll };
-      send({ type: 'axis', pitch, roll });
+    const tiller = (k.has('KeyE') ? 1 : 0) - (k.has('KeyQ') ? 1 : 0);
+    if (
+      pitch !== axesRef.current.pitch ||
+      roll !== axesRef.current.roll ||
+      tiller !== axesRef.current.tiller
+    ) {
+      axesRef.current = { pitch, roll, tiller };
+      send({ type: 'axis', pitch, roll, tiller });
     }
   }, [send]);
 
@@ -271,6 +280,10 @@ export default function App() {
         handleSave();
         return;
       }
+      if (efbRef.current) {
+        if (code === 'Escape' || code === 'KeyC') setEfbOpen(false);
+        return;
+      }
       if (evacRef.current) {
         if (code === 'Escape') setEvacViewOpen(false);
         return;
@@ -291,7 +304,7 @@ export default function App() {
         e.preventDefault();
       }
 
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(code)) {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE'].includes(code)) {
         keys.current.add(code);
         flushAxes();
         return;
@@ -358,6 +371,9 @@ export default function App() {
         case 'KeyM':
           setMuted((m) => !m);
           break;
+        case 'KeyC':
+          setEfbOpen((v) => !v);
+          break;
         case 'Digit1':
           send({ type: 'sim', action: 'timeScale', value: 1 });
           break;
@@ -377,7 +393,7 @@ export default function App() {
 
     const onKeyUp = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return;
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(e.code)) {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE'].includes(e.code)) {
         keys.current.delete(e.code);
         flushAxes();
       }
@@ -386,8 +402,8 @@ export default function App() {
 
     const onBlur = () => {
       keys.current.clear();
-      axesRef.current = { pitch: 0, roll: 0 };
-      send({ type: 'axis', pitch: 0, roll: 0 });
+      axesRef.current = { pitch: 0, roll: 0, tiller: 0 };
+      send({ type: 'axis', pitch: 0, roll: 0, tiller: 0 });
       send({ type: 'brake', value: 0 });
     };
 
@@ -524,6 +540,14 @@ export default function App() {
             title="Flight checklist (K)"
           >
             CHK
+          </button>
+          <button
+            type="button"
+            className={`top-button ${efbOpen ? 'is-on' : ''}`}
+            onClick={() => setEfbOpen((v) => !v)}
+            title="Electronic flight bag (C)"
+          >
+            EFB
           </button>
           <button type="button" className="top-button" onClick={handleSave} title="Save progress to a file (Ctrl+S)">
             SAVE
@@ -700,6 +724,13 @@ export default function App() {
           state={state}
           onClose={() => setEvacViewOpen(false)}
           onToggleEvac={() => send({ type: 'system', control: 'evac' })}
+        />
+      )}
+      {efbOpen && (
+        <EfbOverlay
+          state={state}
+          send={send}
+          onClose={() => setEfbOpen(false)}
         />
       )}
       <HelpOverlay open={helpOpen} onClose={() => setHelpOpen(false)} />

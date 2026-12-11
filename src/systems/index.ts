@@ -62,6 +62,7 @@ export type SystemControl =
   | DoorControl
   | FireControl
   | EmergencyControl
+  | 'antiSkid'
   | 'fireTest'
   | 'masterWarnAck'
   | 'masterCautAck'
@@ -170,6 +171,12 @@ export function handleSystemControl(s: SimState, control: SystemControl): void {
     case 'ptu':
       handleHydraulicControl(s, control);
       break;
+    case 'antiSkid': {
+      const h = s.systems.hyd;
+      h.antiSkid = !h.antiSkid;
+      notice(s, h.antiSkid ? 'ANTI SKID ON' : 'ANTI SKID OFF — BRAKING DEGRADED');
+      break;
+    }
     case 'navLight':
     case 'beaconLight':
     case 'strobeLight':

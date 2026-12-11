@@ -122,6 +122,7 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
         { id: 'hydBlue', label: 'BLUE PUMP', on: hyd.blue.pumpOn, note: `${Math.round(hyd.blue.pressurePsi)} PSI${e.ratPowered ? ' RAT' : ''}` },
         { id: 'hydYellow', label: 'YELLOW PUMP', on: hyd.yellow.pumpOn, note: `${Math.round(hyd.yellow.pressurePsi)} PSI` },
         { id: 'ptu', label: 'PTU', on: hyd.ptuOn, note: hyd.ptuActive ? 'ACTIVE' : 'OFF', tone: 'amber' },
+        { id: 'antiSkid', label: 'ANTI SKID', on: hyd.antiSkid, note: hyd.antiSkid ? 'ON' : 'OFF — DEGRADE', tone: hyd.antiSkid ? undefined : 'amber' },
         { id: 'hydLeakGreen', label: 'LEAK G', on: hyd.green.leak, note: hyd.green.leak ? `LEAK ${Math.round(hyd.green.reservoirPct)}%` : 'SEALED', tone: 'amber' },
         { id: 'hydLeakBlue', label: 'LEAK B', on: hyd.blue.leak, note: hyd.blue.leak ? `LEAK ${Math.round(hyd.blue.reservoirPct)}%` : 'SEALED', tone: 'amber' },
         { id: 'hydLeakYellow', label: 'LEAK Y', on: hyd.yellow.leak, note: hyd.yellow.leak ? `LEAK ${Math.round(hyd.yellow.reservoirPct)}%` : 'SEALED', tone: 'amber' },

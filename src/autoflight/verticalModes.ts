@@ -39,16 +39,20 @@ export function stepVerticalGuidance(s: SimState, targetIasKt: number): Vertical
 
   const alt = s.baroAltFt;
   let altTarget = s.fcu.alt;
-  // Managed DES respects the active waypoint altitude constraint: do not
-  // descend through a constraint that sits above the FCU altitude.
+  // Managed vertical guidance respects the active waypoint altitude
+  // constraint when close: do not climb through a constraint below the FCU
+  // altitude, and do not descend through one above it.
   if (
     s.fcu.altManaged &&
-    mode === 'DES' &&
-    (s.phase === 'DESCENT' || s.phase === 'APPROACH') &&
+    (mode === 'DES' || mode === 'CLB') &&
+    (s.phase === 'CLIMB' || s.phase === 'DESCENT' || s.phase === 'APPROACH') &&
     s.nextWpDistNm < 25
   ) {
     const cstr = activeWaypoint(s.flightPlan)?.altConstraintFt;
-    if (cstr != null && cstr > altTarget + 100) altTarget = cstr;
+    if (cstr != null) {
+      if (mode === 'DES' && cstr > altTarget + 100) altTarget = cstr;
+      if (mode === 'CLB' && cstr < altTarget - 100) altTarget = cstr;
+    }
   }
   const error = altTarget - alt;
   const closingVs = s.vsFpm;

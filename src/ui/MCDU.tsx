@@ -723,6 +723,33 @@ function McduComponent({ state, send }: McduProps) {
       ]);
     }
     rows.push([
+      {
+        label: 'RWY DRY',
+        value: 'NORMAL',
+        active: state.runwayCond === 'DRY',
+        onLeft: () => send({ type: 'mcdu', action: 'setRunwayCond', cond: 'DRY' }),
+      },
+      {
+        label: 'RWY WET',
+        value: 'REDUCED',
+        active: state.runwayCond === 'WET',
+        onRight: () => send({ type: 'mcdu', action: 'setRunwayCond', cond: 'WET' }),
+      },
+    ]);
+    rows.push([
+      {
+        label: 'RWY CONTAM',
+        value: 'POOR',
+        active: state.runwayCond === 'CONTAMINATED',
+        onLeft: () => send({ type: 'mcdu', action: 'setRunwayCond', cond: 'CONTAMINATED' }),
+      },
+      {
+        label: 'RWY STATE',
+        value: state.runwayCond,
+        small: true,
+      },
+    ]);
+    rows.push([
       { label: 'PROG', value: 'BACK', onLeft: () => setPage('PROG') },
       { label: 'INIT', value: 'BACK', onRight: () => setPage('INIT') },
     ]);
@@ -1060,6 +1087,7 @@ const mcduSignature = (s: SimState): string =>
     s.radio.ilsRunway,
     s.holdIdent,
     s.holdActive,
+    s.runwayCond,
     s.secFlightPlan ? s.secFlightPlan.legs.map((l) => l.ident).join(',') : '',
     s.metar,
     s.weatherPreset,
