@@ -145,7 +145,6 @@ export default function App() {
 
   const evacActive = !!state?.systems.emergency.evacuationActive;
   const slidesDeployed = !!state?.systems.emergency.slidesDeployed.some(Boolean);
-  const evacAvailable = evacActive || slidesDeployed;
 
   useEffect(() => {
     if (evacActive) {
@@ -476,8 +475,7 @@ export default function App() {
             type="button"
             className={`top-button ${evacViewOpen ? 'is-on' : ''}`}
             onClick={() => setEvacViewOpen(true)}
-            disabled={!evacAvailable}
-            title="Vue évacuation et toboggans"
+            title="Vue et commande d’évacuation"
           >
             EVAC
           </button>
@@ -633,7 +631,11 @@ export default function App() {
         />
       )}
       {evacViewOpen && (
-        <EvacuationView state={state} onClose={() => setEvacViewOpen(false)} />
+        <EvacuationView
+          state={state}
+          onClose={() => setEvacViewOpen(false)}
+          onToggleEvac={() => send({ type: 'system', control: 'evac' })}
+        />
       )}
       <HelpOverlay open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>

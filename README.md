@@ -114,7 +114,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 ## Glissières et évacuation
 
 - **Vue d’évacuation animée** : panneau EVAC automatique, toboggans qui se déploient, passagers animés, compteurs portes/glissières/toboggans.
-- **Reliée à la simulation** : armement, ouverture des portes et commande EVAC mettent la vue à jour ; bouton EVAC de la barre supérieure pour rouvrir.
+- **Reliée à la simulation** : armement, ouverture des portes et commande EVAC mettent la vue à jour. Le bouton EVAC de la barre supérieure est toujours actif : il ouvre la vue, puis `COMMANDER EVAC` / `ARRÊTER L’ÉVACUATION` y déclenche la commande.
 - Tests : `tests/evacuationVisuals.test.ts` couvre les quatre portes, l’armement, le déploiement et EVAC.
 
 - **Glissières 1L/1R/2L/2R** : armement/désarmement au sol, refus si la porte est ouverte ou en vol.

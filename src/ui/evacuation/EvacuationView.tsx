@@ -1,7 +1,15 @@
 import type { SimState } from '../../core/bus';
 import { evacuationSummary } from './evacuationVisuals';
 
-export function EvacuationView({ state, onClose }: { state: SimState; onClose: () => void }) {
+export function EvacuationView({
+  state,
+  onClose,
+  onToggleEvac,
+}: {
+  state: SimState;
+  onClose: () => void;
+  onToggleEvac: () => void;
+}) {
   const summary = evacuationSummary(state);
 
   return (
@@ -104,10 +112,21 @@ export function EvacuationView({ state, onClose }: { state: SimState; onClose: (
             <div className="evac-metric"><span>GLISSIÈRES ARMÉES</span><b>{summary.armed} / 4</b></div>
             <div className="evac-metric"><span>TOBOGGANS DÉPLOYÉS</span><b>{summary.deployed} / 4</b></div>
             <div className="evac-metric"><span>COMMANDE EVAC</span><b className={summary.active ? 'is-active' : ''}>{summary.active ? 'ACTIVE' : 'OFF'}</b></div>
+            <button
+              type="button"
+              className={`evac-command ${summary.active ? 'is-active' : ''}`}
+              onClick={onToggleEvac}
+            >
+              {summary.active ? 'ARRÊTER L’ÉVACUATION' : 'COMMANDER EVAC'}
+            </button>
             <div className="evac-note">
               {summary.active
-                ? 'Sirène et éclairage d’évacuation actifs. Les portes armées ont été ouvertes et les toboggans déployés.'
-                : 'Armer les glissières dans SLIDES/EVAC puis commander EVAC.'}
+                ? summary.deployed > 0
+                  ? 'Sirène et éclairage d’évacuation actifs. Les portes armées ont été ouvertes et les toboggans déployés.'
+                  : 'Sirène active. Aucune glissière armée : armer les glissières dans SLIDES/EVAC pour déployer les toboggans.'
+                : summary.armed > 0
+                  ? 'Glissières armées. Commander EVAC pour ouvrir les portes et déployer les toboggans.'
+                  : 'Armer les glissières dans SLIDES/EVAC puis commander EVAC.'}
             </div>
           </aside>
         </div>
