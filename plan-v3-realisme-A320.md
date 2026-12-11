@@ -14,7 +14,17 @@
 - Moteurs ×2, carburant, huile, packs, pressurisation, hydraulique, freins, inverseurs.
 - Feux moteur/APU, fumée cargo + halon, glissières et EVAC animée.
 - SID/STAR de démonstration, autoland, vol complet LFBO → LFPG.
-- 111 tests, build et déploiement GitHub Pages.
+- 119 tests, build et déploiement GitHub Pages.
+
+## Jalons v3 réalisés
+
+- **Électrique secours** : RAT manuelle/auto, générateur d’urgence, AC/DC ESS, onduleur statique, délestage, batteries 23 Ah avec décharge/recharge ; RAT→hydraulique BLUE.
+- **Hydraulique/air** : fuites G/B/Y avec quantités réservoirs, accumulateur freins, fuites bleed A/B, surchauffe duct, antigivre voilure/moteurs avec pénalité carburant.
+- **Moteurs** : HOT/HUNG start, limite N1 redline, quantité d’huile, alertes EGT/OIL/VIB.
+- **ECAM procédural** : touches CLR/RCL/STS/EMER CANC/T.O CONFIG, mémos T.O/LDG INHIBIT, limites N1/EGT, ILS avec CAT et pente ; style du panneau de contrôle.
+- **FMGC** : HOLD, SEC F-PLN (copie/échange), missed approach, EFOB, METAR/ATIS avec presets météo, TAWS et TCAS d’entraînement, ILS avec CAT/GS.
+- **Sauvegarde fichier** : snapshot JSON téléchargé/rechargé via `loadState`, validation des fichiers.
+- Tests : `electricalEmergency`, `saveLoad`, inventaire alertes étendu (TAWS/TCAS, fuites, fuel temp).
 
 ## Écarts de réalisme prioritaires
 
@@ -66,7 +76,16 @@
 ## Premier jalon réalisé
 
 - RAT déployable manuellement et automatiquement en vol ;
-- générateur d'urgence alimentant AC ESS / DC ESS ;
+- générateur d’urgence alimentant AC ESS / DC ESS ;
 - affichage ECAM ELEC et STATUS ;
 - tests de déploiement, perte AC, alimentation secours et retour au sol ;
 - dépendances mises à jour (React 19.3, Vite 8.4, Vitest 5.1, TypeScript 7.0).
+
+## Reste à faire
+
+- **MCDU** : pages HOLD, SEC F-PLN, TAKEOFF (V1/VR/V2+FLEX calculés), METAR/ATIS ; édition des contraintes ALT/SPD par point ; transitions SID/STAR sélectionnables ; approches VOR/DME de base.
+- **Sons ECAM** : cloche feu continue, cavalry AP disconnect, chimes cabine, triple-click (synthèse WebAudio, sans asset).
+- **Sol/vol** : roulette avant séparée du palonnier, frein différentiel, piste contaminée, anti-skid.
+- **Cockpit** : côté F/O (PFD 2 / ND 2), ISIS, EFIS VOR/ADF/TERRAIN.
+- **Training** : station instructeur (V1 cut, windshear, unreliable speed), débriefing/export vol CSV/KML, replay.
+- **Save/load** : raccourci clavier, slots multiples.

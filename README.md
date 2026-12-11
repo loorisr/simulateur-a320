@@ -64,13 +64,18 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 10. **Deux moteurs** : N1/N2/EGT/débit/poussée indépendants, consommation carburant, masse = ZFW + carburant, panne sèche.
 11. **UI** : MCDU, FCU et barre de commandes mémorisés ; la carte Leaflet est chargée en différé.
 
-**Tests : 115 tests passent**, dont :
+**Tests : 119 tests passent**, dont :
 - **20 ILS sans vent** : toucher entre −60 et −240 ft/min, écart < 5 m, 300–900 m après le seuil, arrêt sur piste.
 - **20 ILS × vent de face 30 kt, travers 20 kt, arrière 10 kt** : mêmes critères.
 - décollage, AP/NAV/ALT, moteurs/carburant, QNH, Mach, CAT 3, relief, vent au sol.
 - **vol complet LFBO → LFPG** : avion froid, APU, deux moteurs, décollage, croisière, descente, LOC/G/S, autoland, inverseurs, roulage et arrêt moteurs ;
 - **SID/STAR** : construction, insertion sans doublon, séquencement des branches, caps et sélection MCDU ;
-- **électrique secours** : RAT manuelle/automatique, AC ESS, DC ESS, générateur d’urgence ;
+- **électrique secours** : RAT manuelle/automatique, AC ESS, DC ESS, générateur d’urgence, onduleur statique, délestage, capacité batteries ;
+- **hydraulique/air** : RAT→blue, fuites et quantités réservoirs, accumulateur freins, fuites bleed, surchauffe duct, antigivre avec pénalité carburant ;
+- **moteurs** : HOT/HUNG start, limite N1, huile (quantité/temp/pression), EGT HIGH ;
+- **ECAM procédural** : CLR/RCL/STS/EMER CANC/T.O CONFIG, mémos T.O/LDG INHIBIT, limites N1/EGT, ILS CAT/GS ;
+- **FMGC** : HOLD, SEC F-PLN, missed approach, EFOB, METAR/ATIS, TAWS/TCAS ;
+- **sauvegarde** : snapshot fichier JSON, validation, restauration via `loadState` ;
 - **inventaire des alertes** : déclenchement/résolution GEN, moteurs, hydraulique, pressurisation, packs et carburant ;
 - banc headless mesuré à **> 1 400× le temps réel**.
 
@@ -142,10 +147,34 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 
 ## Électrique secours et RAT
 
-- **RAT** : déploiement manuel depuis l’overhead ou automatique en vol si l’AC principal est perdu au-dessus de 100 kt.
+- **RAT** : déploiement manuel depuis l’overhead ou automatique en vol si l’AC principal est perdu au-dessus de 100 kt. La RAT entraîne aussi le circuit hydraulique **BLUE**.
 - **Générateur d’urgence** : alimente AC ESS et DC ESS ; les écrans essentiels et l’ECAM restent disponibles.
-- **Affichage** : page SD ELEC (RAT, EMER GEN, AC ESS, DC ESS), synoptique et STATUS.
+- **Batteries 23 Ah** : décharge sous charge DC sans chargeur, recharge sur AC ; batteries à plat = DC bus perdu.
+- **Onduleur statique** : les batteries alimentent brièvement AC ESS ; **délestage** des buses non essentielles sur alimentation secours.
+- **Affichage** : page SD ELEC (RAT, EMER GEN, AC ESS, DC ESS, Ah batteries, LOAD SHED, STAT INV), synoptique et STATUS.
 - Tests : `tests/electricalEmergency.test.ts` couvre déploiement manuel/auto, perte de puissance sous 100 kt et commande de rentrée.
+
+## Hydraulique, air et moteurs (v3)
+
+- **Fuites hydrauliques** : LEAK G/B/Y depuis l’overhead, quantités réservoirs qui baissent, pressions et alertes associées ; **accumulateur freins** (quelques applications sans pression).
+- **Bleed/air** : fuites A/B (une fuite = pression dégradée + surchauffe duct, deux = supply perdu), **antigivre voilure + moteurs** avec pénalité carburant (+3 % voilure).
+- **FADEC** : HOT START (EGT), HUNG START (N2 stagnée), limite N1 redline, huile (quantité qui baisse, LO PR, HOT), EGT HIGH, vibration.
+- **Carburant** : température carburant (cold soak en croisière, alerte FUEL TEMP LOW), EFOB calculée.
+- Tests : couverts dans `tests/systems.test.ts` et `tests/alerts.test.ts`.
+
+## ECAM procédural et surveillance
+
+- **Touches ECAM** : CLR (inhibe les cautions 60 s), RCL, STS, EMER CANC (coupe l’audio d’urgence), T.O CONFIG (vérifie volets/spoilers/parking brake, résultat affiché).
+- **Limites** : N1 LIM 100.5 %, EGT LIM 950 °C, ILS avec identifiant, **CAT (I/III)** et pente ; mémos T.O INHIBIT / LDG INHIBIT selon la phase.
+- **TAWS** : PULL UP, TERRAIN AHEAD, TOO LOW GEAR, GLIDESLOPE (entraînement, sans base terrain réelle).
+- **TCAS** : 3 intrus déterministes, TA/RA avec ordre CLIMB/DESCEND, alerte ECAM.
+- **Météo** : presets CAVOK/RAIN/CROSSWIND/STORM/WINTER, METAR et ATIS générés (affichés via PROG/MCDU).
+
+## Sauvegarde / chargement (fichier)
+
+- Boutons **SAVE / LOAD** dans la barre supérieure : SAVE télécharge `a320-progress-<scénario>-<date>-<heure>.json` (état complet + météo), LOAD le relit après validation et restaure la simulation (`PROGRESS LOADED`).
+- Fichier invalide ou corrompu = message d’erreur propre, sans planter.
+- Tests : `tests/saveLoad.test.ts` (snapshot, aller-retour JSON, rejet des fichiers invalides, restauration via `loadState`).
 
 ## Phase 6 — hydraulique, freins, feux et MASTER WARN/CAUT
 
@@ -319,8 +348,10 @@ Limites actuelles :
 - pages SD complètes visuellement, mais certaines valeurs restent simplifiées (synoptiques non interactifs) ;
 - page DOOR et glissières/EVAC simulées avec **vue d’évacuation animée 2D** ; pas de rendu 3D des toboggans ;
 - cockpit en CSS/SVG : disposition et synoptiques améliorés, sans rendu 3D ni photos propriétaires ;
-- électrique : RAT/AC ESS/DC ESS simulés, mais pas encore de capacité batterie ni de délestage complet des buses ;
+- électrique : batteries 23 Ah avec décharge/recharge, onduleur statique et délestage simulés ; pas de délestage par bus individuel ;
 - phase 4/5/7 terminées : démarrage, huile, INIT B/FUEL PRED, packs détaillés, vol complet automatisé ;
+- MCDU : HOLD, SEC F-PLN et missed approach gérés côté simulation ; pas encore de pages MCDU dédiées ni de transitions SID/STAR sélectionnables ;
+- TAWS/TCAS simplifiés d’entraînement (pas de base terrain ni de trafic réel) ;
 - SID/STAR de démonstration construites sur la base locale ; pas de procédures AIRAC officielles ni d’import CSV à chaud/IndexedDB ;
 - fréquences ILS publiées mais non maintenues NOTAM ;
 - modèle de vol simplifié, non certifié ; une action franche sur le sidestick déconnecte l’AP ;
