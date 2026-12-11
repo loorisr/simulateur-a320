@@ -1,4 +1,4 @@
-/** Atmosphère standard ISA (troposphère + stratosphère basse). */
+/** ISA standard atmosphere (troposphere + lower stratosphere). */
 
 import { FT_TO_M, KT_TO_MS, M_TO_FT, clamp } from '../core/units';
 
@@ -47,13 +47,13 @@ export function isaAtAltitude(altFt: number): Atmosphere {
   };
 }
 
-/** Vitesse vraie (kt) depuis la vitesse indiquée (kt), approximation d'EAS. */
+/** True airspeed (kt) from indicated airspeed (kt), EAS approximation. */
 export function iasToTas(iasKt: number, altFt: number): number {
   const atmo = isaAtAltitude(altFt);
   return iasKt / Math.sqrt(Math.max(0.05, atmo.densityRatio));
 }
 
-/** Vitesse indiquée depuis la vitesse vraie (kt). */
+/** Indicated airspeed from true airspeed (kt). */
 export function tasToIas(tasKt: number, altFt: number): number {
   const atmo = isaAtAltitude(altFt);
   return tasKt * Math.sqrt(Math.max(0.05, atmo.densityRatio));
@@ -69,14 +69,14 @@ export function tasFromMach(mach: number, altFt: number): number {
   return (mach * atmo.speedOfSoundMs) / KT_TO_MS;
 }
 
-/** Altitude-pression approchée depuis une pression statique. */
+/** Approximate pressure altitude from a static pressure. */
 export function pressureAltitudeFt(pressurePa: number): number {
   const ratio = pressurePa / P0_PA;
   const h = (T0_K / LAPSE) * (1 - ratio ** (R_AIR * LAPSE / 9.80665));
   return clamp(h, -1000, 20000) * M_TO_FT;
 }
 
-/** Écart ISA en °C. */
+/** ISA deviation in °C. */
 export function isaDeviationC(altFt: number, oatC: number): number {
   return oatC - (isaAtAltitude(altFt).temperatureK - 273.15);
 }

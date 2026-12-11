@@ -129,7 +129,7 @@ export function ND({ state, mode, rangeNm, lsVisible }: NdProps) {
 
         <g clipPath={`url(#${clipId})`}>
           <circle cx={CX} cy={CY} r={RADIUS} fill="#06131b" />
-          {/* Anneaux de portée */}
+          {/* Range rings */}
           {[0.25, 0.5, 0.75, 1].map((f) => (
             <circle
               key={f}
@@ -151,7 +151,7 @@ export function ND({ state, mode, rangeNm, lsVisible }: NdProps) {
             );
           })}
 
-          {/* Rose des caps */}
+          {/* Heading rose */}
           {roseMarks.map((deg) => {
             const absolute = mode === 'ARC' && Math.abs(((deg - hdgForCompass + 540) % 360) - 180) > arcHalf + 12;
             if (absolute) return null;
@@ -181,7 +181,7 @@ export function ND({ state, mode, rangeNm, lsVisible }: NdProps) {
             );
           })}
 
-          {/* Aéroports */}
+          {/* Airports */}
           {airports.map(({ a, d }) => {
             const p = project(a.lat, a.lon);
             if (Math.hypot(p.x - CX, p.y - CY) > RADIUS - 12) return null;
@@ -198,7 +198,7 @@ export function ND({ state, mode, rangeNm, lsVisible }: NdProps) {
             );
           })}
 
-          {/* Aides radio VOR */}
+          {/* VOR navaids */}
           {navaids.map(({ n, d }) => {
             const p = project(n.lat, n.lon);
             if (Math.hypot(p.x - CX, p.y - CY) > RADIUS - 10) return null;
@@ -216,7 +216,7 @@ export function ND({ state, mode, rangeNm, lsVisible }: NdProps) {
             );
           })}
 
-          {/* ILS / axe de piste */}
+          {/* ILS / runway axis */}
           {ils &&
             (() => {
               const threshold = { lat: ils.lat, lon: ils.lon };
@@ -236,7 +236,7 @@ export function ND({ state, mode, rangeNm, lsVisible }: NdProps) {
               );
             })()}
 
-          {/* Plan de vol */}
+          {/* Flight plan */}
           {routePoints.map(({ leg, p }, i) => {
             const next = routePoints[i + 1];
             const activeLeg = i === plan.activeLeg - 1;
@@ -295,7 +295,7 @@ export function ND({ state, mode, rangeNm, lsVisible }: NdProps) {
               );
             })()}
 
-          {/* Cap sélecté */}
+          {/* Selected heading */}
           {!state.fcu.hdgManaged && (() => {
             const angle = relAngle((state.fcu.hdg + state.magVarDeg) % 360);
             const rad = (angle * Math.PI) / 180;
@@ -305,7 +305,7 @@ export function ND({ state, mode, rangeNm, lsVisible }: NdProps) {
             return <path d={`M${x} ${y} l-5 -9 l10 0 z`} fill={C.cyan} />;
           })()}
 
-          {/* Aiguilles VOR 1 / 2 */}
+          {/* VOR 1 / 2 needles */}
           {state.radio.nav1BearingDeg != null && (() => {
             const angle = mode === 'PLAN'
               ? state.radio.nav1BearingDeg
@@ -349,7 +349,7 @@ export function ND({ state, mode, rangeNm, lsVisible }: NdProps) {
             );
           })()}
 
-          {/* Ligne de route / piste */}
+          {/* Track / runway line */}
           {(() => {
             const rel = state.trackTrueDeg - trueHeading;
             const rad = (rel * Math.PI) / 180;
@@ -359,7 +359,7 @@ export function ND({ state, mode, rangeNm, lsVisible }: NdProps) {
           })()}
         </g>
 
-        {/* Bord ARC */}
+        {/* ARC edge */}
         {mode === 'ARC' && (
           <path
             d={`M ${CX - RADIUS * Math.sin((arcHalf * Math.PI) / 180)} ${CY - RADIUS * Math.cos((arcHalf * Math.PI) / 180)} A ${RADIUS} ${RADIUS} 0 0 1 ${CX + RADIUS * Math.sin((arcHalf * Math.PI) / 180)} ${CY - RADIUS * Math.cos((arcHalf * Math.PI) / 180)}`}
@@ -369,12 +369,12 @@ export function ND({ state, mode, rangeNm, lsVisible }: NdProps) {
           />
         )}
 
-        {/* Avion */}
+        {/* Aircraft */}
         <g transform={mode === 'PLAN' ? `rotate(${state.hdgMagDeg} ${CX} ${CY})` : undefined}>
           <path d={`M${CX} ${CY - 15} L${CX + 4} ${CY - 4} L${CX + 15} ${CY} L${CX + 4} ${CY + 3} L${CX + 2} ${CY + 14} L${CX - 2} ${CY + 14} L${CX - 4} ${CY + 3} L${CX - 15} ${CY} L${CX - 4} ${CY - 4} Z`} fill="#ffd400" stroke="#000" strokeWidth={1.4} />
         </g>
 
-        {/* Bandeau haut */}
+        {/* Top bar */}
         <text x={20} y={26} className="nd-mode-label">
           {mode === 'ARC' ? 'ARC' : mode === 'PLAN' ? 'PLAN' : 'ROSE'}
         </text>
@@ -388,7 +388,7 @@ export function ND({ state, mode, rangeNm, lsVisible }: NdProps) {
           {Math.round(state.windDirDeg)}° / {Math.round(state.windKt)} KT
         </text>
 
-        {/* Bandeau bas */}
+        {/* Bottom bar */}
         <text x={20} y={588} className="nd-bottom-label">
           NEXT
         </text>

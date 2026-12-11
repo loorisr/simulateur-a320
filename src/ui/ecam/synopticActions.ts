@@ -1,4 +1,4 @@
-/** Actions déclenchées par les zones cliquables des synoptiques ECAM. */
+/** Actions triggered by the clickable areas of the ECAM synoptics. */
 
 import type { SimState } from '../../core/bus';
 import type { SimCommand } from '../../worker/protocol';

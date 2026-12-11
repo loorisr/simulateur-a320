@@ -1,4 +1,4 @@
-/** Calcul des textes du FMA (Flight Mode Annunciator). */
+/** Computation of the FMA (Flight Mode Annunciator) texts. */
 
 import type { SimState } from '../core/bus';
 import { athrModeLabel } from '../core/bus';

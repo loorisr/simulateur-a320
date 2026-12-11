@@ -1,4 +1,4 @@
-/** Protocole de messages entre l'interface et le Web Worker. */
+/** Message protocol between the UI and the Web Worker. */
 
 import type { AutobrakeMode, SimState } from '../core/bus';
 import type { SystemControl } from '../systems';

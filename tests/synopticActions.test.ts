@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { synopticAction } from '../src/ui/ecam/synopticActions';
 import { getSimulationState, resetSimulation } from '../src/sim/simulation';
 
-describe('actions des synoptiques ECAM', () => {
-  it('mappe les commandes électriques, carburant, hydrauliques et portes', () => {
+describe('ECAM synoptic actions', () => {
+  it('maps electrical, fuel, hydraulic and door commands', () => {
     resetSimulation('takeoff');
     const s = getSimulationState();
     expect(synopticAction('bat1', s)).toEqual({
@@ -28,7 +28,7 @@ describe('actions des synoptiques ECAM', () => {
     });
   });
 
-  it('cycle l’autobrake et les commandes de configuration', () => {
+  it('cycles autobrake and configuration commands', () => {
     resetSimulation('takeoff');
     const s = getSimulationState();
     s.autobrake = 'OFF';
@@ -60,7 +60,7 @@ describe('actions des synoptiques ECAM', () => {
     });
   });
 
-  it('navigue vers les pages depuis STATUS', () => {
+  it('navigates to pages from STATUS', () => {
     resetSimulation('takeoff');
     const s = getSimulationState();
     for (const page of ['ENG', 'BLEED', 'PRESS', 'ELEC', 'HYD', 'FUEL', 'APU', 'COND', 'DOOR', 'WHEEL', 'FCTL', 'CRUISE', 'STATUS'] as const) {
@@ -68,7 +68,7 @@ describe('actions des synoptiques ECAM', () => {
     }
   });
 
-  it('ignore les zones non interactives', () => {
+  it('ignores non-interactive areas', () => {
     resetSimulation('takeoff');
     expect(synopticAction('inconnu', getSimulationState())).toBeNull();
   });

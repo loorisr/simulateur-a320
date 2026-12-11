@@ -1,4 +1,4 @@
-/** Moteurs CFM56 simplifiés : deux moteurs indépendants, démarrage APU, N1/N2/EGT. */
+/** Simplified CFM56 engines: two independent engines, APU start, N1/N2/EGT. */
 
 import { clamp } from '../core/units';
 import { isaAtAltitude } from './atmosphere';
@@ -35,7 +35,7 @@ export function createEngineState(n1 = 20, running = true): EngineState {
   };
 }
 
-/** Débit carburant par moteur (kg/h). */
+/** Fuel flow per engine (kg/h). */
 export function fuelFlowForN1(n1: number): number {
   if (n1 <= 82) return 300 + Math.max(0, n1 - 20) * (900 / 62);
   return Math.min(4800, 1200 + (n1 - 82) * (3600 / 13));
@@ -55,7 +55,7 @@ export type EngineStartReadiness =
   | 'READY_APU'
   | 'NO_BLEED';
 
-/** Pourquoi un moteur peut ou non être démarré, au sol comme en vol. */
+/** Why an engine can or cannot be started, both on the ground and in flight. */
 export function engineStartReadiness(s: SimState, index: number): EngineStartReadiness {
   const eng = s.engines[index];
   if (eng.running) return 'RUNNING';
@@ -63,7 +63,7 @@ export function engineStartReadiness(s: SimState, index: number): EngineStartRea
   if (s.fuelKg <= 1) return 'NO_FUEL';
   if (s.systems.engineMode !== 'START') return 'NO_MODE';
   if (!feedAvailable(s, index === 0 ? 'left' : 'right')) return 'NO_FEED';
-  // En vol, le ventmillage permet un relight sans APU au-dessus de 220 kt.
+  // In flight, windmilling allows a relight without the APU above 220 kt.
   if (!s.onGround && s.iasKt > 220) return 'READY_WINDMILL';
   if (s.systems.apu.available && s.systems.apu.bleedOn) return 'READY_APU';
   return 'NO_BLEED';
@@ -75,8 +75,8 @@ function startConditions(s: SimState, index: number): boolean {
 }
 
 /**
- * Séquence de démarrage : N2 monte à 16 %, allumage, carburant vers 22 %,
- * accélération jusqu'au ralenti (≈50 s au total).
+ * Start sequence: N2 rises to 16 %, ignition, fuel at about 22 %,
+ * acceleration up to idle (≈50 s in total).
  */
 function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: number): boolean {
   if (!startConditions(s, index)) {
@@ -98,8 +98,8 @@ function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: num
   eng.startValveOpen = !windmill && eng.startTimer < 46;
   const t = eng.startTimer;
 
-  // Ventmillage : pas de démarreur, allumage et carburant sur la rotation
-  // entretenue par la vitesse. Séquence plus courte qu'un démarrage APU.
+  // Windmilling: no starter, ignition and fuel on the rotation
+  // sustained by airspeed. Shorter sequence than an APU start.
   if (windmill) {
     if (t > 1.5) {
       eng.ignition = true;
@@ -124,7 +124,7 @@ function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: num
       eng.egtC = 450;
       eng.fuelFlowKgH = fuelFlowForN1(eng.n1);
       eng.oilPressurePsi = 45;
-      s.mcduMessage = `ENG ${index + 1} — VENTMILLAGE RÉUSSI`;
+      s.mcduMessage = `ENG ${index + 1} — WINDMILL START SUCCESSFUL`;
       s.mcduMessageAt = Date.now();
     }
     return true;
@@ -165,7 +165,7 @@ function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: num
     eng.startValveOpen = false;
     eng.ignition = false;
     eng.fuelFlowKgH = 0;
-    s.alerts.message = `ENG ${index + 1} — EGT SURCHAUFFE`;
+    s.alerts.message = `ENG ${index + 1} — EGT OVERHEAT`;
     s.alerts.messageAt = Date.now();
   }
   return true;
@@ -219,7 +219,7 @@ function stepOneEngine(s: SimState, eng: EngineState, dt: number, targetN1: numb
   }
 }
 
-/** Fait évoluer les deux moteurs. */
+/** Advances both engines. */
 export function stepEngines(
   s: SimState,
   dt: number,

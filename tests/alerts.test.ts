@@ -10,15 +10,15 @@ function items() {
   return getSimulationState().systems.warnings.items;
 }
 
-describe('inventaire des alertes ECAM', () => {
-  it('ne produit aucune alerte en configuration normale', () => {
+describe('ECAM alerts inventory', () => {
+  it('produces no alert in normal configuration', () => {
     resetSimulation('cruise');
     runSimulation(1);
     updateWarnings(getSimulationState());
     expect(items()).toEqual([]);
   });
 
-  it('signale un générateur coupé et efface l’alerte au rétablissement', () => {
+  it('reports a generator off and clears the alert when restored', () => {
     resetSimulation('takeoff');
     const s = getSimulationState();
     s.systems.electrical.gen1 = false;
@@ -31,7 +31,7 @@ describe('inventaire des alertes ECAM', () => {
     expect(items().some((i) => i.text === 'GEN 1 OFF')).toBe(false);
   });
 
-  it('signale EGT, huile et vibration moteur hors limites', () => {
+  it('reports engine EGT, oil and vibration out of limits', () => {
     resetSimulation('takeoff');
     const s = getSimulationState();
     s.engines[0].egtC = 930;
@@ -51,7 +51,7 @@ describe('inventaire des alertes ECAM', () => {
     expect(items().some((i) => i.text === 'ENG 1 VIB HIGH')).toBe(false);
   });
 
-  it('signale les défauts de pompe et de réservoir hydraulique', () => {
+  it('reports hydraulic pump and reservoir faults', () => {
     resetSimulation('takeoff');
     const s = getSimulationState();
     s.systems.hyd.blue.pumpOn = true;
@@ -68,7 +68,7 @@ describe('inventaire des alertes ECAM', () => {
     expect(items().some((i) => i.text === 'HYD YELLOW RSVR LO')).toBe(false);
   });
 
-  it('distingue CABIN ALT HIGH et DELTA P HIGH', () => {
+  it('distinguishes CABIN ALT HIGH from DELTA P HIGH', () => {
     resetSimulation('cruise');
     const s = getSimulationState();
     s.systems.press.cabinAltFt = 10000;
@@ -84,7 +84,7 @@ describe('inventaire des alertes ECAM', () => {
     expect(items().some((i) => i.text === 'DELTA P HIGH')).toBe(true);
   });
 
-  it('signale une perte d’air packs et un déséquilibre carburant', () => {
+  it('reports air pack loss and a fuel imbalance', () => {
     resetSimulation('cruise');
     const s = getSimulationState();
     s.systems.air.supply = false;

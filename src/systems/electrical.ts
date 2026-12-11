@@ -1,4 +1,4 @@
-/** Distribution électrique simplifiée : batteries, prise de parc, générateurs. */
+/** Simplified electrical distribution: batteries, ground power, generators. */
 
 import type { SimState } from '../core/bus';
 

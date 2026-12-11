@@ -30,9 +30,9 @@ function runAutoland(
   dt = 1 / 30,
 ): TouchdownMetrics | null {
   const ils = findIls(ilsIdent.split('/')[0], ilsIdent.split('/')[1]);
-  if (!ils) throw new Error(`ILS introuvable ${ilsIdent}`);
+  if (!ils) throw new Error(`ILS not found ${ilsIdent}`);
   const runway = getRunway(ils.airport, ils.runway);
-  if (!runway) throw new Error(`Piste introuvable ${ilsIdent}`);
+  if (!runway) throw new Error(`Runway not found ${ilsIdent}`);
 
   setSimulationWeather({
     qnhHpa: 1013,
@@ -112,8 +112,8 @@ function runAutoland(
   };
 }
 
-describe('vols automatiques — autoland', () => {
-  it('atterrit en CAT 3 sur LFPG 26L sans vent', () => {
+describe('automatic flights — autoland', () => {
+  it('lands CAT 3 on LFPG 26L without wind', () => {
     const m = runAutoland('LFPG/26L', 0, 0);
     console.log('LFPG/26L', m);
     expect(m).not.toBeNull();
@@ -129,25 +129,25 @@ describe('vols automatiques — autoland', () => {
     expect(m!.maxRolloutLateralM).toBeLessThan(5);
   }, 120000);
 
-  it('conserve le LOC et le G/S jusqu’au toucher', () => {
+  it('keeps LOC and G/S until touchdown', () => {
     const m = runAutoland('LFBO/32L', 0, 0);
     console.log('LFBO/32L', m);
     expect(m).not.toBeNull();
     expect(m!.vsFpm).toBeLessThanOrEqual(-60);
   }, 120000);
 
-  it('reste dans l’axe avec 20 kt de travers', () => {
+  it('stays on the axis with a 20 kt crosswind', () => {
     const ils = findIls('LFPG', '26L')!;
     const m = runAutoland('LFPG/26L', ils.courseTrue + 90, 20);
-    console.log('LFPG/26L travers', m);
+    console.log('LFPG/26L crosswind', m);
     expect(m).not.toBeNull();
     expect(m!.lateralM).toBeLessThan(5);
   }, 120000);
 });
 
 
-describe('autoland — matrice 20 ILS', () => {
-  it('atterrit sur les 20 ILS sans vent', () => {
+describe('autoland — 20 ILS matrix', () => {
+  it('lands on all 20 ILS without wind', () => {
     const rows: Array<{ ident: string; m: TouchdownMetrics | null; lengthM: number }> = [];
     for (const ils of ILS) {
       const ident = `${ils.airport}/${ils.runway}`;
@@ -156,7 +156,7 @@ describe('autoland — matrice 20 ILS', () => {
       try {
         m = runAutoland(ident, 0, 0);
       } catch (e) {
-        console.log('ERREUR', ident, e);
+        console.log('ERROR', ident, e);
       }
       rows.push({ ident, m, lengthM: (runway?.lengthFt ?? 0) * 0.3048 });
     }
@@ -171,17 +171,17 @@ describe('autoland — matrice 20 ILS', () => {
         r.m.fromThresholdM > 900 ||
         r.m.stopFromThresholdM > r.lengthM,
     );
-    console.log(`matrice 20 ILS : ${rows.length - failed.length}/${rows.length} OK`);
+    console.log(`20 ILS matrix: ${rows.length - failed.length}/${rows.length} OK`);
     expect(failed, JSON.stringify(failed, null, 2)).toEqual([]);
   }, 180000);
 });
 
-describe('autoland — vents', () => {
-  it('atterrit sur les 20 ILS avec vent de face, de travers et arrière', () => {
+describe('autoland — winds', () => {
+  it('lands on all 20 ILS with headwind, crosswind and tailwind', () => {
     const cases = [
-      { label: 'face 30', dirOffset: 0, speed: 30 },
-      { label: 'travers 20', dirOffset: 90, speed: 20 },
-      { label: 'arrière 10', dirOffset: 180, speed: 10 },
+      { label: 'headwind 30', dirOffset: 0, speed: 30 },
+      { label: 'crosswind 20', dirOffset: 90, speed: 20 },
+      { label: 'tailwind 10', dirOffset: 180, speed: 10 },
     ];
     const failures: unknown[] = [];
     for (const ils of ILS) {
@@ -199,18 +199,18 @@ describe('autoland — vents', () => {
           m.fromThresholdM > 900 ||
           m.stopFromThresholdM > (runway?.lengthFt ?? 0) * 0.3048
         ) {
-          failures.push({ ident, vent: w.label, m });
+          failures.push({ ident, wind: w.label, m });
         }
       }
     }
-    console.log('échecs vent:', failures);
+    console.log('wind failures:', failures);
     expect(failures).toEqual([]);
   }, 240000);
 });
 
 
-describe('autoland — logique de sécurité', () => {
-  it('passe ARMED → LAND → FLARE → ROLL OUT et signale la perte d’AP', async () => {
+describe('autoland — safety logic', () => {
+  it('goes ARMED → LAND → FLARE → ROLL OUT and signals AP loss', async () => {
     const { stepAutolandVertical, autolandCapability } = await import('../../src/autoflight/autoland');
     const s = createScenario('ils');
     s.radio.locValid = true;

@@ -1,4 +1,4 @@
-/** Portes passagers et cargo : états, verrouillage et commandes au sol. */
+/** Passenger and cargo doors: states, locking and ground controls. */
 
 import type { DoorsState, SimState } from '../core/bus';
 
@@ -12,7 +12,7 @@ export type DoorControl =
 
 export type EmergencyControl = 'slide1L' | 'slide1R' | 'slide2L' | 'slide2R' | 'evac';
 
-export const SLIDE_LABELS = ['GLISSIÈRE 1L', 'GLISSIÈRE 1R', 'GLISSIÈRE 2L', 'GLISSIÈRE 2R'];
+export const SLIDE_LABELS = ['SLIDE 1L', 'SLIDE 1R', 'SLIDE 2L', 'SLIDE 2R'];
 
 const DOOR_KEYS: Array<'door1L' | 'door1R' | 'door2L' | 'door2R'> = [
   'door1L',
@@ -29,12 +29,12 @@ const DOOR_SLIDE_INDEX: Partial<Record<DoorControl, number>> = {
 };
 
 export const DOOR_LABELS: Record<DoorControl, string> = {
-  door1L: 'PORTE 1L',
-  door1R: 'PORTE 1R',
-  door2L: 'PORTE 2L',
-  door2R: 'PORTE 2R',
-  cargoFwd: 'CARGO AVANT',
-  cargoAft: 'CARGO ARRIÈRE',
+  door1L: 'DOOR 1L',
+  door1R: 'DOOR 1R',
+  door2L: 'DOOR 2L',
+  door2R: 'DOOR 2R',
+  cargoFwd: 'CARGO FWD',
+  cargoAft: 'CARGO AFT',
 };
 
 function message(s: SimState, text: string): void {
@@ -55,11 +55,11 @@ export function allDoorsClosed(doors: DoorsState): boolean {
 export function toggleDoor(s: SimState, control: DoorControl): void {
   const label = DOOR_LABELS[control];
   if (!s.onGround) {
-    message(s, `${label} — VERROUILLÉE EN VOL`);
+    message(s, `${label} — LOCKED IN FLIGHT`);
     return;
   }
   if (s.systems.press.deltaPsi > 0.5) {
-    message(s, `${label} — CABINE PRESSURISÉE`);
+    message(s, `${label} — CABIN PRESSURIZED`);
     return;
   }
   const opening = !s.systems.doors[control];
@@ -71,47 +71,47 @@ export function toggleDoor(s: SimState, control: DoorControl): void {
     if (emergency.slidesArmed[slide]) {
       emergency.slidesArmed[slide] = false;
       emergency.slidesDeployed[slide] = true;
-      message(s, `${label} OUVERTE — GLISSIÈRE DÉPLOYÉE`);
+      message(s, `${label} OPEN — SLIDE DEPLOYED`);
       return;
     }
   }
 
-  message(s, `${label} ${opening ? 'OUVERTE' : 'FERMÉE'}`);
+  message(s, `${label} ${opening ? 'OPEN' : 'CLOSED'}`);
 }
 
-/** Arme ou désarme une glissière de porte passager. */
+/** Arms or disarms a passenger door slide. */
 export function toggleSlide(s: SimState, index: number): void {
   const emergency = s.systems.emergency;
   const label = SLIDE_LABELS[index];
   if (!s.onGround) {
-    message(s, `${label} — AU SOL UNIQUEMENT`);
+    message(s, `${label} — ON GROUND ONLY`);
     return;
   }
   if (s.systems.doors[DOOR_KEYS[index]]) {
-    message(s, `${label} — FERMER LA PORTE D'ABORD`);
+    message(s, `${label} — CLOSE THE DOOR FIRST`);
     return;
   }
   if (emergency.slidesDeployed[index]) {
-    message(s, `${label} — DÉJÀ DÉPLOYÉE`);
+    message(s, `${label} — ALREADY DEPLOYED`);
     return;
   }
   emergency.slidesArmed[index] = !emergency.slidesArmed[index];
   message(
     s,
-    `${label} ${emergency.slidesArmed[index] ? 'ARMÉE' : 'DÉSARMÉE'}`,
+    `${label} ${emergency.slidesArmed[index] ? 'ARMED' : 'DISARMED'}`,
   );
 }
 
-/** Commande d'évacuation : sirène + ouverture des portes dont la glissière est armée. */
+/** Evacuation command: horn + opening of the doors whose slide is armed. */
 export function toggleEvacuation(s: SimState): void {
   const emergency = s.systems.emergency;
   if (!s.onGround) {
-    message(s, 'ÉVACUATION — AU SOL UNIQUEMENT');
+    message(s, 'EVACUATION — ON GROUND ONLY');
     return;
   }
   if (emergency.evacuationActive) {
     emergency.evacuationActive = false;
-    message(s, 'ÉVACUATION — ANNULÉE');
+    message(s, 'EVACUATION — CANCELLED');
     return;
   }
   emergency.evacuationActive = true;
@@ -127,7 +127,7 @@ export function toggleEvacuation(s: SimState): void {
   message(
     s,
     opened > 0
-      ? `ÉVACUATION — ${opened} GLISSIÈRE(S) DÉPLOYÉE(S)`
-      : 'ÉVACUATION — SIRÈNE + LUMIÈRES',
+      ? `EVACUATION — ${opened} SLIDE(S) DEPLOYED`
+      : 'EVACUATION — HORN + LIGHTS',
   );
 }

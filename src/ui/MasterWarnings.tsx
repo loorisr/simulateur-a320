@@ -31,10 +31,10 @@ export function MasterWarnings({ state, send }: { state: SimState; send: (cmd: S
               </span>
             ))
           ) : (
-            <span className="master-normal">SYSTÈMES NORMAL</span>
+            <span className="master-normal">SYSTEMS NORMAL</span>
           )
         ) : (
-          <span className="master-normal">ANNONCIATEURS HORS TENSION</span>
+          <span className="master-normal">ANNUNCIATORS UNPOWERED</span>
         )}
       </div>
     </div>

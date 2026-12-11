@@ -52,10 +52,10 @@ function Warnings({ state }: { state: SimState }) {
   else if (state.alerts.speedLow) items.push({ text: 'SPEED LOW', tone: 'warn' });
   if (state.alerts.overspeed) items.push({ text: 'OVERSPEED', tone: 'warn' });
   if (state.onGround && state.parkingBrake && state.phase === 'PREFLIGHT') {
-    items.push({ text: 'PARKING BRAKE — TOGA À L’ARRÊT', tone: 'warn' });
+    items.push({ text: 'PARKING BRAKE — TOGA AT STANDSTILL', tone: 'warn' });
   }
   if (state.phase === 'DONE' && state.iasKt < 5) {
-    items.push({ text: 'ARRIVÉE — BRAKE POUR IMMOBILISER', tone: 'ok' });
+    items.push({ text: 'ARRIVAL — BRAKE TO STOP', tone: 'ok' });
   }
   if (!state.systems.electrical.dcBusPowered) {
     items.push({ text: 'BATTERIES OFF', tone: 'warn' });
@@ -94,9 +94,9 @@ function FlightData({ state }: { state: SimState }) {
     { label: 'PHASE', value: phaseLabel(state.phase), sub: state.scenarioId.toUpperCase() },
     { label: 'NEXT', value: state.nextWpIdent ?? '----', sub: `${Math.round(state.nextWpDistNm)} NM` },
     { label: 'DEST', value: state.flightPlan.destination, sub: `${Math.round(state.distToDestNm)} NM · ${Math.round(state.eteMin)} MIN` },
-    { label: 'T/D', value: state.tdDistNm != null ? `${Math.round(state.tdDistNm)} NM` : '---', sub: 'DESCENTE 3°' },
-    { label: 'VENT', value: `${Math.round(state.windDirDeg)}°/${Math.round(state.windKt)}`, sub: `OAT ${Math.round(state.oatC)}°C` },
-    { label: 'MASSE', value: `${(state.grossWeightKg / 1000).toFixed(1)} T`, sub: `N1 ${Math.round(state.n1)}%` },
+    { label: 'T/D', value: state.tdDistNm != null ? `${Math.round(state.tdDistNm)} NM` : '---', sub: '3° DESCENT' },
+    { label: 'WIND', value: `${Math.round(state.windDirDeg)}°/${Math.round(state.windKt)}`, sub: `OAT ${Math.round(state.oatC)}°C` },
+    { label: 'WEIGHT', value: `${(state.grossWeightKg / 1000).toFixed(1)} T`, sub: `N1 ${Math.round(state.n1)}%` },
   ];
   return (
     <div className="flight-data">
@@ -170,7 +170,7 @@ export default function App() {
   }, [send]);
 
   useEffect(() => {
-    // Gamepad API : manche + manette de gaz.
+    // Gamepad API: sidestick + throttle lever.
     let raf = 0;
     let lastAxes = { pitch: 0, roll: 0 };
     let lastThrottle: number | null = null;
@@ -365,9 +365,9 @@ export default function App() {
   if (error) {
     return (
       <div className="boot-error">
-        <h1>Simulateur indisponible</h1>
+        <h1>Simulator unavailable</h1>
         <p>{error}</p>
-        <p>Vérifiez que le navigateur autorise les Web Workers et rechargez la page.</p>
+        <p>Make sure the browser allows Web Workers, then reload the page.</p>
       </div>
     );
   }
@@ -376,7 +376,7 @@ export default function App() {
     return (
       <div className="boot-screen">
         <div className="boot-logo">A320</div>
-        <div className="boot-text">Initialisation du FMGC et des ADIRS…</div>
+        <div className="boot-text">Initializing FMGC and ADIRS…</div>
       </div>
     );
   }
@@ -385,7 +385,6 @@ export default function App() {
 
   const selectScenario = (scenarioId: string) => {
     send({ type: 'sim', action: 'reset', scenarioId });
-    if (scenarioId === 'cold') setOverheadOpen(true);
     if (scenarioId === 'full') {
       setOverheadOpen(false);
       setChecklistOpen(true);
@@ -402,7 +401,7 @@ export default function App() {
           </div>
           <div className="brand-text">
             <strong>FLIGHT DECK</strong>
-            <span>simulateur procédural</span>
+            <span>procedural simulator</span>
           </div>
         </div>
 
@@ -438,7 +437,7 @@ export default function App() {
             onClick={() => send({ type: 'sim', action: state.paused ? 'resume' : 'pause' })}
             title="Pause (P)"
           >
-            {state.paused ? 'REPRENDRE' : 'PAUSE'}
+            {state.paused ? 'RESUME' : 'PAUSE'}
           </button>
           <div className="timescale">
             {[1, 2, 4, 8].map((v) => (
@@ -452,22 +451,22 @@ export default function App() {
               </button>
             ))}
           </div>
-          <button type="button" className={`top-button ${muted ? 'is-on' : ''}`} onClick={() => setMuted((m) => !m)} title="Alarmes (M)">
-            {muted ? 'MUET' : 'SON'}
+          <button type="button" className={`top-button ${muted ? 'is-on' : ''}`} onClick={() => setMuted((m) => !m)} title="Alarms (M)">
+            {muted ? 'MUTED' : 'SOUND'}
           </button>
           <button
             type="button"
             className={`top-button ${mapOpen ? 'is-on' : ''}`}
             onClick={() => { setMapOpen(true); setOverheadOpen(false); }}
-            title="Carte plein écran (V)"
+            title="Full-screen map (V)"
           >
-            CARTE
+            MAP
           </button>
           <button
             type="button"
             className={`top-button ${overheadOpen ? 'is-on' : ''}`}
             onClick={() => { setOverheadOpen(true); setMapOpen(false); }}
-            title="Panneau overhead (O)"
+            title="Overhead panel (O)"
           >
             OVHD
           </button>
@@ -475,7 +474,7 @@ export default function App() {
             type="button"
             className={`top-button ${evacViewOpen ? 'is-on' : ''}`}
             onClick={() => setEvacViewOpen(true)}
-            title="Vue et commande d’évacuation"
+            title="Evacuation view and control"
           >
             EVAC
           </button>
@@ -483,12 +482,12 @@ export default function App() {
             type="button"
             className={`top-button ${checklistOpen ? 'is-on' : ''}`}
             onClick={() => setChecklistOpen((v) => !v)}
-            title="Check-list du vol (K)"
+            title="Flight checklist (K)"
           >
             CHK
           </button>
-          <button type="button" className="top-button" onClick={() => setHelpOpen(true)} title="Aide (H)">
-            AIDE
+          <button type="button" className="top-button" onClick={() => setHelpOpen(true)} title="Help (H)">
+            HELP
           </button>
         </div>
       </header>
@@ -554,17 +553,17 @@ export default function App() {
               <ND state={state} mode={ndMode} rangeNm={ndRange} lsVisible={lsVisible} />
             </ScreenPower>
             <div className="map-tools">
-              <button type="button" onClick={() => setMapOpen(true)}>CARTE (V)</button>
+              <button type="button" onClick={() => setMapOpen(true)}>MAP (V)</button>
               <button
                 type="button"
                 className={miniMapVisible ? 'is-on' : ''}
                 onClick={() => setMiniMapVisible((v) => !v)}
               >
-                MINI-CARTE
+                MINI MAP
               </button>
             </div>
             {miniMapVisible && !mapOpen && (
-              <Suspense fallback={<div className="map-loading">CHARGEMENT CARTE…</div>}>
+              <Suspense fallback={<div className="map-loading">LOADING MAP…</div>}>
                 <FlightMap
                   state={state}
                   send={send}
@@ -613,7 +612,7 @@ export default function App() {
       </div>
       {mapOpen && (
         <div className="map-overlay">
-          <Suspense fallback={<div className="map-loading">CHARGEMENT CARTE…</div>}>
+          <Suspense fallback={<div className="map-loading">LOADING MAP…</div>}>
             <FlightMap
               state={state}
               send={send}

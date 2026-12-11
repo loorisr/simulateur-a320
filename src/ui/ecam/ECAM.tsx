@@ -71,7 +71,7 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
     return (
       <section className="ecam ecam-off">
         <div className="ecam-off-title">ECAM</div>
-        <div className="ecam-off-text">ALIMENTATION DC ABSENTE</div>
+        <div className="ecam-off-text">DC POWER LOST</div>
         <div className="ecam-off-sub">BATTERIES OFF — OVERHEAD (O)</div>
       </section>
     );
@@ -148,12 +148,12 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
         return (
           <>
             <Row label="MASTER" value={apu.masterOn ? 'ON' : 'OFF'} tone={apu.masterOn ? 'ok' : 'off'} />
-            <Row label="FEU APU" value={failures.apuFire ? 'FIRE' : 'CLEAR'} tone={failures.apuFire ? 'warn' : 'ok'} />
-            <Row label="ÉTAT" value={apu.available ? 'AVAILABLE' : apu.starting ? 'DÉMARRAGE' : 'OFF'} tone={apu.available ? 'ok' : apu.starting ? 'warn' : 'off'} />
+            <Row label="APU FIRE" value={failures.apuFire ? 'FIRE' : 'CLEAR'} tone={failures.apuFire ? 'warn' : 'ok'} />
+            <Row label="STATUS" value={apu.available ? 'AVAILABLE' : apu.starting ? 'STARTING' : 'OFF'} tone={apu.available ? 'ok' : apu.starting ? 'warn' : 'off'} />
             <Row label="N" value={`${Math.round(apu.rpm)} %`} />
             <Row label="EGT" value={`${Math.round(apu.egtC)} °C`} tone={apu.egtC > 600 ? 'warn' : undefined} />
-            <Row label="DÉBIT" value={`${Math.round(apu.fuelFlowKgH)} kg/h`} />
-            <Row label="BLÈD" value={apu.bleedOn ? 'ON' : 'OFF'} tone={apu.bleedOn ? 'ok' : 'off'} />
+            <Row label="FLOW" value={`${Math.round(apu.fuelFlowKgH)} kg/h`} />
+            <Row label="BLEED" value={apu.bleedOn ? 'ON' : 'OFF'} tone={apu.bleedOn ? 'ok' : 'off'} />
             <Row label="GEN" value={apu.genOn ? 'ON' : 'OFF'} tone={apu.genOn ? 'ok' : 'off'} />
             <Row label="TIMER" value={`${Math.round(apu.startTimer)} / 50 s`} />
           </>
@@ -168,12 +168,12 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             <Row label="ENG 2 N1 / N2" value={`${n1(1)} / ${Math.round(state.engines[1].n2)} %`} tone={state.engines[1].running ? 'ok' : 'off'} />
             <Row label="ENG 2 EGT / FF" value={`${egt(1)}°C / ${ff(1)}`} />
             <Row
-              label="OIL 1 PRESS / T°"
+              label="OIL 1 PRESS / TEMP"
               value={`${Math.round(state.engines[0].oilPressurePsi)} PSI / ${Math.round(state.engines[0].oilTempC)} °C`}
               tone={state.engines[0].running && state.engines[0].oilPressurePsi < 20 ? 'warn' : 'ok'}
             />
             <Row
-              label="OIL 2 PRESS / T°"
+              label="OIL 2 PRESS / TEMP"
               value={`${Math.round(state.engines[1].oilPressurePsi)} PSI / ${Math.round(state.engines[1].oilTempC)} °C`}
               tone={state.engines[1].running && state.engines[1].oilPressurePsi < 20 ? 'warn' : 'ok'}
             />
@@ -183,7 +183,7 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
               tone={Math.max(state.engines[0].vibration, state.engines[1].vibration) > 0.8 ? 'warn' : 'ok'}
             />
             <Row
-              label="FEU MOTEUR 1 / 2"
+              label="ENG 1 / 2 FIRE"
               value={`${failures.engineFire[0] ? 'FIRE' : 'CLEAR'} / ${failures.engineFire[1] ? 'FIRE' : 'CLEAR'}`}
               tone={failures.engineFire.some(Boolean) ? 'warn' : 'ok'}
             />
@@ -224,7 +224,7 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             <Row label="DELTA P" value={`${press.deltaPsi.toFixed(1)} PSI`} tone={press.warning ? 'warn' : 'ok'} />
             <Row label="OUTFLOW" value={`${Math.round(press.outflow * 100)} %`} />
             <Row label="X BLEED" value={air.xBleed ? 'OPEN' : 'CLOSED'} tone={air.xBleed ? 'ok' : 'off'} />
-            <Row label="ALERTE" value={press.warning ? 'CABIN ALT HIGH' : 'NORMAL'} tone={press.warning ? 'warn' : 'ok'} />
+            <Row label="ALERT" value={press.warning ? 'CABIN ALT HIGH' : 'NORMAL'} tone={press.warning ? 'warn' : 'ok'} />
           </>
         );
       case 'HYD':
@@ -233,21 +233,21 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             <Row label="GREEN" value={`${Math.round(state.systems.hyd.green.pressurePsi)} PSI · ${state.systems.hyd.green.pumpOn ? 'PUMP ON' : 'OFF'}`} tone={state.systems.hyd.green.pressurePsi > 1000 ? 'ok' : 'warn'} />
             <Row label="BLUE" value={`${Math.round(state.systems.hyd.blue.pressurePsi)} PSI · ${state.systems.hyd.blue.pumpOn ? 'PUMP ON' : 'OFF'}`} tone={state.systems.hyd.blue.pressurePsi > 1000 ? 'ok' : 'warn'} />
             <Row label="YELLOW" value={`${Math.round(state.systems.hyd.yellow.pressurePsi)} PSI · ${state.systems.hyd.yellow.pumpOn ? 'PUMP ON' : 'OFF'}`} tone={state.systems.hyd.yellow.pressurePsi > 1000 ? 'ok' : 'warn'} />
-            <Row label="PTU" value={state.systems.hyd.ptuActive ? 'ACTIF' : state.systems.hyd.ptuOn ? 'ARMÉ' : 'OFF'} tone={state.systems.hyd.ptuActive ? 'ok' : 'off'} />
-            <Row label="FREINS" value={`${Math.round(state.systems.hyd.brakePressurePsi)} PSI`} tone={state.systems.hyd.brakePressurePsi > 500 ? 'ok' : 'warn'} />
-            <Row label="T° FREINS" value={`${Math.round(state.systems.hyd.brakeTempC)} °C`} tone={state.systems.hyd.brakeHot ? 'warn' : 'ok'} />
+            <Row label="PTU" value={state.systems.hyd.ptuActive ? 'ACTIVE' : state.systems.hyd.ptuOn ? 'ARMED' : 'OFF'} tone={state.systems.hyd.ptuActive ? 'ok' : 'off'} />
+            <Row label="BRAKES" value={`${Math.round(state.systems.hyd.brakePressurePsi)} PSI`} tone={state.systems.hyd.brakePressurePsi > 500 ? 'ok' : 'warn'} />
+            <Row label="BRAKE TEMP" value={`${Math.round(state.systems.hyd.brakeTempC)} °C`} tone={state.systems.hyd.brakeHot ? 'warn' : 'ok'} />
           </>
         );
       case 'BLEED':
         return (
           <>
             <Row
-              label="MOTEUR 1"
+              label="ENG 1"
               value={state.engines[0].running ? `OPEN · ${Math.round(state.engines[0].n1)} %` : 'CLOSED'}
               tone={state.engines[0].running ? 'ok' : 'off'}
             />
             <Row
-              label="MOTEUR 2"
+              label="ENG 2"
               value={state.engines[1].running ? `OPEN · ${Math.round(state.engines[1].n1)} %` : 'CLOSED'}
               tone={state.engines[1].running ? 'ok' : 'off'}
             />
@@ -258,9 +258,9 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             />
             <Row label="X BLEED" value={air.xBleed ? 'OPEN' : 'CLOSED'} tone={air.xBleed ? 'ok' : 'off'} />
             <Row label="PACK 1 / 2" value={`${air.pack1 ? 'ON' : 'OFF'} / ${air.pack2 ? 'ON' : 'OFF'}`} />
-            <Row label="DÉBIT" value={air.packFlow} />
-            <Row label="TEMP CONDUIT" value={`${Math.round(air.ductTempC)} °C`} />
-            <Row label="PRESSION" value={air.supply ? 'NORMALE' : 'BASSE'} tone={air.supply ? 'ok' : 'warn'} />
+            <Row label="FLOW" value={air.packFlow} />
+            <Row label="DUCT TEMP" value={`${Math.round(air.ductTempC)} °C`} />
+            <Row label="PRESSURE" value={air.supply ? 'NORMAL' : 'LOW'} tone={air.supply ? 'ok' : 'warn'} />
           </>
         );
       case 'DOOR': {
@@ -293,27 +293,27 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
               tone={doorTone(doors.cargoFwd || doors.cargoAft)}
             />
             <Row
-              label="PORTES OUVERTES"
+              label="DOORS OPEN"
               value={`${openCount} / 6`}
               tone={openCount > 0 ? 'warn' : 'ok'}
             />
             <Row
-              label="VERROUILLAGE"
-              value={state.onGround ? 'SOL — DÉVERROUILLÉ' : 'VOL — VERROUILLÉ'}
+              label="LOCK STATUS"
+              value={state.onGround ? 'GND — UNLOCKED' : 'FLT — LOCKED'}
               tone={state.onGround ? 'ok' : 'off'}
             />
             <Row
-              label="GLISSIÈRES ARM / DÉP"
+              label="SLIDES ARM / DEP"
               value={`${emergency.slidesArmed.filter(Boolean).length} / ${emergency.slidesDeployed.filter(Boolean).length}`}
               tone={emergency.slidesDeployed.some(Boolean) ? 'warn' : 'ok'}
             />
             <Row
-              label="ÉVACUATION"
+              label="EVACUATION"
               value={emergency.evacuationActive ? 'ACTIVE' : 'OFF'}
               tone={emergency.evacuationActive ? 'warn' : 'off'}
             />
             <Row
-              label="CABINE ΔP"
+              label="CABIN ΔP"
               value={`${state.systems.press.deltaPsi.toFixed(1)} PSI`}
               tone={state.systems.press.deltaPsi > 0.5 ? 'warn' : 'ok'}
             />
@@ -326,11 +326,11 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             <Row label="TRAIN" value={state.gearDown ? 'DOWN' : 'UP'} tone={state.gearDown ? 'ok' : 'off'} />
             <Row label="AUTOBRAKE" value={state.autobrake} tone={state.autobrake === 'OFF' ? 'off' : 'ok'} />
             <Row label="PARK BRAKE" value={state.parkingBrake ? 'ON' : 'OFF'} tone={state.parkingBrake ? 'warn' : 'off'} />
-            <Row label="PRESSION FREINS" value={`${Math.round(state.systems.hyd.brakePressurePsi)} PSI`} tone={state.systems.hyd.brakePressurePsi > 500 ? 'ok' : 'warn'} />
-            <Row label="T° FREINS" value={`${Math.round(state.systems.hyd.brakeTempC)} °C`} tone={state.systems.hyd.brakeHot ? 'warn' : 'ok'} />
+            <Row label="BRAKE PRESS" value={`${Math.round(state.systems.hyd.brakePressurePsi)} PSI`} tone={state.systems.hyd.brakePressurePsi > 500 ? 'ok' : 'warn'} />
+            <Row label="BRAKE TEMP" value={`${Math.round(state.systems.hyd.brakeTempC)} °C`} tone={state.systems.hyd.brakeHot ? 'warn' : 'ok'} />
             <Row
-              label="INVERSEURS"
-              value={state.reverserDeployed ? 'DÉPLOYÉS' : 'RENTRÉS'}
+              label="REVERSERS"
+              value={state.reverserDeployed ? 'DEPLOYED' : 'STOWED'}
               tone={state.reverserDeployed ? 'ok' : 'off'}
             />
           </>
@@ -341,10 +341,10 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             <Row label="AP" value={state.apStatus} tone={state.apStatus === 'OFF' ? 'off' : 'ok'} />
             <Row label="LAT / VERT" value={`${state.latMode ?? '---'} / ${state.vertMode ?? '---'}`} />
             <Row label="FLAPS" value={`${state.flaps}`} />
-            <Row label="SPOILERS" value={`${Math.round(state.spoilers * 100)} %${state.spoilerArmed ? ' · ARMÉS' : ''}`} />
-            <Row label="SPD BRK" value={state.spoilerArmed ? 'ARMÉ' : 'OFF'} tone={state.spoilerArmed ? 'ok' : 'off'} />
+            <Row label="SPOILERS" value={`${Math.round(state.spoilers * 100)} %${state.spoilerArmed ? ' · ARMED' : ''}`} />
+            <Row label="SPD BRK" value={state.spoilerArmed ? 'ARMED' : 'OFF'} tone={state.spoilerArmed ? 'ok' : 'off'} />
             <Row label="HYD G / B / Y" value={`${Math.round(state.systems.hyd.green.pressurePsi)} / ${Math.round(state.systems.hyd.blue.pressurePsi)} / ${Math.round(state.systems.hyd.yellow.pressurePsi)} PSI`} tone={state.systems.hyd.green.pressurePsi > 1000 ? 'ok' : 'warn'} />
-            <Row label="LOIS DE VOL" value="SIMPLIFIÉES — SIM" tone="off" />
+            <Row label="FLIGHT LAWS" value="SIMPLIFIED — SIM" tone="off" />
           </>
         );
       case 'CRUISE':
@@ -357,7 +357,7 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             <Row label="DEST" value={`${state.flightPlan.destination} · ${Math.round(state.distToDestNm)} NM`} />
             <Row label="ETE" value={`${Math.round(state.eteMin)} MIN`} />
             <Row label="T/D" value={state.tdDistNm == null ? '---' : `${Math.round(state.tdDistNm)} NM`} />
-            <Row label="VENT" value={`${Math.round(state.windDirDeg)}° / ${Math.round(state.windKt)} kt`} />
+            <Row label="WIND" value={`${Math.round(state.windDirDeg)}° / ${Math.round(state.windKt)} kt`} />
             <Row label="SAT" value={`${Math.round(state.oatC)} °C`} />
             <Row label="GW / FOB" value={`${Math.round(state.grossWeightKg / 1000)} t / ${Math.round(state.fuelKg)} kg`} />
           </>
@@ -365,14 +365,14 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
       case 'FUEL':
         return (
           <>
-            <Row label="CENTRE" value={`${Math.round(fuel.centerKg)} kg`} />
-            <Row label="INT G / D" value={`${Math.round(fuel.innerLeftKg)} / ${Math.round(fuel.innerRightKg)} kg`} />
-            <Row label="EXT G / D" value={`${Math.round(fuel.outerLeftKg)} / ${Math.round(fuel.outerRightKg)} kg`} />
+            <Row label="CENTER" value={`${Math.round(fuel.centerKg)} kg`} />
+            <Row label="INNER L / R" value={`${Math.round(fuel.innerLeftKg)} / ${Math.round(fuel.innerRightKg)} kg`} />
+            <Row label="OUTER L / R" value={`${Math.round(fuel.outerLeftKg)} / ${Math.round(fuel.outerRightKg)} kg`} />
             <Row label="FOB" value={`${Math.round(state.fuelKg)} kg`} tone={state.fuelKg < 1500 ? 'warn' : 'ok'} />
-            <Row label="CONSOMMÉ" value={`${Math.round(state.fuelUsedKg)} kg`} />
-            <Row label="POMPES G / D / C" value={`${fuel.pumpLeft ? 'ON' : 'OFF'} / ${fuel.pumpRight ? 'ON' : 'OFF'} / ${fuel.pumpCenter ? 'ON' : 'OFF'}`} />
+            <Row label="USED" value={`${Math.round(state.fuelUsedKg)} kg`} />
+            <Row label="PUMPS L / R / C" value={`${fuel.pumpLeft ? 'ON' : 'OFF'} / ${fuel.pumpRight ? 'ON' : 'OFF'} / ${fuel.pumpCenter ? 'ON' : 'OFF'}`} />
             <Row label="X FEED" value={fuel.xFeed ? 'OPEN' : 'CLOSED'} tone={fuel.xFeed ? 'ok' : 'off'} />
-            <Row label="PRESSION G / D" value={`${fuel.feedPressureLeft ? 'OK' : 'LOW'} / ${fuel.feedPressureRight ? 'OK' : 'LOW'}`} tone={fuel.feedPressureLeft && fuel.feedPressureRight ? 'ok' : 'warn'} />
+            <Row label="PRESS L / R" value={`${fuel.feedPressureLeft ? 'OK' : 'LOW'} / ${fuel.feedPressureRight ? 'OK' : 'LOW'}`} tone={fuel.feedPressureLeft && fuel.feedPressureRight ? 'ok' : 'warn'} />
           </>
         );
       case 'STATUS':
@@ -407,12 +407,12 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
               tone={failures.apuFire || apu.fault ? 'warn' : apu.available ? 'ok' : 'off'}
             />
             <Row
-              label="PORTES / CARGO"
+              label="DOORS / CARGO"
               value={Object.values(state.systems.doors).every((v) => !v) ? 'CLOSED' : 'OPEN'}
               tone={Object.values(state.systems.doors).every((v) => !v) ? 'ok' : 'warn'}
             />
             <Row
-              label="MOTEURS"
+              label="ENGINES"
               value={state.engines.every((eng) => eng.running) ? '2 RUN' : `${state.engines.filter((eng) => eng.running).length} RUN`}
               tone={state.engines.every((eng) => eng.running) ? 'ok' : 'warn'}
             />
@@ -420,12 +420,12 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             <Row label="AP" value={state.apStatus} />
             <Row label="FUEL" value={`${Math.round(state.fuelKg)} kg`} />
             <Row
-              label="FEU MOTEUR"
+              label="ENG FIRE"
               value={failures.engineFire.some(Boolean) ? `ENG ${failures.engineFire[0] ? '1' : '2'}` : 'CLEAR'}
               tone={failures.engineFire.some(Boolean) ? 'warn' : 'ok'}
             />
             <Row
-              label="FUMÉE CARGO"
+              label="CARGO SMOKE"
               value={
                 failures.cargoSmokeFwd || failures.cargoSmokeAft
                   ? `${failures.cargoSmokeFwd ? 'FWD' : ''}${failures.cargoSmokeFwd && failures.cargoSmokeAft ? ' + ' : ''}${failures.cargoSmokeAft ? 'AFT' : ''}`
@@ -443,16 +443,16 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
               tone={failures.cargoDischargeFwd || failures.cargoDischargeAft ? 'ok' : 'off'}
             />
             <Row
-              label="GLISSIÈRES"
+              label="SLIDES"
               value={`${emergency.slidesArmed.filter(Boolean).length} ARM / ${emergency.slidesDeployed.filter(Boolean).length} DEP`}
               tone={emergency.slidesDeployed.some(Boolean) ? 'warn' : 'ok'}
             />
             <Row
-              label="ÉVACUATION"
+              label="EVACUATION"
               value={emergency.evacuationActive ? 'ACTIVE' : 'OFF'}
               tone={emergency.evacuationActive ? 'warn' : 'off'}
             />
-            <Row label="ALERTES" value={`${state.systems.warnings.items.length} ACTIVE(S)`} tone={state.systems.warnings.items.length ? 'warn' : 'ok'} />
+            <Row label="ALERTS" value={`${state.systems.warnings.items.length} ACTIVE`} tone={state.systems.warnings.items.length ? 'warn' : 'ok'} />
           </>
         );
     }
@@ -489,7 +489,7 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
               <span>N1</span>
               <div className="ecam-bar">
                 <i style={{ width: `${Math.min(100, n1(i))}%` }} />
-                <u style={{ left: `${Math.min(100, n1Cmd)}%` }} title={`N1 commandée ${n1Cmd} %`} />
+                <u style={{ left: `${Math.min(100, n1Cmd)}%` }} title={`N1 command ${n1Cmd} %`} />
               </div>
               <b>{n1(i)}%</b>
             </div>
@@ -541,7 +541,7 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
       <div className="ecam-sd">
         <div className="ecam-sd-title">
           SD {PAGE_LABEL[page]}
-          {page !== 'CRUISE' && <span className="ecam-sd-hint">· CLIQUABLE</span>}
+          {page !== 'CRUISE' && <span className="ecam-sd-hint">· CLICKABLE</span>}
         </div>
         <EcamSynoptic page={page} state={state} onAction={handleSynoptic} />
         <div className={`ecam-sd-grid ${page === 'STATUS' || page === 'FUEL' || page === 'ENG' || page === 'COND' || page === 'PRESS' || page === 'HYD' || page === 'BLEED' || page === 'DOOR' || page === 'WHEEL' || page === 'FCTL' || page === 'CRUISE' ? 'is-status' : ''}`}>{sd()}</div>

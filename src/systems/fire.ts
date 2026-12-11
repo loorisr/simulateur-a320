@@ -1,4 +1,4 @@
-/** Feux moteur/APU et fumée cargo : injection, détection, halon et temporisation. */
+/** Engine/APU fire and cargo smoke: injection, detection, halon and timing. */
 
 import type { SimState } from '../core/bus';
 import { stopApu } from './apu';
@@ -24,21 +24,21 @@ function notice(s: SimState, text: string): void {
 
 export function toggleEngineFire(s: SimState, index: number): void {
   const f = s.systems.failures;
-  const label = `MOTEUR ${index + 1}`;
+  const label = `ENGINE ${index + 1}`;
   f.engineFire[index] = !f.engineFire[index];
   notice(
     s,
     f.engineFire[index]
-      ? `FEU ${label} — SIMULATION ACTIVE`
-      : `FEU ${label} — SIMULATION COUPÉE`,
+      ? `FIRE ${label} — SIMULATION ACTIVE`
+      : `FIRE ${label} — SIMULATION OFF`,
   );
 }
 
 export function pullEngineFireHandle(s: SimState, index: number): void {
   const f = s.systems.failures;
-  const label = `MOTEUR ${index + 1}`;
+  const label = `ENGINE ${index + 1}`;
   if (!f.engineFire[index]) {
-    notice(s, `${label} — PAS DE FEU`);
+    notice(s, `${label} — NO FIRE`);
     return;
   }
   f.engineFire[index] = false;
@@ -49,7 +49,7 @@ export function pullEngineFireHandle(s: SimState, index: number): void {
   eng.ignition = false;
   eng.fuelFlowKgH = 0;
   eng.thrustN = 0;
-  notice(s, `${label} — EXTINCTEUR DÉCHARGÉ · MOTEUR COUPÉ`);
+  notice(s, `${label} — EXTINGUISHER DISCHARGED · ENGINE SHUT DOWN`);
 }
 
 export function toggleApuFire(s: SimState): void {
@@ -57,19 +57,19 @@ export function toggleApuFire(s: SimState): void {
   f.apuFire = !f.apuFire;
   notice(
     s,
-    f.apuFire ? 'FEU APU — SIMULATION ACTIVE' : 'FEU APU — SIMULATION COUPÉE',
+    f.apuFire ? 'APU FIRE — SIMULATION ACTIVE' : 'APU FIRE — SIMULATION OFF',
   );
 }
 
 export function pullApuFireHandle(s: SimState): void {
   const f = s.systems.failures;
   if (!f.apuFire) {
-    notice(s, 'APU — PAS DE FEU');
+    notice(s, 'APU — NO FIRE');
     return;
   }
   f.apuFire = false;
   stopApu(s);
-  notice(s, 'APU — EXTINCTEUR DÉCHARGÉ · APU COUPÉE');
+  notice(s, 'APU — EXTINGUISHER DISCHARGED · APU SHUT DOWN');
 }
 
 export function toggleCargoSmoke(s: SimState, side: 'fwd' | 'aft'): void {
@@ -84,8 +84,8 @@ export function toggleCargoSmoke(s: SimState, side: 'fwd' | 'aft'): void {
   }
   notice(
     s,
-    `CARGO ${side === 'fwd' ? 'AVANT' : 'ARRIÈRE'} — ${
-      f[key] ? 'FUMÉE DÉTECTÉE' : 'SIMULATION COUPÉE'
+    `CARGO ${side === 'fwd' ? 'FWD' : 'AFT'} — ${
+      f[key] ? 'SMOKE DETECTED' : 'SIMULATION OFF'
     }`,
   );
 }
@@ -95,21 +95,21 @@ export function dischargeCargo(s: SimState, side: 'fwd' | 'aft'): void {
   const smokeKey = side === 'fwd' ? 'cargoSmokeFwd' : 'cargoSmokeAft';
   const dischKey = side === 'fwd' ? 'cargoDischargeFwd' : 'cargoDischargeAft';
   const timerKey = side === 'fwd' ? 'cargoSuppressTimerFwd' : 'cargoSuppressTimerAft';
-  const label = `CARGO ${side === 'fwd' ? 'AVANT' : 'ARRIÈRE'}`;
+  const label = `CARGO ${side === 'fwd' ? 'FWD' : 'AFT'}`;
   if (!f[smokeKey]) {
-    notice(s, `${label} — PAS DE FUMÉE`);
+    notice(s, `${label} — NO SMOKE`);
     return;
   }
   if (f[dischKey]) {
-    notice(s, `${label} — HALON DÉJÀ ACTIF (${Math.ceil(f[timerKey])} s)`);
+    notice(s, `${label} — HALON ALREADY ACTIVE (${Math.ceil(f[timerKey])} s)`);
     return;
   }
   f[dischKey] = true;
   f[timerKey] = CARGO_SUPPRESSION_SECONDS;
-  notice(s, `${label} — HALON DÉCHARGÉ · SUPPRESSION ${CARGO_SUPPRESSION_SECONDS} s`);
+  notice(s, `${label} — HALON DISCHARGED · SUPPRESSION ${CARGO_SUPPRESSION_SECONDS} s`);
 }
 
-/** Fait avancer les temporisations de suppression cargo. */
+/** Advances the cargo suppression timers. */
 export function stepFailures(s: SimState, dt: number): void {
   const f = s.systems.failures;
   for (const side of ['fwd', 'aft'] as const) {
@@ -128,7 +128,7 @@ export function stepFailures(s: SimState, dt: number): void {
       f[smokeKey] = false;
       f[dischKey] = false;
       f[timerKey] = 0;
-      notice(s, `CARGO ${side === 'fwd' ? 'AVANT' : 'ARRIÈRE'} — FEU ÉTEINT`);
+      notice(s, `CARGO ${side === 'fwd' ? 'FWD' : 'AFT'} — FIRE EXTINGUISHED`);
     }
   }
 }

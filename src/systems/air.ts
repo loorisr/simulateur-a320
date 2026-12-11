@@ -1,4 +1,4 @@
-/** Air conditionné : packs, températures cabine, hot air et X BLEED. */
+/** Air conditioning: packs, cabin temperatures, hot air and X BLEED. */
 
 import type { SimState } from '../core/bus';
 import { clamp } from '../core/units';
@@ -62,8 +62,8 @@ export function stepAir(s: SimState, dt: number): void {
     : s.oatC;
   air.ductTempC = move(air.ductTempC, ductTarget, 14, dt);
 
-  // Sortie de chaque pack : froid si le pack est alimenté, sinon température
-  // extérieure. Le hot air relève légèrement la consigne de sortie.
+  // Output of each pack: cold if the pack is supplied, otherwise outside
+  // temperature. Hot air slightly raises the output target.
   const pack1Target = ac && supply && air.pack1
     ? clamp((air.targetCockpitC + air.targetCabinFwdC) / 2 - 9 + (air.hotAir1 ? 4 : 0), -10, 30)
     : s.oatC;

@@ -6,8 +6,8 @@ import {
 } from '../src/sim/simulation';
 import { evacuationDoors, evacuationSummary } from '../src/ui/evacuation/evacuationVisuals';
 
-describe('vue d’évacuation animée', () => {
-  it('présente les quatre portes avec leur côté et leur position', () => {
+describe('animated evacuation view', () => {
+  it('shows the four doors with their side and position', () => {
     resetSimulation('takeoff');
     const doors = evacuationDoors(getSimulationState());
     expect(doors.map((d) => d.label)).toEqual(['1L', '1R', '2L', '2R']);
@@ -16,7 +16,7 @@ describe('vue d’évacuation animée', () => {
     expect(doors.every((d) => !d.open && !d.armed && !d.deployed)).toBe(true);
   });
 
-  it('reflète l’armement et le déploiement d’une glissière', () => {
+  it('reflects arming and deployment of a slide', () => {
     resetSimulation('takeoff');
     applySimCommand({ type: 'system', control: 'slide1L' });
     let summary = evacuationSummary(getSimulationState());
@@ -31,7 +31,7 @@ describe('vue d’évacuation animée', () => {
     expect(summary.doors[0].deployed).toBe(true);
   });
 
-  it('reflète deux toboggans déployés par EVAC', () => {
+  it('reflects two slides deployed by EVAC', () => {
     resetSimulation('takeoff');
     applySimCommand({ type: 'system', control: 'slide1L' });
     applySimCommand({ type: 'system', control: 'slide2R' });

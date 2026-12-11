@@ -28,7 +28,7 @@ function Box({
       data-syn-action={action}
       role={action ? 'button' : undefined}
       tabIndex={action ? 0 : undefined}
-      aria-label={action ? `${label} — commande` : undefined}
+      aria-label={action ? `${label} — control` : undefined}
     >
       <rect className={`syn-box ${tone}`} x={x} y={y} width={w} height={h} rx={3} />
       <text className="syn-label" x={x + 5} y={y + 12}>{label}</text>
@@ -72,7 +72,7 @@ function Dot({
       data-syn-action={action}
       role={action ? 'button' : undefined}
       tabIndex={action ? 0 : undefined}
-      aria-label={action ? `${label ?? 'Commande'} — commande` : undefined}
+      aria-label={action ? `${label ?? 'Control'} — control` : undefined}
     >
       <circle className={`syn-dot ${on ? 'on' : 'off'}`} cx={x} cy={y} r={4} />
       {label && <text className="syn-tiny" x={x + 7} y={y + 3}>{label}</text>}
@@ -83,7 +83,7 @@ function Dot({
 function Elec({ s }: { s: SimState }) {
   const e = s.systems.electrical;
   return (
-    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Synoptique électrique">
+    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Electrical synoptic">
       <Box action="bat1" x={16} y={10} label="BAT 1" value={`${Math.round(e.batteryVoltage)} V`} tone={e.bat1 ? 'ok' : 'off'} />
       <Box action="extPwr" x={112} y={10} label="EXT PWR" value={e.extPwr ? 'ON' : 'OFF'} tone={e.extPwr ? 'ok' : 'off'} />
       <Box action="apuGen" x={208} y={10} label="APU GEN" value={e.apuGenPowered ? 'ON' : 'OFF'} tone={e.apuGenPowered ? 'ok' : 'off'} />
@@ -119,12 +119,12 @@ function Elec({ s }: { s: SimState }) {
 function Fuel({ s }: { s: SimState }) {
   const f = s.systems.fuel;
   return (
-    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Synoptique carburant">
-      <Box x={146} y={10} w={108} h={42} label="CENTRE" value={`${Math.round(f.centerKg)} KG`} tone={f.centerKg > 0 ? 'ok' : 'off'} />
-      <Box x={32} y={92} w={112} h={50} label="INT G" value={`${Math.round(f.innerLeftKg)} KG`} tone={f.innerLeftKg > 0 ? 'ok' : 'off'} />
-      <Box x={256} y={92} w={112} h={50} label="INT D" value={`${Math.round(f.innerRightKg)} KG`} tone={f.innerRightKg > 0 ? 'ok' : 'off'} />
-      <Box x={32} y={158} w={112} h={28} label="EXT G" value={`${Math.round(f.outerLeftKg)} KG`} tone={f.outerLeftKg > 0 ? 'ok' : 'off'} />
-      <Box x={256} y={158} w={112} h={28} label="EXT D" value={`${Math.round(f.outerRightKg)} KG`} tone={f.outerRightKg > 0 ? 'ok' : 'off'} />
+    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Fuel synoptic">
+      <Box x={146} y={10} w={108} h={42} label="CENTER" value={`${Math.round(f.centerKg)} KG`} tone={f.centerKg > 0 ? 'ok' : 'off'} />
+      <Box x={32} y={92} w={112} h={50} label="INNER L" value={`${Math.round(f.innerLeftKg)} KG`} tone={f.innerLeftKg > 0 ? 'ok' : 'off'} />
+      <Box x={256} y={92} w={112} h={50} label="INNER R" value={`${Math.round(f.innerRightKg)} KG`} tone={f.innerRightKg > 0 ? 'ok' : 'off'} />
+      <Box x={32} y={158} w={112} h={28} label="OUTER L" value={`${Math.round(f.outerLeftKg)} KG`} tone={f.outerLeftKg > 0 ? 'ok' : 'off'} />
+      <Box x={256} y={158} w={112} h={28} label="OUTER R" value={`${Math.round(f.outerRightKg)} KG`} tone={f.outerRightKg > 0 ? 'ok' : 'off'} />
 
       <Line x1={200} y1={52} x2={200} y2={70} on={f.centerKg > 0} />
       <Line x1={200} y1={70} x2={144} y2={70} on={f.centerKg > 0} />
@@ -138,7 +138,7 @@ function Fuel({ s }: { s: SimState }) {
       <Dot action="fuelRight" x={312} y={82} on={f.pumpRight} label="P2" />
       <Dot action="fuelCenter" x={200} y={78} on={f.pumpCenter} label="CTR" />
       <Line x1={144} y1={120} x2={256} y2={120} on={f.xFeed} />
-      <text className="syn-tiny syn-clickable-text" data-syn-action="xFeed" role="button" tabIndex={0} x={200} y={134} textAnchor="middle">{f.xFeed ? 'X FEED OPEN' : 'X FEED CLOSED — CLIQUER'}</text>
+      <text className="syn-tiny syn-clickable-text" data-syn-action="xFeed" role="button" tabIndex={0} x={200} y={134} textAnchor="middle">{f.xFeed ? 'X FEED OPEN' : 'X FEED CLOSED — CLICK'}</text>
       <Line x1={88} y1={60} x2={88} y2={82} on={f.feedPressureLeft} />
       <Line x1={312} y1={60} x2={312} y2={82} on={f.feedPressureRight} />
       <text className="syn-value" x={200} y={196} textAnchor="middle">FOB {Math.round(s.fuelKg)} KG</text>
@@ -154,7 +154,7 @@ function Hyd({ s }: { s: SimState }) {
     { name: 'YELLOW', c: hyd.yellow, y: 146 },
   ];
   return (
-    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Synoptique hydraulique">
+    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Hydraulic synoptic">
       {circuits.map(({ name, c, y }) => (
         <g key={name}>
           <Box action={name === 'GREEN' ? 'hydGreen' : name === 'BLUE' ? 'hydBlue' : 'hydYellow'} x={10} y={y} w={84} label={name} value={c.pumpOn ? 'PUMP ON' : 'OFF'} tone={c.pumpOn ? 'ok' : 'off'} />
@@ -173,8 +173,8 @@ function Hyd({ s }: { s: SimState }) {
       ))}
       <Line x1={200} y1={50} x2={200} y2={82} on={hyd.ptuActive} />
       <Line x1={200} y1={114} x2={200} y2={146} on={hyd.ptuActive} />
-      <Dot action="ptu" x={200} y={82} on={hyd.ptuActive} label={hyd.ptuActive ? 'PTU ACTIF' : 'PTU'} />
-      <text className="syn-value" x={200} y={192} textAnchor="middle">FREINS {Math.round(hyd.brakePressurePsi)} PSI · {Math.round(hyd.brakeTempC)} °C</text>
+      <Dot action="ptu" x={200} y={82} on={hyd.ptuActive} label={hyd.ptuActive ? 'PTU ACTIVE' : 'PTU'} />
+      <text className="syn-value" x={200} y={192} textAnchor="middle">BRAKES {Math.round(hyd.brakePressurePsi)} PSI · {Math.round(hyd.brakeTempC)} °C</text>
     </svg>
   );
 }
@@ -184,7 +184,7 @@ function Press({ s }: { s: SimState }) {
   const alt = Math.min(10000, Math.max(0, p.cabinAltFt));
   const y = 170 - (alt / 10000) * 130;
   return (
-    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Synoptique pressurisation">
+    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Pressurization synoptic">
       <rect className="syn-box" x={70} y={20} width={90} height={160} rx={8} />
       {[0, 2000, 4000, 6000, 8000, 10000].map((v) => (
         <g key={v}>
@@ -212,7 +212,7 @@ function Doors({ s }: { s: SimState }) {
     </g>
   );
   return (
-    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Synoptique portes">
+    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Doors synoptic">
       <path className="syn-fuselage" d="M120 18 Q200 2 280 18 Q300 100 280 182 Q200 198 120 182 Q100 100 120 18 Z" />
       {door(118, 42, '1L', d.door1L)}
       {door(262, 42, '1R', d.door1R)}
@@ -223,7 +223,7 @@ function Doors({ s }: { s: SimState }) {
       <rect className={`syn-door syn-clickable ${color(d.cargoAft)}`} data-syn-action="cargoAft" role="button" tabIndex={0} x={222} y={132} width={18} height={20} rx={2} />
       <text className="syn-tiny" x={231} y={166} textAnchor="middle">CARGO AFT</text>
       <text className="syn-value" x={200} y={190} textAnchor="middle">
-        {s.systems.press.deltaPsi > 0.5 ? 'CABINE PRESSURISÉE' : 'CABINE DÉPRESSURISÉE'}
+        {s.systems.press.deltaPsi > 0.5 ? 'CABIN PRESSURIZED' : 'CABIN DEPRESSURIZED'}
       </text>
       <text className="syn-tiny syn-clickable-text" data-syn-action="evac" role="button" tabIndex={0} x={200} y={198} textAnchor="middle">
         SLIDES {s.systems.emergency.slidesArmed.filter(Boolean).length} ARM / {s.systems.emergency.slidesDeployed.filter(Boolean).length} DEP · EVAC {s.systems.emergency.evacuationActive ? 'ACTIVE' : 'OFF'}
@@ -243,7 +243,7 @@ function Wheel({ s }: { s: SimState }) {
     </g>
   );
   return (
-    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Synoptique train et freins">
+    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Landing gear and brakes synoptic">
       <path className="syn-fuselage" d="M200 14 L200 72 M160 72 L240 72 M200 72 L200 130" />
       {leg(200, 142, 'NOSE', false)}
       {leg(130, 160, 'MAIN L', true)}
@@ -251,7 +251,7 @@ function Wheel({ s }: { s: SimState }) {
       <Box action="gear" x={10} y={16} w={112} label="TRAIN" value={gear ? 'DOWN' : 'UP'} tone={gear ? 'ok' : 'off'} />
       <Box action="autobrake" x={278} y={16} w={112} label="AUTOBRAKE" value={s.autobrake} tone={s.autobrake === 'OFF' ? 'off' : 'ok'} />
       <Box action="parkingBrake" x={10} y={70} w={112} label="PARK BRAKE" value={s.parkingBrake ? 'ON' : 'OFF'} tone={s.parkingBrake ? 'warn' : 'off'} />
-      <Box action="reversers" x={278} y={70} w={112} label="INVERSEURS" value={s.reverserDeployed ? 'DEPLOYÉS' : 'RENTRÉS'} tone={s.reverserDeployed ? 'ok' : 'off'} />
+      <Box action="reversers" x={278} y={70} w={112} label="REVERSERS" value={s.reverserDeployed ? 'DEPLOYED' : 'STOWED'} tone={s.reverserDeployed ? 'ok' : 'off'} />
       <text className="syn-value" x={200} y={192} textAnchor="middle">
         BRAKES {Math.round(hyd.brakePressurePsi)} PSI · {Math.round(hyd.brakeTempC)} °C
       </text>
@@ -261,13 +261,13 @@ function Wheel({ s }: { s: SimState }) {
 
 function Fctl({ s }: { s: SimState }) {
   return (
-    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Synoptique commandes de vol">
+    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Flight controls synoptic">
       <path className="syn-fuselage" d="M200 12 L200 186 M200 70 L120 104 L120 116 L200 96 L280 116 L280 104 Z M200 164 L170 184 L230 184 Z" />
       <rect className={`syn-surface syn-clickable ${s.flaps > 0 ? 'on' : 'off'}`} data-syn-action="flapsDown" role="button" tabIndex={0} x={132} y={110} width={40} height={7} rx={2} />
       <rect className={`syn-surface syn-clickable ${s.flaps > 0 ? 'on' : 'off'}`} data-syn-action="flapsDown" role="button" tabIndex={0} x={228} y={110} width={40} height={7} rx={2} />
       <rect className={`syn-surface syn-clickable ${s.spoilers > 0 ? 'on' : 'warn'}`} data-syn-action="spoilers" role="button" tabIndex={0} x={142} y={98} width={26} height={5} rx={2} />
       <rect className={`syn-surface syn-clickable ${s.spoilers > 0 ? 'on' : 'warn'}`} data-syn-action="spoilers" role="button" tabIndex={0} x={232} y={98} width={26} height={5} rx={2} />
-      <text className="syn-value" x={200} y={190} textAnchor="middle">FLAPS {s.flaps} · SPD BRK {Math.round(s.spoilers * 100)} %{s.spoilerArmed ? ' ARMÉ' : ''}</text>
+      <text className="syn-value" x={200} y={190} textAnchor="middle">FLAPS {s.flaps} · SPD BRK {Math.round(s.spoilers * 100)} %{s.spoilerArmed ? ' ARMED' : ''}</text>
       <Box x={10} y={20} w={100} label="AP" value={s.apStatus} tone={s.apStatus === 'OFF' ? 'off' : 'ok'} />
       <Box x={10} y={70} w={100} label="LAT" value={s.latMode ?? '---'} tone={s.latMode ? 'ok' : 'off'} />
       <Box x={10} y={120} w={100} label="VERT" value={s.vertMode ?? '---'} tone={s.vertMode ? 'ok' : 'off'} />
@@ -280,7 +280,7 @@ function Fctl({ s }: { s: SimState }) {
 
 function Eng({ s }: { s: SimState }) {
   return (
-    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Synoptique moteurs">
+    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Engines synoptic">
       {[0, 1].map((i) => {
         const eng = s.engines[i];
         const x = i === 0 ? 10 : 210;
@@ -321,7 +321,7 @@ function Bleed({ s }: { s: SimState }) {
   const eng1 = s.engines[0].running;
   const eng2 = s.engines[1].running;
   return (
-    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Synoptique bleed">
+    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Bleed synoptic">
       <Box x={10} y={8} w={120} label="ENG 1 BLEED" value={eng1 ? 'OPEN' : 'CLOSED'} tone={eng1 ? 'ok' : 'off'} />
       <Box x={270} y={8} w={120} label="ENG 2 BLEED" value={eng2 ? 'OPEN' : 'CLOSED'} tone={eng2 ? 'ok' : 'off'} />
       <Box action="apuBleed" x={145} y={76} w={110} label="APU BLEED" value={apu.bleedOn ? 'OPEN' : 'CLOSED'} tone={apu.bleedOn ? 'ok' : 'off'} />
@@ -345,8 +345,8 @@ function Apu({ s }: { s: SimState }) {
   const a = s.systems.apu;
   const e = s.systems.electrical;
   return (
-    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Synoptique APU">
-      <g className="syn-clickable" data-syn-action="apuStart" role="button" tabIndex={0} aria-label="Démarrer APU"><circle className="syn-box ok" cx={200} cy={92} r={66} /></g>
+    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="APU synoptic">
+      <g className="syn-clickable" data-syn-action="apuStart" role="button" tabIndex={0} aria-label="Start APU"><circle className="syn-box ok" cx={200} cy={92} r={66} /></g>
       <circle className="syn-gauge" cx={200} cy={92} r={48} />
       <text className="syn-label" x={200} y={72} textAnchor="middle">APU</text>
       <text className="syn-value" x={200} y={96} textAnchor="middle" style={{ fontSize: 18 }}>{Math.round(a.rpm)} %</text>
@@ -356,7 +356,7 @@ function Apu({ s }: { s: SimState }) {
       <Box action="apuBleed" x={10} y={140} w={100} label="BLEED" value={a.bleedOn ? 'OPEN' : 'CLOSED'} tone={a.bleedOn ? 'ok' : 'off'} />
       <Box action="apuGen" x={290} y={140} w={100} label="GEN" value={a.genOn ? (e.apuGenPowered ? 'ONLINE' : 'ON') : 'OFF'} tone={e.apuGenPowered ? 'ok' : 'off'} />
       <text className="syn-tiny" x={200} y={194} textAnchor="middle">
-        {s.systems.failures.apuFire ? 'FIRE APU — POIGNÉE DISCH' : `START ${Math.round(a.startTimer)} / 50 s · FF ${Math.round(a.fuelFlowKgH)} kg/h`}
+        {s.systems.failures.apuFire ? 'APU FIRE — DISCH HANDLE' : `START ${Math.round(a.startTimer)} / 50 s · FF ${Math.round(a.fuelFlowKgH)} kg/h`}
       </text>
     </svg>
   );
@@ -370,7 +370,7 @@ function Cond({ s }: { s: SimState }) {
     { label: 'CABIN AFT', value: air.cabinAftC, target: air.targetCabinAftC, x: 280 },
   ];
   return (
-    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Synoptique conditionnement">
+    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Air conditioning synoptic">
       <Box action="pack1" x={10} y={8} w={110} label="PACK 1" value={air.pack1 ? 'ON' : 'OFF'} tone={air.pack1 ? 'ok' : 'off'} />
       <Box action="pack2" x={280} y={8} w={110} label="PACK 2" value={air.pack2 ? 'ON' : 'OFF'} tone={air.pack2 ? 'ok' : 'off'} />
       <Box x={145} y={8} w={110} label="DUCT" value={`${Math.round(air.ductTempC)} °C`} tone={air.supply ? 'ok' : 'warn'} />
@@ -379,7 +379,7 @@ function Cond({ s }: { s: SimState }) {
           <rect className={`syn-box ${Math.abs(z.value - z.target) < 1 ? 'ok' : 'warn'}`} x={z.x} y={78} width={110} height={82} rx={4} />
           <text className="syn-label" x={z.x + 55} y={94} textAnchor="middle">{z.label}</text>
           <text className="syn-value" x={z.x + 55} y={122} textAnchor="middle" style={{ fontSize: 16 }}>{Math.round(z.value)} °C</text>
-          <text className="syn-tiny" x={z.x + 55} y={144} textAnchor="middle">CIBLE {Math.round(z.target)} °C</text>
+          <text className="syn-tiny" x={z.x + 55} y={144} textAnchor="middle">TARGET {Math.round(z.target)} °C</text>
         </g>
       ))}
       <Line x1={120} y1={40} x2={65} y2={78} on={air.pack1} />
@@ -398,7 +398,7 @@ function Cruise({ s }: { s: SimState }) {
   const x = 45 + progress * 310;
   const tdProgress = s.tdDistNm == null ? null : Math.min(1, Math.max(0, 1 - s.tdDistNm / total));
   return (
-    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Synoptique croisière">
+    <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Cruise synoptic">
       <Line x1={45} y1={92} x2={355} y2={92} on />
       <circle className="syn-dot on" cx={45} cy={92} r={5} />
       <circle className="syn-dot on" cx={355} cy={92} r={5} />
@@ -415,7 +415,7 @@ function Cruise({ s }: { s: SimState }) {
       <Box x={10} y={132} w={115} label="GS / MACH" value={`${Math.round(s.gsKt)} / ${s.mach.toFixed(2)}`} tone="ok" />
       <Box x={143} y={132} w={115} label="DEST" value={`${Math.round(s.distToDestNm)} NM`} tone="ok" />
       <Box x={276} y={132} w={114} label="ETE" value={`${Math.round(s.eteMin)} MIN`} tone="ok" />
-      <text className="syn-value" x={200} y={188} textAnchor="middle">GW {Math.round(s.grossWeightKg / 1000)} T · FOB {Math.round(s.fuelKg)} KG · VENT {Math.round(s.windDirDeg)}°/{Math.round(s.windKt)}</text>
+      <text className="syn-value" x={200} y={188} textAnchor="middle">GW {Math.round(s.grossWeightKg / 1000)} T · FOB {Math.round(s.fuelKg)} KG · WIND {Math.round(s.windDirDeg)}°/{Math.round(s.windKt)}</text>
     </svg>
   );
 }
@@ -436,7 +436,7 @@ function Status({ s }: { s: SimState }) {
   ];
   const warnings = s.systems.warnings.items.length;
   return (
-    <svg className="ecam-syn-svg" viewBox="0 0 400 220" role="img" aria-label="Synoptique statut">
+    <svg className="ecam-syn-svg" viewBox="0 0 400 220" role="img" aria-label="Status synoptic">
       {sys.map((item, i) => {
         const x = 10 + (i % 4) * 98;
         const y = 10 + Math.floor(i / 4) * 62;
@@ -447,7 +447,7 @@ function Status({ s }: { s: SimState }) {
             data-syn-action={item.page ? `page:${item.page}` : undefined}
             role={item.page ? 'button' : undefined}
             tabIndex={item.page ? 0 : undefined}
-            aria-label={item.page ? `Ouvrir la page ${item.page}` : undefined}
+            aria-label={item.page ? `Open ${item.page} page` : undefined}
           >
             <rect className={`syn-box ${item.ok ? 'ok' : 'warn'}`} x={x} y={y} width={88} height={50} rx={4} />
             <text className="syn-label" x={x + 8} y={y + 16}>{item.label}</text>
@@ -457,7 +457,7 @@ function Status({ s }: { s: SimState }) {
         );
       })}
       <text className="syn-value" x={200} y={202} textAnchor="middle">
-        {warnings === 0 ? 'STATUS NORMAL' : `${warnings} ALERTE(S) ECAM`}
+        {warnings === 0 ? 'STATUS NORMAL' : `${warnings} ECAM ALERT(S)`}
       </text>
       <text className="syn-tiny" x={200} y={216} textAnchor="middle">
         PHASE {s.phase} · AP {s.apStatus} · SLIDES {s.systems.emergency.slidesArmed.filter(Boolean).length} ARM / {s.systems.emergency.slidesDeployed.filter(Boolean).length} DEP

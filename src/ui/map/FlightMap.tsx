@@ -82,7 +82,7 @@ export function FlightMap({ state, send, variant, onClose, onExpand }: FlightMap
     if (!online) setBase('local');
   }, [online]);
 
-  // Création de la carte (une seule fois par instance).
+  // Map creation (once per instance).
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -229,7 +229,7 @@ export function FlightMap({ state, send, variant, onClose, onExpand }: FlightMap
       const popup = document.createElement('div');
       popup.className = 'map-popup';
       const title = document.createElement('strong');
-      title.textContent = 'Point carte';
+      title.textContent = 'Map point';
       const coord = document.createElement('div');
       coord.textContent = fmtLatLon(clicked.lat, clicked.lng);
       const button = document.createElement('button');
@@ -264,11 +264,11 @@ export function FlightMap({ state, send, variant, onClose, onExpand }: FlightMap
       lastRouteKeyRef.current = '';
       lastTrailRef.current = null;
     };
-    // La carte est créée une fois ; les mises à jour passent par les effets suivants.
+    // The map is created once; updates go through the following effects.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [variant]);
 
-  // Fond de carte.
+  // Basemap.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -291,7 +291,7 @@ export function FlightMap({ state, send, variant, onClose, onExpand }: FlightMap
     tileRef.current = layer;
   }, [base, online]);
 
-  // Suivi de l'avion, trace et infos.
+  // Aircraft tracking, trail and info.
   useEffect(() => {
     const map = mapRef.current;
     const marker = ownshipRef.current;
@@ -396,7 +396,7 @@ export function FlightMap({ state, send, variant, onClose, onExpand }: FlightMap
           fillColor: active ? '#ff4df0' : '#0a1115',
           fillOpacity: active ? 0.9 : 0.8,
         })
-          .bindTooltip(`${leg.ident}${active ? ' · ACTIF' : ''}`, {
+          .bindTooltip(`${leg.ident}${active ? ' · ACTIVE' : ''}`, {
             direction: 'right',
             className: 'map-tooltip',
           })
@@ -473,7 +473,7 @@ export function FlightMap({ state, send, variant, onClose, onExpand }: FlightMap
     state.hdgMagDeg,
   )
     .toString()
-    .padStart(3, '0')}° · GS ${Math.round(state.gsKt)} kt · vent ${Math.round(
+    .padStart(3, '0')}° · GS ${Math.round(state.gsKt)} kt · wind ${Math.round(
     state.windDirDeg,
   )}°/${Math.round(state.windKt)}`;
 
@@ -485,8 +485,8 @@ export function FlightMap({ state, send, variant, onClose, onExpand }: FlightMap
         <>
           <div className="map-topbar">
             <div className="map-title">
-              <span>CARTE</span>
-              <small>{base === 'local' || !online ? 'FOND LOCAL' : 'FONDS EN LIGNE'}</small>
+              <span>MAP</span>
+              <small>{base === 'local' || !online ? 'LOCAL BASEMAP' : 'ONLINE BASEMAPS'}</small>
             </div>
             <div className="map-controls">
               <button type="button" className={base === 'plan' ? 'is-on' : ''} onClick={() => setBase('plan')} disabled={!online}>
@@ -500,13 +500,13 @@ export function FlightMap({ state, send, variant, onClose, onExpand }: FlightMap
               </button>
               <span className="map-sep" />
               <button type="button" className={follow ? 'is-on' : ''} onClick={() => setFollow((v) => !v)}>
-                SUIVRE
+                FOLLOW
               </button>
               <button type="button" className={measureMode ? 'is-on' : ''} onClick={() => setMeasureMode((v) => !v)}>
-                MESURER
+                MEASURE
               </button>
               <button type="button" onClick={onClose}>
-                RETOUR COCKPIT (V)
+                BACK TO COCKPIT (V)
               </button>
             </div>
           </div>
@@ -515,21 +515,21 @@ export function FlightMap({ state, send, variant, onClose, onExpand }: FlightMap
             <strong>SIM 320</strong>
             <span>{fmtLatLon(state.lat, state.lon, 4)}</span>
             <span>ALT {Math.round(state.altFt)} ft · GS {Math.round(state.gsKt)} kt</span>
-            <span>CAP {Math.round(state.hdgMagDeg).toString().padStart(3, '0')}° · VENT {Math.round(state.windDirDeg)}°/{Math.round(state.windKt)}</span>
-            <span>PLUS PROCHE {near ? `${near.airport.ident} · ${near.distNm.toFixed(1)} NM` : '---'}</span>
-            {measureMode && <span className="map-hint">Cliquez deux points pour mesurer.</span>}
+            <span>HDG {Math.round(state.hdgMagDeg).toString().padStart(3, '0')}° · WIND {Math.round(state.windDirDeg)}°/{Math.round(state.windKt)}</span>
+            <span>NEAREST {near ? `${near.airport.ident} · ${near.distNm.toFixed(1)} NM` : '---'}</span>
+            {measureMode && <span className="map-hint">Click two points to measure.</span>}
           </div>
 
           <div className="map-attribution">
             {base === 'plan' && online ? '© OpenStreetMap contributors' : ''}
             {base === 'sat' && online ? '© Esri World Imagery' : ''}
-            {base === 'local' || !online ? 'Fond local — données OurAirports' : ''}
+            {base === 'local' || !online ? 'Local basemap — OurAirports data' : ''}
           </div>
         </>
       ) : (
         <>
           <button type="button" className="map-mini-open" onClick={onExpand}>
-            CARTE
+            MAP
           </button>
           <div className="map-mini-readout">{label}</div>
         </>

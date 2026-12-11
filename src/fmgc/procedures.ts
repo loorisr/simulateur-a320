@@ -1,4 +1,4 @@
-/** SID/STAR de démonstration construits sur les navaids/pistes de la base locale. */
+/** Demo SIDs/STARs built on the navaids/runways of the local database. */
 
 import type { FlightPlanLeg } from './flightPlan';
 import { destinationPoint } from '../core/geo';
@@ -57,8 +57,8 @@ function starLegs(airport: string, runway: string): FlightPlanLeg[] {
         distanceNm * 6076.12 * Math.tan((ils.gsAngle * Math.PI) / 180),
     );
   return [
-    leg(`IF${runway}`.slice(0, 5), final20.lat, final20.lon, `Interception ${runway}`, pathAlt(20)),
-    leg(`F${runway}`.slice(0, 5), final10.lat, final10.lon, `Finale ${runway}`, pathAlt(10)),
+    leg(`IF${runway}`.slice(0, 5), final20.lat, final20.lon, `Intercept ${runway}`, pathAlt(20)),
+    leg(`F${runway}`.slice(0, 5), final10.lat, final10.lon, `Final ${runway}`, pathAlt(10)),
   ];
 }
 
@@ -69,7 +69,7 @@ const STAR_LFPG = starLegs('LFPG', '26L');
 export const PROCEDURES: Procedure[] = [
   {
     id: 'TOU2N',
-    name: 'TOU 2N — départ nord',
+    name: 'TOU 2N — north departure',
     airport: 'LFBO',
     type: 'SID',
     runway: '32L',
@@ -77,7 +77,7 @@ export const PROCEDURES: Procedure[] = [
   },
   {
     id: 'TOU2S',
-    name: 'TOU 2S — départ sud',
+    name: 'TOU 2S — south departure',
     airport: 'LFBO',
     type: 'SID',
     runway: '32L',
@@ -85,7 +85,7 @@ export const PROCEDURES: Procedure[] = [
   },
   {
     id: 'PTV26L',
-    name: 'PTV 26L — arrivée PTV',
+    name: 'PTV 26L — PTV arrival',
     airport: 'LFPG',
     type: 'STAR',
     runway: '26L',

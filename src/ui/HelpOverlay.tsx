@@ -4,25 +4,25 @@ interface HelpProps {
 }
 
 const KEYS = [
-  ['↑ / ↓ ou W / S', 'Tangage (assiette / vitesse verticale)'],
-  ['← / → ou A / D', 'Roulis (inclinaison), braquage au sol'],
-  ['Page ↑ / +', 'Augmenter la poussée'],
-  ['Page ↓ / −', 'Réduire la poussée'],
-  ['F / Maj+F', 'Sortir / rentrer un cran de volets'],
-  ['G', 'Train d’atterrissage'],
-  ['X', 'Aérofreins'],
-  ['R', 'Inverseurs de poussée (au sol)'],
-  ['B (maintenu)', 'Freins'],
-  ['Espace', 'TOGA (décollage / remise des gaz)'],
-  ['Z', 'Déconnecter l’AP'],
+  ['↑ / ↓ or W / S', 'Pitch (attitude / vertical speed)'],
+  ['← / → or A / D', 'Roll (bank), ground steering'],
+  ['Page ↑ / +', 'Increase thrust'],
+  ['Page ↓ / −', 'Reduce thrust'],
+  ['F / Shift+F', 'Extend / retract one flap step'],
+  ['G', 'Landing gear'],
+  ['X', 'Speed brakes'],
+  ['R', 'Thrust reversers (on ground)'],
+  ['B (held)', 'Brakes'],
+  ['Space', 'TOGA (takeoff / go-around)'],
+  ['Z', 'Disconnect the AP'],
   ['T', 'A/THR on/off'],
-  ['L', 'Afficher/masquer l’ILS sur le ND'],
-  ['V', 'Carte plein écran (Leaflet)'],
-  ['O', 'Panneau overhead / systèmes'],
-  ['K', 'Check-list interactive du vol complet'],
+  ['L', 'Show/hide ILS on the ND'],
+  ['V', 'Full-screen map (Leaflet)'],
+  ['O', 'Overhead panel / systems'],
+  ['K', 'Interactive full-flight checklist'],
   ['P', 'Pause'],
-  ['1 / 2 / 4 / 8', 'Vitesse de simulation ×1, ×2, ×4, ×8'],
-  ['H', 'Cette aide'],
+  ['1 / 2 / 4 / 8', 'Simulation speed ×1, ×2, ×4, ×8'],
+  ['H', 'This help'],
 ];
 
 export function HelpOverlay({ open, onClose }: HelpProps) {
@@ -33,44 +33,44 @@ export function HelpOverlay({ open, onClose }: HelpProps) {
         <div className="help-head">
           <div>
             <h2>A320 IFR Trainer</h2>
-            <p>Un simulateur de cockpit procédural dans le navigateur.</p>
+            <p>A procedural cockpit simulator in the browser.</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fermer">✕</button>
+          <button type="button" onClick={onClose} aria-label="Close">✕</button>
         </div>
 
         <div className="help-grid">
           <div>
-            <h3>Premier vol (scénario Décollage)</h3>
+            <h3>First flight (Takeoff scenario)</h3>
             <ol>
-              <li>Poussez les manettes sur <b>TOGA</b> (bouton ou Espace) : le parking brake se relâche.</li>
-              <li>À <b>VR</b>, tirez doucement le sidestick (↑ ou W) pour décoller.</li>
-              <li>Au-dessus de 500 ft, engagez <b>AP1</b> puis poussez le bouton ALT pour une montée managée. Poussez HDG pour passer en <b>NAV</b>.</li>
-              <li>Activez <b>A/THR</b> pour tenir la vitesse managée.</li>
-              <li>Réglez l’altitude de descente au FCU, puis laissez le FMGC déclencher la descente au T/D.</li>
-              <li>Pour l’approche : réglez la piste au MCDU (INIT / ARR RWY) ou utilisez le scénario ILS, puis <b>APPR</b>.</li>
+              <li>Push the thrust levers to <b>TOGA</b> (button or Space): the parking brake releases.</li>
+              <li>At <b>VR</b>, pull the sidestick gently (↑ or W) to lift off.</li>
+              <li>Above 500 ft, engage <b>AP1</b>, then push the ALT knob for a managed climb. Push HDG to switch to <b>NAV</b>.</li>
+              <li>Engage <b>A/THR</b> to hold managed speed.</li>
+              <li>Set the descent altitude on the FCU, then let the FMGC start the descent at T/D.</li>
+              <li>For the approach: set the runway on the MCDU (INIT / ARR RWY) or use the ILS scenario, then <b>APPR</b>.</li>
             </ol>
           </div>
           <div>
-            <h3>FCU : pousser / tirer</h3>
+            <h3>FCU: push / pull</h3>
             <p>
-              Clic sur une fenêtre = <b>pousser</b> (mode managé). Clic droit = <b>tirer</b> (mode sélecté).
-              La molette ou les boutons −/+ règlent la valeur. Les boutons sous chaque fenêtre font la même chose.
+              Click a window = <b>push</b> (managed mode). Right-click = <b>pull</b> (selected mode).
+              The wheel or the −/+ buttons adjust the value. The buttons below each window do the same.
             </p>
             <h3>MCDU</h3>
             <p>
-              Tapez dans le scratchpad (ou avec le clavier affiché), puis cliquez sur un LSK ‹ / ›.
-              F-PLN : tapez un identifiant puis LSK gauche pour l’insérer, ou LSK droit pour un DIRECT TO.
-              Tapez <b>DEL</b> puis LSK gauche pour supprimer un point.
+              Type in the scratchpad (or use the on-screen keypad), then click an LSK ‹ / ›.
+              F-PLN: type an ident then left LSK to insert it, or right LSK for a DIRECT TO.
+              Type <b>DEL</b> then left LSK to delete a waypoint.
             </p>
-            <h3>Scénarios</h3>
+            <h3>Scenarios</h3>
             <p>
-              Le scénario <b>Croisière</b> montre le guidage NAV/ALT et déclenche automatiquement la descente
-              managée au T/D. Le scénario <b>Approche ILS</b> démarre à 10 NM du 26L de Roissy, APPR couplé.
+              The <b>Cruise</b> scenario demonstrates NAV/ALT guidance and automatically starts the
+              managed descent at T/D. The <b>ILS Approach</b> scenario starts 10 NM from Roissy 26L with APPR coupled.
             </p>
           </div>
         </div>
 
-        <h3>Commandes</h3>
+        <h3>Controls</h3>
         <div className="keys-grid">
           {KEYS.map(([k, v]) => (
             <div className="key-row" key={k}>
@@ -81,8 +81,8 @@ export function HelpOverlay({ open, onClose }: HelpProps) {
         </div>
 
         <div className="help-foot">
-          <span>Données de navigation : OurAirports (domaine public). Fréquences ILS de démonstration.</span>
-          <button type="button" onClick={onClose}>Fermer</button>
+          <span>Navigation data: OurAirports (public domain). Published ILS frequencies, not NOTAM-maintained.</span>
+          <button type="button" onClick={onClose}>Close</button>
         </div>
       </div>
     </div>

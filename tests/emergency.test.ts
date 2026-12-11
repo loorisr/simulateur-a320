@@ -6,8 +6,8 @@ import {
   runSimulation,
 } from '../src/sim/simulation';
 
-describe('feu APU', () => {
-  it('déclenche APU FIRE puis la poignée coupe l’APU', () => {
+describe('APU fire', () => {
+  it('triggers APU FIRE then the handle shuts down the APU', () => {
     resetSimulation('cold');
     applySimCommand({ type: 'system', control: 'bat1' });
     applySimCommand({ type: 'system', control: 'extPwr' });
@@ -30,12 +30,12 @@ describe('feu APU', () => {
     expect(s.systems.apu.available).toBe(false);
     expect(s.systems.apu.masterOn).toBe(false);
     expect(s.systems.warnings.items.some((i) => i.text === 'APU FIRE')).toBe(false);
-    expect(s.mcduMessage).toContain('EXTINCTEUR DÉCHARGÉ');
+    expect(s.mcduMessage).toContain('EXTINGUISHER DISCHARGED');
   });
 });
 
-describe('glissières et évacuation', () => {
-  it('arme une glissière et la déploie à l’ouverture de la porte', () => {
+describe('slides and evacuation', () => {
+  it('arms a slide and deploys it when the door opens', () => {
     resetSimulation('takeoff');
     applySimCommand({ type: 'system', control: 'slide1L' });
     expect(getSimulationState().systems.emergency.slidesArmed[0]).toBe(true);
@@ -45,23 +45,23 @@ describe('glissières et évacuation', () => {
     expect(s.systems.doors.door1L).toBe(true);
     expect(s.systems.emergency.slidesArmed[0]).toBe(false);
     expect(s.systems.emergency.slidesDeployed[0]).toBe(true);
-    expect(s.mcduMessage).toContain('GLISSIÈRE DÉPLOYÉE');
+    expect(s.mcduMessage).toContain('SLIDE DEPLOYED');
   });
 
-  it('refuse d’armer une glissière si la porte est ouverte ou en vol', () => {
+  it('refuses to arm a slide if the door is open or in flight', () => {
     resetSimulation('takeoff');
     applySimCommand({ type: 'system', control: 'door1R' });
     applySimCommand({ type: 'system', control: 'slide1R' });
     expect(getSimulationState().systems.emergency.slidesArmed[1]).toBe(false);
-    expect(getSimulationState().mcduMessage).toContain('FERMER LA PORTE');
+    expect(getSimulationState().mcduMessage).toContain('CLOSE THE DOOR FIRST');
 
     resetSimulation('cruise');
     applySimCommand({ type: 'system', control: 'slide2L' });
     expect(getSimulationState().systems.emergency.slidesArmed[2]).toBe(false);
-    expect(getSimulationState().mcduMessage).toContain('AU SOL UNIQUEMENT');
+    expect(getSimulationState().mcduMessage).toContain('ON GROUND ONLY');
   });
 
-  it('commande l’évacuation et ouvre les portes dont la glissière est armée', () => {
+  it('commands evacuation and opens doors whose slide is armed', () => {
     resetSimulation('takeoff');
     applySimCommand({ type: 'system', control: 'slide1L' });
     applySimCommand({ type: 'system', control: 'slide2R' });
@@ -73,11 +73,11 @@ describe('glissières et évacuation', () => {
     expect(s.systems.doors.door1R).toBe(false);
     expect(s.systems.emergency.slidesDeployed[0]).toBe(true);
     expect(s.systems.emergency.slidesDeployed[3]).toBe(true);
-    expect(s.mcduMessage).toContain('ÉVACUATION');
+    expect(s.mcduMessage).toContain('EVACUATION');
 
     applySimCommand({ type: 'system', control: 'evac' });
     s = getSimulationState();
     expect(s.systems.emergency.evacuationActive).toBe(false);
-    expect(s.mcduMessage).toContain('ANNULÉE');
+    expect(s.mcduMessage).toContain('CANCELLED');
   });
 });

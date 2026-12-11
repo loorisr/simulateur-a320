@@ -1,4 +1,4 @@
-/** Auto-poussée A/THR : SPEED/MACH, THR CLB, THR IDLE, modes manuels. */
+/** A/THR autothrust: SPEED/MACH, THR CLB, THR IDLE, manual modes. */
 
 import type { AthrMode, SimState } from '../core/bus';
 import { clamp } from '../core/units';
@@ -65,11 +65,11 @@ export class AutothrustController {
       this.integral = clamp(s.n1, 25, 95);
       this.initialized = true;
     }
-    // Intégrateur = poussée de trim ; correction proportionnelle autour.
+    // Integrator = trim thrust; proportional correction around it.
     this.integral = clamp(this.integral + error * dt * 0.2, 20, 99);
     const n1 = clamp(this.integral + error * 1.9, idle, max);
 
-    // Anti-emballement : si la vitesse est très au-dessus, réduire l'intégrateur.
+    // Anti-windup: if the speed is far above target, reduce the integrator.
     if (error < -30) this.integral = clamp(this.integral - 12 * dt, 20, 99);
     if (error > 30) this.integral = clamp(this.integral + 12 * dt, 20, 99);
 

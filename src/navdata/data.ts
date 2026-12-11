@@ -1,7 +1,7 @@
-// Données de navigation générées à partir des CSV publics OurAirports (domaine public).
-// Fréquences ILS publiées (SIA AIP / sources publiques), non maintenues NOTAM.
-// Ne pas utiliser pour la navigation réelle.
-// Régénérer avec : npm run navdata
+// Navigation data generated from the public-domain OurAirports CSV files.
+// Published ILS frequencies (SIA AIP / public sources), not maintained by NOTAM.
+// Do not use for real-world navigation.
+// Regenerate with: npm run navdata
 
 export type NavAirport = { ident: string; name: string; lat: number; lon: number; elevFt: number; city: string; iata: string | null; type: string; runways: NavRunway[] };
 export type NavRunway = { ident: string; lat: number; lon: number; elevFt: number; heading: number; lengthFt: number; widthFt: number; surface: string };

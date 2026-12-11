@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { SimState } from '../core/bus';
 
-/** Alarmes synthétisées (aucun son externe). */
+/** Synthesized alarms (no external audio). */
 export function useAlarms(state: SimState | null, muted: boolean) {
   const ctxRef = useRef<AudioContext | null>(null);
   const lastApOff = useRef(0);
@@ -53,7 +53,7 @@ export function useAlarms(state: SimState | null, muted: boolean) {
     if (state.alerts.apOffAt > 0 && state.alerts.apOffAt !== lastApOff.current) {
       lastApOff.current = state.alerts.apOffAt;
       const t = ctx.currentTime + 0.02;
-      // Trois double-bips descendus, style alarme de déconnexion.
+      // Three descending double-beeps, disconnect-alarm style.
       for (let i = 0; i < 3; i += 1) {
         beep(t + i * 0.42, 0.14, 880, 'square', 0.07);
         beep(t + i * 0.42 + 0.17, 0.14, 620, 'square', 0.07);

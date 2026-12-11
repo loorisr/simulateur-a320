@@ -1,4 +1,4 @@
-/** Relief simplifié : influence lissée des aéroports et de leurs pistes. */
+/** Simplified terrain: smoothed influence of airports and their runways. */
 
 import { distanceNm } from '../core/geo';
 import { clamp } from '../core/units';
@@ -11,10 +11,10 @@ export interface GroundInfo {
 }
 
 /**
- * Altitude du sol autour de la position.
- * L'altitude d'aéroport est appliquée progressivement dans un rayon de 25 NM,
- * et l'altitude de piste prend le relais dans les 5 derniers milles pour éviter
- * le saut brutal de la v1 en finale.
+ * Ground altitude around the position.
+ * The airport altitude is applied progressively within a 25 NM radius,
+ * and the runway altitude takes over within the last 5 miles to avoid
+ * an abrupt jump in v1 on final.
  */
 export function groundInfoAt(lat: number, lon: number): GroundInfo {
   let bestElev = 0;

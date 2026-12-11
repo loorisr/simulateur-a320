@@ -1,4 +1,4 @@
-/** Autoland : LAND, FLARE, ROLL OUT, alignement piste et freinage automatique. */
+/** Autoland: LAND, FLARE, ROLL OUT, runway alignment and automatic braking. */
 
 import type { AutobrakeMode, SimState, VertMode } from '../core/bus';
 import { clamp } from '../core/units';
@@ -21,7 +21,7 @@ function autolandActive(s: SimState): boolean {
   );
 }
 
-/** Arme l'autoland depuis APPR. */
+/** Arms autoland from APPR. */
 export function armAutoland(s: SimState): void {
   s.autolandWarning = false;
   s.autolandPhase = s.ap1 || s.ap2 ? 'ARMED' : 'OFF';
@@ -32,7 +32,7 @@ export function disarmAutoland(s: SimState): void {
   s.autolandPhase = 'OFF';
 }
 
-/** Pente G/S actuelle (fpm), réutilisée par les modes LAND/ALIGN. */
+/** Current G/S slope (fpm), reused by the LAND/ALIGN modes. */
 function glideVs(s: SimState): number {
   const angle = s.radio.ilsGsAngle ?? 3;
   const base = -Math.abs(
@@ -41,7 +41,7 @@ function glideVs(s: SimState): number {
   return clamp(base + s.radio.gsDots * 95, -2600, 500);
 }
 
-/** Profil d'arrondi : part de la vitesse verticale courante et vise -180 fpm au toucher. */
+/** Flare profile: share of the current vertical speed, aiming for -180 fpm at touchdown. */
 export function flareVs(radioAltFt: number, currentVsFpm = -700): number {
   if (radioAltFt <= 1) return -180;
   const t = clamp(radioAltFt / 50, 0, 1);
@@ -49,8 +49,8 @@ export function flareVs(radioAltFt: number, currentVsFpm = -700): number {
 }
 
 /**
- * Machine à états verticale de l'autoland. Retourne une consigne si un mode
- * LAND/FLARE/ROLL OUT est actif ; sinon laisse le guidage G/S normal opérer.
+ * Vertical state machine of the autoland. Returns a command when a
+ * LAND/FLARE/ROLL OUT mode is active; otherwise lets the normal G/S guidance operate.
  */
 export function stepAutolandVertical(s: SimState): AutolandVerticalCommand | null {
   const apOn = s.ap1 || s.ap2;
@@ -97,8 +97,8 @@ export function stepAutolandVertical(s: SimState): AutolandVerticalCommand | nul
       return { mode: 'FLARE', vsCmdFpm: flareVs(s.radioAltFt, s.vsFpm) };
     }
     s.vertMode = 'LAND';
-    // En LAND, on suit le G/S ; on tolère une perte de signal sous 50 ft,
-    // gérée par le profil FLARE.
+    // In LAND, the G/S is followed; a signal loss below 50 ft is tolerated,
+    // handled by the FLARE profile.
     s.autolandWarning =
       below200 && !s.radio.locValid && s.radioAltFt > 50;
     return { mode: 'LAND', vsCmdFpm: glideVs(s) };
@@ -118,8 +118,8 @@ export function stepAutolandVertical(s: SimState): AutolandVerticalCommand | nul
 }
 
 /**
- * Alignement latéral sur l'axe de piste en LAND/ALIGN/FLARE.
- * La consigne reste volontairement douce à basse hauteur.
+ * Lateral alignment on the runway axis in LAND/ALIGN/FLARE.
+ * The command is deliberately gentle at low height.
  */
 export function stepAutolandLateral(s: SimState): AutolandLateralCommand | null {
   if (!autolandActive(s)) return null;
@@ -138,7 +138,7 @@ export function stepAutolandLateral(s: SimState): AutolandLateralCommand | null 
   return { bankCmdDeg: bank };
 }
 
-/** Direction au sol pendant ROLL OUT ([-1, 1]). */
+/** Ground steering during ROLL OUT ([-1, 1]). */
 export function autolandGroundSteer(s: SimState): number {
   if (s.autolandPhase !== 'ROLL_OUT') return 0;
   const xtk = s.radio.runwayXtkNm;
@@ -146,7 +146,7 @@ export function autolandGroundSteer(s: SimState): number {
   return clamp(-xtk * 12 - trackError * 0.18, -1, 1);
 }
 
-/** Freinage automatique demandé par la sélection LO/MED/MAX. */
+/** Automatic braking requested by the LO/MED/MAX selection. */
 export function autobrakeBrake(mode: AutobrakeMode, speedKt: number): number {
   if (mode === 'OFF' || speedKt < 3) return 0;
   if (mode === 'LO') return 0.32;

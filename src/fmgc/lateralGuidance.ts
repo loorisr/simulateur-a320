@@ -1,4 +1,4 @@
-/** Guidage latéral : écart de route, séquencement des points, T/D. */
+/** Lateral guidance: cross-track error, waypoint sequencing, T/D. */
 
 import { angleDiff, toRad } from '../core/units';
 import { distanceNm } from '../core/geo';
@@ -18,7 +18,7 @@ export interface LateralPathInfo {
   courseErrorDeg: number;
 }
 
-/** Erreur latérale par rapport à la branche active (approximation locale). */
+/** Lateral error relative to the active branch (local approximation). */
 export function lateralPathInfo(
   plan: FlightPlan,
   lat: number,

@@ -1,4 +1,4 @@
-/** Circuits hydrauliques, PTU, freins et température des freins. */
+/** Hydraulic circuits, PTU, brakes and brake temperature. */
 
 import type { SimState } from '../core/bus';
 import { clamp } from '../core/units';

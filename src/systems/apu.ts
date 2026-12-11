@@ -1,4 +1,4 @@
-/** APU : démarrage, disponibilité, générateur et prélèvement d'air. */
+/** APU: start, availability, generator and air bleed. */
 
 import type { SimState } from '../core/bus';
 import { clamp } from '../core/units';
@@ -73,7 +73,7 @@ export function stepApu(s: SimState, dt: number): void {
     if (s.fuelKg <= burn) {
       consumeFuelFromTanks(s, s.fuelKg, 'apu');
       stopApu(s, true);
-      s.alerts.message = 'APU — CARBURANT ÉPUISÉ';
+      s.alerts.message = 'APU — FUEL EXHAUSTED';
       s.alerts.messageAt = Date.now();
     } else {
       consumeFuelFromTanks(s, burn, 'apu');

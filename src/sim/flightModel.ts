@@ -1,8 +1,8 @@
 /**
- * Modèle de vol simplifié « point matériel + attitude ».
- * La trajectoire verticale suit une consigne de vitesse verticale (pilotage ou AP),
- * la vitesse évolue avec poussée, traînée et pente. L'assiette affichée est déduite
- * de la portance requise, ce qui donne un PFD crédible sans modèle aéro complet.
+ * Simplified "point mass + attitude" flight model.
+ * The vertical trajectory follows a vertical speed command (pilot or AP),
+ * speed evolves with thrust, drag and slope. The displayed attitude is derived
+ * from the required lift, giving a credible PFD without a full aero model.
  */
 
 import type { SimState } from '../core/bus';
@@ -40,7 +40,7 @@ export interface FlightModelCommand {
   bankDeg: number;
   pitchInput: number;
   rollInput: number;
-  /** Direction au sol imposée par l'AP (ROLL OUT) ; prioritaire sur rollInput. */
+  /** Ground steering imposed by the AP (ROLL OUT); takes priority over rollInput. */
   steerInput?: number;
 }
 
@@ -106,7 +106,7 @@ function stepOnGround(
   s.iasKt = s.tasKt;
   s.mach = 0;
 
-  // Le vent n'agit qu'une fois l'avion en mouvement.
+  // Wind only acts once the aircraft is moving.
   const wind = windComponents({ directionDeg: s.windDirDeg, speedKt: s.windKt });
   const windFactor = clamp(s.tasKt / 50, 0, 1);
   const east = s.tasKt * Math.sin(toRad(s.hdgTrueDeg)) + wind.east * windFactor;
@@ -115,7 +115,7 @@ function stepOnGround(
   s.trackTrueDeg = norm360(toDeg(Math.atan2(east, north)));
   s.trackMagDeg = norm360(s.trackTrueDeg - s.magVarDeg);
 
-  // Direction au sol (roue avant / palonnier simplifié).
+  // Ground steering (nose wheel / rudder, simplified).
   const steerInput = cmd.steerInput ?? cmd.rollInput;
   const steerRate =
     s.autolandPhase === 'ROLL_OUT'
@@ -156,7 +156,7 @@ function stepInAir(
   const tasMs = Math.max(25, s.tasKt * KT_TO_MS);
   const prevIas = s.iasKt;
 
-  // Réponse en inclinaison et en vitesse verticale (premier ordre).
+  // Bank and vertical speed response (first order).
   const bankTarget = clamp(cmd.bankDeg, -67, 67);
   s.bankDeg += (bankTarget - s.bankDeg) * Math.min(1, dt / 0.9);
   const prevVs = s.vsFpm;
@@ -174,7 +174,7 @@ function stepInAir(
   const clMaxCurrent = clMax(flaps);
   const stalled = clRequired > clMaxCurrent * 1.015;
 
-  // Décrochage : la portance s'effondre, l'avion pique.
+  // Stall: lift collapses, the aircraft pitches down.
   if (stalled) {
     s.vsFpm -= (clRequired - clMaxCurrent) * 900 * dt;
   }
@@ -200,12 +200,12 @@ function stepInAir(
   const atmo = isaAtAltitude(s.altFt);
   s.mach = (s.tasKt * KT_TO_MS) / atmo.speedOfSoundMs;
 
-  // Alpha et assiette affichée, cohérents avec la portance requise.
+  // Alpha and displayed attitude, consistent with the required lift.
   const alphaRad = (cl - A320.flapCl0[flaps]) / 5.35;
   s.pitchDeg = clamp(gammaDeg + toDeg(alphaRad) + 0.4, -15, 35);
   s.gLoad = clamp(1 / cosBank, 1, 2.6);
 
-  // Virage : w = g tan(phi) / V.
+  // Turn: w = g tan(phi) / V.
   const turnRateDeg = toDeg((G0 * Math.tan(toRad(s.bankDeg))) / tasMs);
   const thrustDiff = s.engines[0].thrustN - s.engines[1].thrustN;
   const asymYaw = clamp((thrustDiff / 150000) * 2.5, -2.5, 2.5);
@@ -229,7 +229,7 @@ function stepInAir(
     s.lon = p.lon;
   }
 
-  // Contact avec le sol.
+  // Contact with the ground.
   if (s.altFt <= s.groundElevFt + 1) {
     const descentRate = Math.abs(prevVs);
     s.altFt = s.groundElevFt;
@@ -241,7 +241,7 @@ function stepInAir(
     if (s.spoilerArmed) s.spoilers = 1;
     if (descentRate > 1250) {
       s.alerts.hardLandingAt = s.time;
-      s.alerts.message = 'ATTERRISSAGE FORT';
+      s.alerts.message = 'HARD LANDING';
       s.alerts.messageAt = s.time;
     }
   }

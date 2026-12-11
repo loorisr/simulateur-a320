@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { SimState } from '../core/bus';
 
-/** Annonces vocales d'approche : synthèse navigateur, bips en secours. */
+/** Approach callouts: browser speech synthesis, with beeps as fallback. */
 export function useCallouts(state: SimState | null, muted: boolean) {
   const lastSeq = useRef(0);
   const ctxRef = useRef<AudioContext | null>(null);

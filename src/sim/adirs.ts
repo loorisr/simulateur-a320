@@ -1,4 +1,4 @@
-/** ADIRS simplifié : grandeurs affichées, vent, température, alarmes de vitesse. */
+/** Simplified ADIRS: displayed quantities, wind, temperature, speed alerts. */
 
 import type { SimState } from '../core/bus';
 import { clamp, norm360 } from '../core/units';
@@ -24,7 +24,7 @@ export function updateAdirs(s: SimState, weather: Weather): void {
   const qnhCorrection = s.baroStd ? 0 : (s.qnhHpa - 1013.25) * 27;
   s.baroAltFt = s.altFt + qnhCorrection;
 
-  // Radio-sonde : au-dessus de la piste quand un ILS est suivi, sinon relief local.
+  // Radio altimeter: above the runway when an ILS is followed, otherwise local terrain.
   const nearIls =
     s.radio.runwayElevFt != null &&
     s.radio.dmeNm != null &&

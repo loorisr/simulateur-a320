@@ -15,13 +15,13 @@ export interface ChecklistGroup {
 
 export const CHECKLIST_GROUPS: ChecklistGroup[] = [
   {
-    title: 'PRÉPARATION COCKPIT',
+    title: 'COCKPIT PREPARATION',
     items: [
       { id: 'bat1', label: 'BAT 1 … ON', auto: (s) => s.systems.electrical.bat1 },
       { id: 'bat2', label: 'BAT 2 … ON', auto: (s) => s.systems.electrical.bat2 },
       { id: 'ext', label: 'EXT PWR … ON', auto: (s) => s.systems.electrical.extPwr || s.systems.electrical.apuGenPowered },
-      { id: 'adirs', label: 'ADIRS 1-2-3 … NAV / ALIGNÉ', auto: (s) => s.systems.adirs.every((u) => u.mode === 'NAV' && u.aligned) },
-      { id: 'brief', label: 'Briefing départ et approche', manual: true },
+      { id: 'adirs', label: 'ADIRS 1-2-3 … NAV / ALIGNED', auto: (s) => s.systems.adirs.every((u) => u.mode === 'NAV' && u.aligned) },
+      { id: 'brief', label: 'Departure and approach briefing', manual: true },
     ],
   },
   {
@@ -37,7 +37,7 @@ export const CHECKLIST_GROUPS: ChecklistGroup[] = [
     ],
   },
   {
-    title: 'DÉMARRAGE MOTEURS',
+    title: 'ENGINE START',
     items: [
       { id: 'engMode', label: 'ENG MODE … START', auto: (s) => s.systems.engineMode === 'START' },
       { id: 'master2', label: 'ENG MASTER 2 … ON', auto: (s) => s.engines[1].masterOn },
@@ -48,7 +48,7 @@ export const CHECKLIST_GROUPS: ChecklistGroup[] = [
     ],
   },
   {
-    title: 'APRÈS DÉMARRAGE',
+    title: 'AFTER START',
     items: [
       { id: 'extOff', label: 'EXT PWR … OFF', auto: (s) => s.engines.every((e) => e.running) && !s.systems.electrical.extPwr },
       { id: 'apuBleedOff', label: 'APU BLEED … OFF', auto: (s) => s.engines.every((e) => e.running) && !s.systems.apu.bleedOn },
@@ -57,44 +57,44 @@ export const CHECKLIST_GROUPS: ChecklistGroup[] = [
     ],
   },
   {
-    title: 'AVANT DÉCOLLAGE',
+    title: 'BEFORE TAKEOFF',
     items: [
-      { id: 'doorsClosed', label: 'PORTES + CARGO … FERMÉS', auto: (s) => allDoorsClosed(s.systems.doors) },
+      { id: 'doorsClosed', label: 'DOORS + CARGO … CLOSED', auto: (s) => allDoorsClosed(s.systems.doors) },
       { id: 'parkOff', label: 'PARKING BRAKE … OFF', auto: (s) => !s.parkingBrake },
       { id: 'flaps', label: 'FLAPS … 1+F / 2', auto: (s) => s.flaps >= 1 },
-      { id: 'takeoff', label: 'TOGA puis rotation à VR', auto: (s) => !s.onGround },
+      { id: 'takeoff', label: 'TOGA then rotate at VR', auto: (s) => !s.onGround },
       { id: 'ap', label: 'AP1 + A/THR … ON', auto: (s) => (s.ap1 || s.ap2) && s.athr },
-      { id: 'gearUp', label: 'TRAIN … UP', auto: (s) => !s.gearDown },
+      { id: 'gearUp', label: 'GEAR … UP', auto: (s) => !s.gearDown },
       { id: 'flapsUp', label: 'FLAPS … UP', auto: (s) => !s.onGround && s.phase !== 'PREFLIGHT' && s.flaps === 0 },
     ],
   },
   {
-    title: 'CROISIÈRE / DESCENTE',
+    title: 'CRUISE / DESCENT',
     items: [
-      { id: 'cruise', label: 'CROISIÈRE atteinte', auto: (s) => s.phase === 'CRUISE' },
-      { id: 'descent', label: 'DESCENTE / T/D', auto: (s) => s.phase === 'DESCENT' || s.phase === 'APPROACH' },
+      { id: 'cruise', label: 'CRUISE reached', auto: (s) => s.phase === 'CRUISE' },
+      { id: 'descent', label: 'DESCENT / T/D', auto: (s) => s.phase === 'DESCENT' || s.phase === 'APPROACH' },
     ],
   },
   {
-    title: 'APPROCHE / ATTERRISSAGE',
+    title: 'APPROACH / LANDING',
     items: [
       { id: 'appr', label: 'APPR … LOC + G/S', auto: (s) => s.latMode === 'LOC' || s.vertMode === 'GS' },
-      { id: 'autoland', label: 'AUTOLAND … ARMÉ', auto: (s) => s.autolandPhase !== 'OFF' },
+      { id: 'autoland', label: 'AUTOLAND … ARMED', auto: (s) => s.autolandPhase !== 'OFF' },
       { id: 'flapsLand', label: 'FLAPS … 3 / FULL', auto: (s) => s.flaps >= 3 },
-      { id: 'gearDown', label: 'TRAIN … DOWN', auto: (s) => (s.phase === 'APPROACH' || s.phase === 'DONE') && s.gearDown },
-      { id: 'landed', label: 'TOUCHER / ROLL OUT', auto: (s) => s.phase === 'DONE' },
-      { id: 'reversers', label: 'INVERSEURS … DÉPLOYÉS', auto: (s) => s.reverserDeployed || (s.phase === 'DONE' && s.gsKt < 40) },
+      { id: 'gearDown', label: 'GEAR … DOWN', auto: (s) => (s.phase === 'APPROACH' || s.phase === 'DONE') && s.gearDown },
+      { id: 'landed', label: 'TOUCHDOWN / ROLLOUT', auto: (s) => s.phase === 'DONE' },
+      { id: 'reversers', label: 'REVERSERS … DEPLOYED', auto: (s) => s.reverserDeployed || (s.phase === 'DONE' && s.gsKt < 40) },
     ],
   },
   {
-    title: 'ARRÊT / PARKING',
+    title: 'STOP / PARKING',
     items: [
       { id: 'park', label: 'PARKING BRAKE … ON', auto: (s) => s.phase === 'DONE' && s.parkingBrake },
       { id: 'engOff', label: 'ENG MASTER 1 + 2 … OFF', auto: (s) => s.phase === 'DONE' && !s.engines[0].masterOn && !s.engines[1].masterOn },
-      { id: 'pumpsOff', label: 'POMPES CARBURANT … OFF', auto: (s) => s.phase === 'DONE' && !s.systems.fuel.pumpLeft && !s.systems.fuel.pumpRight },
+      { id: 'pumpsOff', label: 'FUEL PUMPS … OFF', auto: (s) => s.phase === 'DONE' && !s.systems.fuel.pumpLeft && !s.systems.fuel.pumpRight },
       { id: 'apuOff', label: 'APU … OFF', auto: (s) => s.phase === 'DONE' && !s.systems.apu.masterOn },
       { id: 'powerOff', label: 'BATTERIES / EXT PWR … OFF', auto: (s) => s.phase === 'DONE' && !s.systems.electrical.bat1 && !s.systems.electrical.bat2 && !s.systems.electrical.extPwr },
-      { id: 'shutdown', label: 'Avion éteint', manual: true },
+      { id: 'shutdown', label: 'Aircraft powered down', manual: true },
     ],
   },
 ];

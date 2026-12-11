@@ -41,13 +41,13 @@ export function ChecklistPanel({
     <aside className={`checklist-drawer ${inline ? 'inline' : ''}`}>
       <header className="checklist-head">
         <div>
-          <h2>CHECK-LIST</h2>
-          <p>Vol complet LFBO → LFPG — les lignes automatiques suivent la simulation.</p>
+          <h2>CHECKLIST</h2>
+          <p>Full flight LFBO → LFPG — automatic items follow the simulation.</p>
         </div>
         <div className="checklist-progress">
           <b>{progress.done}</b> / {progress.total}
         </div>
-        <button type="button" onClick={onClose}>FERMER (K)</button>
+        <button type="button" onClick={onClose}>CLOSE (K)</button>
       </header>
 
       <div className="checklist-scroll">
@@ -75,7 +75,7 @@ export function ChecklistPanel({
                   >
                     <span className="check-box">{done ? '✓' : ''}</span>
                     <span>{item.label}</span>
-                    <small>{item.manual ? 'MANUEL' : 'AUTO'}</small>
+                    <small>{item.manual ? 'MANUAL' : 'AUTO'}</small>
                   </button>
                 );
               })}
@@ -85,8 +85,8 @@ export function ChecklistPanel({
       </div>
 
       <footer className="checklist-foot">
-        <span>Raccourci K · O pour l’overhead · V pour la carte</span>
-        <button type="button" onClick={reset}>RÉINITIALISER</button>
+        <span>Shortcut K · O for overhead · V for map</span>
+        <button type="button" onClick={reset}>RESET</button>
       </footer>
     </aside>
   );

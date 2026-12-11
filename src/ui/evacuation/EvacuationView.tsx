@@ -13,21 +13,21 @@ export function EvacuationView({
   const summary = evacuationSummary(state);
 
   return (
-    <div className="evac-overlay" role="dialog" aria-modal="true" aria-label="Vue évacuation">
+    <div className="evac-overlay" role="dialog" aria-modal="true" aria-label="Evacuation view">
       <div className="evac-panel">
         <header className="evac-head">
           <div>
-            <h2>ÉVACUATION</h2>
-            <p>Vue cabine · toboggans et portes</p>
+            <h2>EVACUATION</h2>
+            <p>Cabin view · slides and doors</p>
           </div>
           <div className={`evac-banner ${summary.active ? 'is-active' : summary.deployed > 0 ? 'is-deployed' : ''}`}>
-            {summary.active ? 'SIRÈNE ÉVACUATION ACTIVE' : summary.deployed > 0 ? 'TOBOGGANS DÉPLOYÉS' : 'PRÊT'}
+            {summary.active ? 'EVAC HORN ACTIVE' : summary.deployed > 0 ? 'SLIDES DEPLOYED' : 'READY'}
           </div>
-          <button type="button" className="evac-close" onClick={onClose}>FERMER</button>
+          <button type="button" className="evac-close" onClick={onClose}>CLOSE</button>
         </header>
 
         <div className="evac-body">
-          <svg className="evac-svg" viewBox="0 0 900 520" role="img" aria-label="Déploiement des toboggans">
+          <svg className="evac-svg" viewBox="0 0 900 520" role="img" aria-label="Slide deployment">
             <defs>
               <linearGradient id="evacFuselage" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0" stopColor="#314149" />
@@ -53,7 +53,7 @@ export function EvacuationView({
               <rect className="evac-fuselage" x="400" y="42" width="100" height="438" rx="48" />
               <path className="evac-cockpit" d="M428 42 Q450 12 472 42" />
               <path className="evac-cabin-line" d="M450 55 L450 468" />
-              <text className="evac-label" x="450" y="28" textAnchor="middle">A320 · CABINE</text>
+              <text className="evac-label" x="450" y="28" textAnchor="middle">A320 · CABIN</text>
 
               {summary.doors.map((door) => {
                 const x = door.side === 'L' ? 400 : 500;
@@ -99,7 +99,7 @@ export function EvacuationView({
                     />
                     <text className="evac-door-label" x={x + dir * 96} y={door.y + 14} textAnchor="middle">{door.label}</text>
                     <text className="evac-door-state" x={x + dir * 96} y={door.y + 36} textAnchor="middle">
-                      {door.deployed ? 'DÉPLOYÉE' : door.armed ? 'ARMÉE' : door.open ? 'OUVERTE' : 'FERMÉE'}
+                      {door.deployed ? 'DEPLOYED' : door.armed ? 'ARMED' : door.open ? 'OPEN' : 'CLOSED'}
                     </text>
                   </g>
                 );
@@ -108,32 +108,32 @@ export function EvacuationView({
           </svg>
 
           <aside className="evac-side">
-            <div className="evac-metric"><span>PORTES OUVERTES</span><b>{summary.open} / 4</b></div>
-            <div className="evac-metric"><span>GLISSIÈRES ARMÉES</span><b>{summary.armed} / 4</b></div>
-            <div className="evac-metric"><span>TOBOGGANS DÉPLOYÉS</span><b>{summary.deployed} / 4</b></div>
-            <div className="evac-metric"><span>COMMANDE EVAC</span><b className={summary.active ? 'is-active' : ''}>{summary.active ? 'ACTIVE' : 'OFF'}</b></div>
+            <div className="evac-metric"><span>DOORS OPEN</span><b>{summary.open} / 4</b></div>
+            <div className="evac-metric"><span>SLIDES ARMED</span><b>{summary.armed} / 4</b></div>
+            <div className="evac-metric"><span>SLIDES DEPLOYED</span><b>{summary.deployed} / 4</b></div>
+            <div className="evac-metric"><span>EVAC COMMAND</span><b className={summary.active ? 'is-active' : ''}>{summary.active ? 'ACTIVE' : 'OFF'}</b></div>
             <button
               type="button"
               className={`evac-command ${summary.active ? 'is-active' : ''}`}
               onClick={onToggleEvac}
             >
-              {summary.active ? 'ARRÊTER L’ÉVACUATION' : 'COMMANDER EVAC'}
+              {summary.active ? 'STOP EVACUATION' : 'COMMAND EVAC'}
             </button>
             <div className="evac-note">
               {summary.active
                 ? summary.deployed > 0
-                  ? 'Sirène et éclairage d’évacuation actifs. Les portes armées ont été ouvertes et les toboggans déployés.'
-                  : 'Sirène active. Aucune glissière armée : armer les glissières dans SLIDES/EVAC pour déployer les toboggans.'
+                  ? 'Evacuation horn and lights active. Armed doors were opened and slides deployed.'
+                  : 'Horn active. No slide armed: arm the slides in SLIDES/EVAC to deploy the slides.'
                 : summary.armed > 0
-                  ? 'Glissières armées. Commander EVAC pour ouvrir les portes et déployer les toboggans.'
-                  : 'Armer les glissières dans SLIDES/EVAC puis commander EVAC.'}
+                  ? 'Slides armed. Command EVAC to open the doors and deploy the slides.'
+                  : 'Arm the slides in SLIDES/EVAC then command EVAC.'}
             </div>
           </aside>
         </div>
 
         <footer className="evac-foot">
-          <span>EVAC · toboggans 1L / 1R / 2L / 2R</span>
-          <span>La vue se met à jour en temps réel avec la simulation.</span>
+          <span>EVAC · slides 1L / 1R / 2L / 2R</span>
+          <span>This view updates in real time with the simulation.</span>
         </footer>
       </div>
     </div>

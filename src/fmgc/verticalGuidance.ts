@@ -1,4 +1,4 @@
-/** Profil vertical managé : vitesses, T/D et point de descente. */
+/** Managed vertical profile: speeds, T/D and descent point. */
 
 import { distanceNm } from '../core/geo';
 import type { SimState } from '../core/bus';
@@ -11,7 +11,7 @@ export interface TodInfo {
   lon: number | null;
 }
 
-/** Point de début de descente, reculé depuis la destination le long du plan. */
+/** Top-of-descent point, stepped back from the destination along the plan. */
 export function computeTod(
   plan: FlightPlan,
   s: SimState,
@@ -48,7 +48,7 @@ export function computeTod(
   return { distNm: todDist, lat: plan.legs[0].lat, lon: plan.legs[0].lon };
 }
 
-/** Altitude cible de descente managée. */
+/** Managed descent target altitude. */
 export function descentTargetAlt(s: SimState): number {
   return s.fcu.alt;
 }

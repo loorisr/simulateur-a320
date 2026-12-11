@@ -54,7 +54,7 @@ function StickPad({ send }: { send: (cmd: SimCommand) => void }) {
         <div className="stick-cross-h" />
         <div className="stick-cross-v" />
         <div className="stick-knob" />
-        <span className="stick-hint">glisser</span>
+        <span className="stick-hint">drag</span>
       </div>
     </div>
   );
@@ -91,7 +91,7 @@ function BottomBarComponent({ state, send, onHelp }: BottomBarProps) {
           step={1}
           value={Math.round(state.throttleLever * 100)}
           onChange={(e) => send({ type: 'throttle', value: Number(e.target.value) / 100 })}
-          aria-label="Manettes de poussée"
+          aria-label="Thrust levers"
         />
         <div className="detent-row">
           {throttleDetents.map((d) => (
@@ -129,16 +129,16 @@ function BottomBarComponent({ state, send, onHelp }: BottomBarProps) {
             className={state.reverserDeployed ? 'config-on rev-on' : ''}
             onClick={() => send({ type: 'config', action: 'reversers' })}
             disabled={!state.onGround || !state.engines.some((e) => e.running)}
-            title="Inverseurs de poussée (au sol)"
+            title="Thrust reversers (on ground)"
           >
-            REV {state.reverserDeployed ? 'DEPLOYÉ' : 'STOW'}
+            REV {state.reverserDeployed ? 'DEPLOYED' : 'STOW'}
           </button>
           <button type="button" className={state.parkingBrake ? 'config-on' : ''} onClick={() => send({ type: 'config', action: 'parkingBrake' })}>
             PARK BRK
           </button>
         </div>
         <div className="engine-start-row">
-          <span className="autobrake-label">MOTEURS</span>
+          <span className="autobrake-label">ENGINES</span>
           <button
             type="button"
             className={state.systems.engineMode === 'START' ? 'is-on' : ''}
@@ -173,7 +173,7 @@ function BottomBarComponent({ state, send, onHelp }: BottomBarProps) {
               {mode}
             </button>
           ))}
-          {state.autobrakeActive && <span className="autobrake-active">ACTIF</span>}
+          {state.autobrakeActive && <span className="autobrake-active">ACTIVE</span>}
         </div>
       </div>
 
@@ -200,12 +200,12 @@ function BottomBarComponent({ state, send, onHelp }: BottomBarProps) {
           <button type="button" className="toga" onClick={() => send({ type: 'ap', button: 'toga' })}>
             TOGA (SPACE)
           </button>
-          <button type="button" onClick={onHelp}>AIDE (H)</button>
+          <button type="button" onClick={onHelp}>HELP (H)</button>
         </div>
       </div>
 
       <div className="control-block status-block">
-        <span className="control-title">ÉTAT</span>
+        <span className="control-title">STATUS</span>
         <div className="status-lines">
           <span>PHASE <b>{state.phase}</b></span>
           <span>NEXT <b>{state.nextWpIdent ?? '----'}</b></span>

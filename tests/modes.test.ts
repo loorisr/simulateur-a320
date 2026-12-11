@@ -3,8 +3,8 @@ import { createScenario } from '../src/sim/scenarios';
 import { stepVerticalGuidance } from '../src/autoflight/verticalModes';
 import { stepLateralGuidance } from '../src/autoflight/lateralModes';
 
-describe('modes verticaux', () => {
-  it('capture l’altitude sélectionnée par le bas', () => {
+describe('vertical modes', () => {
+  it('captures the selected altitude from below', () => {
     const s = createScenario('cruise');
     s.vertMode = 'ALT';
     s.fcu.alt = 35000;
@@ -16,7 +16,7 @@ describe('modes verticaux', () => {
     expect(r.vsCmdFpm).toBeGreaterThan(0);
   });
 
-  it('capture une altitude en V/S à l’approche de la cible', () => {
+  it('captures an altitude in V/S when approaching the target', () => {
     const s = createScenario('cruise');
     s.vertMode = 'VS';
     s.vsFpm = -700;
@@ -28,7 +28,7 @@ describe('modes verticaux', () => {
     expect(r.mode).toBe('ALT_CPT');
   });
 
-  it('engage G/S quand l’ILS est valide et proche', () => {
+  it('engages G/S when the ILS is valid and close', () => {
     const s = createScenario('ils');
     s.vertMode = 'ALT';
     s.vertArmed = 'GS';
@@ -43,7 +43,7 @@ describe('modes verticaux', () => {
     expect(r.vsCmdFpm).toBeLessThan(0);
   });
 
-  it('n’engage pas le G/S avant l’axe localizer', () => {
+  it('does not engage G/S before the localizer axis', () => {
     const s = createScenario('ils');
     s.vertMode = 'ALT';
     s.vertArmed = 'GS';
@@ -57,7 +57,7 @@ describe('modes verticaux', () => {
     expect(r.armed).toBe('GS');
   });
 
-  it('ne descend pas en ALT quand l’avion est à la cible', () => {
+  it('does not descend in ALT when the aircraft is at the target', () => {
     const s = createScenario('cruise');
     s.vertMode = 'ALT';
     s.fcu.alt = 35000;
@@ -69,8 +69,8 @@ describe('modes verticaux', () => {
   });
 });
 
-describe('modes latéraux', () => {
-  it('incline à droite pour rejoindre un cap à droite', () => {
+describe('lateral modes', () => {
+  it('banks right to join a heading to the right', () => {
     const s = createScenario('cruise');
     s.latMode = 'HDG';
     s.latArmed = null;
@@ -82,7 +82,7 @@ describe('modes latéraux', () => {
     expect(r.bankCmdDeg).toBeGreaterThan(5);
   });
 
-  it('capture le LOC quand l’axe est proche', () => {
+  it('captures LOC when the axis is close', () => {
     const s = createScenario('ils');
     s.latMode = 'HDG';
     s.latArmed = 'LOC';
@@ -96,7 +96,7 @@ describe('modes latéraux', () => {
     expect(r.bankCmdDeg).toBeGreaterThan(0);
   });
 
-  it('suit l’axe au centre sans inclinaison parasite', () => {
+  it('tracks the centered axis without spurious bank', () => {
     const s = createScenario('ils');
     s.latMode = 'LOC';
     s.latArmed = null;

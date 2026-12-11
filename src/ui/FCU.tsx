@@ -50,14 +50,14 @@ function FcuWindow({
             type="button"
             className={`fcu-mini-toggle ${modeToggle.active ? 'is-on' : ''}`}
             onClick={modeToggle.onClick}
-            title="Changer d’unité"
+            title="Change unit"
           >
             {modeToggle.text}
           </button>
         )}
       </div>
-      <div className="fcu-display" onClick={onPush} onContextMenu={(e) => { e.preventDefault(); onPull(); }} onWheel={(e) => { e.preventDefault(); onWheel?.(e.deltaY > 0 ? -1 : 1); }} title="Clic : pousser (managé) · clic droit : tirer (sélecté) · molette : régler">
-        <button type="button" className="fcu-step" onClick={(e) => { e.stopPropagation(); onDown(); }} aria-label={`Diminuer ${label}`}>
+      <div className="fcu-display" onClick={onPush} onContextMenu={(e) => { e.preventDefault(); onPull(); }} onWheel={(e) => { e.preventDefault(); onWheel?.(e.deltaY > 0 ? -1 : 1); }} title="Click: push (managed) · right-click: pull (selected) · wheel: adjust">
+        <button type="button" className="fcu-step" onClick={(e) => { e.stopPropagation(); onDown(); }} aria-label={`Decrease ${label}`}>
           −
         </button>
         <div className="fcu-value-wrap">
@@ -66,7 +66,7 @@ function FcuWindow({
           </span>
           {sub && <span className="fcu-sub">{sub}</span>}
         </div>
-        <button type="button" className="fcu-step" onClick={(e) => { e.stopPropagation(); onUp(); }} aria-label={`Augmenter ${label}`}>
+        <button type="button" className="fcu-step" onClick={(e) => { e.stopPropagation(); onUp(); }} aria-label={`Increase ${label}`}>
           +
         </button>
       </div>
@@ -192,7 +192,7 @@ function FcuComponent({
         <div className="efis-title">EFIS</div>
         <div className="efis-row">
           <span className="efis-label">BARO</span>
-          <button type="button" className="efis-value" onClick={() => send({ type: 'fcu', control: 'baro', action: 'std' })} title="Basculer STD/QNH">
+          <button type="button" className="efis-value" onClick={() => send({ type: 'fcu', control: 'baro', action: 'std' })} title="Toggle STD/QNH">
             {state.baroStd ? 'STD' : state.qnhHpa}
           </button>
           <button type="button" className="efis-knob" onClick={() => send({ type: 'fcu', control: 'baro', action: 'down' })}>−</button>
@@ -209,7 +209,7 @@ function FcuComponent({
         </div>
         <div className="efis-row">
           <span className="efis-label">RNG</span>
-          <button type="button" className="efis-value" onClick={() => cycleRange(1)} onContextMenu={(e) => { e.preventDefault(); cycleRange(-1); }} title="Clic : + · clic droit : −">
+          <button type="button" className="efis-value" onClick={() => cycleRange(1)} onContextMenu={(e) => { e.preventDefault(); cycleRange(-1); }} title="Click: + · right-click: −">
             {ndRange} NM
           </button>
           <button type="button" className={`efis-toggle ${state.fd ? 'is-on' : ''}`} onClick={() => send({ type: 'toggle', what: 'fd' })}>FD</button>

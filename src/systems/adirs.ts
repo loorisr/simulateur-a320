@@ -1,4 +1,4 @@
-/** ADIRS : alignement inertiel simplifié (30 s). */
+/** ADIRS: simplified inertial alignment (30 s). */
 
 import type { SimState } from '../core/bus';
 

@@ -12,8 +12,8 @@ import {
   resetSimulation,
 } from '../src/sim/simulation';
 
-describe('SID/STAR de démonstration', () => {
-  it('fournit les procédures LFBO 32L et LFPG 26L', () => {
+describe('demo SID/STAR procedures', () => {
+  it('provides the LFBO 32L and LFPG 26L procedures', () => {
     expect(getProcedures('LFBO', 'SID').map((p) => p.id)).toEqual(['TOU2N', 'TOU2S']);
     expect(getProcedures('LFPG', 'STAR', '26L').map((p) => p.id)).toEqual(['PTV26L']);
     expect(findProcedure('TOU2N', 'SID')?.legs.map((l) => l.ident)).toEqual([
@@ -30,7 +30,7 @@ describe('SID/STAR de démonstration', () => {
     ]);
   });
 
-  it('insère une SID entre l’origine et la route, sans doublon', () => {
+  it('inserts a SID between origin and route without duplicates', () => {
     const plan = createFlightPlan('LFBO', 'LFPG', 35000, '26L', 'TOU2N');
     expect(plan.sid).toBe('TOU2N');
     expect(plan.legs.slice(0, 4).map((l) => l.ident)).toEqual([
@@ -44,7 +44,7 @@ describe('SID/STAR de démonstration', () => {
     expect(activeWaypoint(plan)?.ident).toBe('LF32A');
   });
 
-  it('insère une STAR avant la destination et remplace la finale synthétique', () => {
+  it('inserts a STAR before the destination and replaces the synthetic final', () => {
     const plan = createFlightPlan('LFBO', 'LFPG', 35000, '26L', null, 'PTV26L');
     expect(plan.star).toBe('PTV26L');
     expect(plan.legs.slice(-4).map((l) => l.ident)).toEqual([
@@ -56,7 +56,7 @@ describe('SID/STAR de démonstration', () => {
     expect(new Set(plan.legs.map((l) => l.ident)).size).toBe(plan.legs.length);
   });
 
-  it('séquence la SID puis la STAR avec les bons caps', () => {
+  it('sequences the SID then the STAR with the correct courses', () => {
     const plan = createFlightPlan('LFBO', 'LFPG', 35000, '26L', 'TOU2N', 'PTV26L');
     plan.activeLeg = 1;
     expect(activeCourseTrue(plan)).toBeGreaterThan(300);
@@ -68,7 +68,7 @@ describe('SID/STAR de démonstration', () => {
 
     const starIndex = plan.legs.findIndex((l) => l.ident === 'IF26L');
     plan.activeLeg = starIndex;
-    // PTV → IF26L arrive du sud-ouest, puis la branche IF26L → F26L suit l'axe.
+    // PTV → IF26L arrives from the south-west, then the IF26L → F26L leg follows the axis.
     expect(activeCourseTrue(plan)).toBeGreaterThan(20);
     expect(activeCourseTrue(plan)).toBeLessThan(50);
     expect(sequenceActiveLeg(plan, plan.legs[starIndex].lat, plan.legs[starIndex].lon)).toBe(true);
@@ -77,7 +77,7 @@ describe('SID/STAR de démonstration', () => {
     expect(activeCourseTrue(plan)).toBeLessThan(280);
   });
 
-  it('sélectionne et efface SID/STAR depuis les commandes MCDU', () => {
+  it('selects and clears SID/STAR from MCDU commands', () => {
     resetSimulation('takeoff');
     applySimCommand({ type: 'mcdu', action: 'setSid', ident: 'TOU2N' });
     let s = getSimulationState();
@@ -95,6 +95,6 @@ describe('SID/STAR de démonstration', () => {
     s = getSimulationState();
     expect(s.flightPlan.sid).toBeNull();
     expect(s.flightPlan.star).toBeNull();
-    expect(s.mcduMessage).toContain('STAR EFFACÉE');
+    expect(s.mcduMessage).toContain('STAR CLEARED');
   });
 });

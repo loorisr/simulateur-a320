@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Génère src/navdata/data.ts depuis les CSV publics OurAirports.
- * Usage : npm run navdata
+ * Generates src/navdata/data.ts from the public OurAirports CSV files.
+ * Usage: npm run navdata
  *
- * Les fréquences ILS ne sont pas fournies par OurAirports : la table ci-dessous
- * reprend des fréquences publiées (SIA AIP / sources publiques), sans maintien
- * NOTAM. Ne pas utiliser pour la navigation réelle.
+ * OurAirports does not provide ILS frequencies: the table below uses published
+ * frequencies (SIA AIP / public sources) without NOTAM maintenance. Do not use
+ * for real-world navigation.
  */
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -93,7 +93,7 @@ async function loadCsv(name) {
   const local = path.join(SRC_DIR, name);
   if (existsSync(local)) return readFile(local, 'utf8');
   const res = await fetch(`${BASE}/${name}`);
-  if (!res.ok) throw new Error(`Téléchargement impossible : ${name} (${res.status})`);
+  if (!res.ok) throw new Error(`Download failed: ${name} (${res.status})`);
   return res.text();
 }
 
@@ -208,10 +208,10 @@ for (const [airportIdent, runwayIdent, freqMhz] of ILS_SPEC) {
 }
 
 const json = (value) => JSON.stringify(value, null, 0);
-const out = `// Données de navigation générées à partir des CSV publics OurAirports (domaine public).
-// Fréquences ILS publiées (SIA AIP / sources publiques), non maintenues NOTAM.
-// Ne pas utiliser pour la navigation réelle.
-// Régénérer avec : npm run navdata
+const out = `// Navigation data generated from the public-domain OurAirports CSV files.
+// Published ILS frequencies (SIA AIP / public sources), not maintained by NOTAM.
+// Do not use for real-world navigation.
+// Regenerate with: npm run navdata
 
 export type NavAirport = { ident: string; name: string; lat: number; lon: number; elevFt: number; city: string; iata: string | null; type: string; runways: NavRunway[] };
 export type NavRunway = { ident: string; lat: number; lon: number; elevFt: number; heading: number; lengthFt: number; widthFt: number; surface: string };
@@ -228,8 +228,8 @@ export const ILS: NavIls[] = ${json(ils)};
 await mkdir(path.dirname(OUT), { recursive: true });
 await writeFile(OUT, out, 'utf8');
 console.log(
-  `navdata : ${airports.length} aéroports, ${[...runwaysByAirport.values()].reduce(
+  `navdata: ${airports.length} airports, ${[...runwaysByAirport.values()].reduce(
     (n, r) => n + r.length,
     0,
-  )} pistes, ${navaids.length} navaids, ${ils.length} ILS -> ${path.relative(ROOT, OUT)}`,
+  )} runways, ${navaids.length} navaids, ${ils.length} ILS -> ${path.relative(ROOT, OUT)}`,
 );

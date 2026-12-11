@@ -7,8 +7,8 @@ import {
 } from '../src/sim/simulation';
 import { engineStartReadiness } from '../src/sim/engines';
 
-describe('redémarrage moteur en vol', () => {
-  it('autorise le ventmillage au-dessus de 220 kt', () => {
+describe('in-flight engine relight', () => {
+  it('allows windmilling above 220 kt', () => {
     resetSimulation('cruise');
     const s = getSimulationState();
     s.systems.engineMode = 'START';
@@ -40,17 +40,17 @@ describe('redémarrage moteur en vol', () => {
     expect(engineStartReadiness(s, 0)).toBe('NO_FUEL');
   });
 
-  it('relight le moteur 1 en ventmillage avec le moteur 2 en marche', () => {
+  it('relights engine 1 by windmilling with engine 2 running', () => {
     resetSimulation('cruise');
     runSimulation(1);
     applySimCommand({ type: 'system', control: 'engMode' });
     applySimCommand({ type: 'system', control: 'engMaster1' });
     runSimulation(5);
     expect(getSimulationState().engines[0].running).toBe(false);
-    expect(getSimulationState().mcduMessage).toContain('MOTEUR 1 — COUPÉ');
+    expect(getSimulationState().mcduMessage).toContain('ENGINE 1 — SHUT DOWN');
 
     applySimCommand({ type: 'system', control: 'engMaster1' });
-    expect(getSimulationState().mcduMessage).toContain('VENTMILLAGE');
+    expect(getSimulationState().mcduMessage).toContain('WINDMILL');
 
     runSimulation(35);
     const s = getSimulationState();
@@ -58,10 +58,10 @@ describe('redémarrage moteur en vol', () => {
     expect(s.engines[0].n2).toBeGreaterThan(50);
     expect(s.engines[0].startValveOpen).toBe(false);
     expect(s.engines[1].running).toBe(true);
-    expect(s.mcduMessage).toContain('VENTMILLAGE RÉUSSI');
+    expect(s.mcduMessage).toContain('WINDMILL START SUCCESSFUL');
   });
 
-  it('signale ENG MODE START si le mode est resté sur NORM', () => {
+  it('reports ENG MODE START if the mode was left on NORM', () => {
     resetSimulation('cruise');
     applySimCommand({ type: 'system', control: 'engMaster1' });
     runSimulation(1);

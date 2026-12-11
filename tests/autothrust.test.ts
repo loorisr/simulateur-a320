@@ -4,8 +4,8 @@ import { AutothrustController } from '../src/autoflight/autothrust';
 import { stepEngines } from '../src/sim/engines';
 import { stepFlightModel } from '../src/sim/flightModel';
 
-describe('auto-poussée', () => {
-  it('accélère la correction quand la vitesse est basse', () => {
+describe('autothrust', () => {
+  it('increases the correction when speed is low', () => {
     const s = createScenario('cruise');
     s.athr = true;
     s.vertMode = 'ALT';
@@ -20,7 +20,7 @@ describe('auto-poussée', () => {
     expect(second.n1Target).toBeLessThan(first.n1Target);
   });
 
-  it('utilise THR CLB en montée et THR IDLE en descente', () => {
+  it('uses THR CLB in climb and THR IDLE in descent', () => {
     const s = createScenario('cruise');
     s.athr = true;
     s.vertMode = 'CLB';
@@ -35,8 +35,8 @@ describe('auto-poussée', () => {
   });
 });
 
-describe('modèle de vol', () => {
-  it('accélère au décollage et décolle à la rotation', () => {
+describe('flight model', () => {
+  it('accelerates on takeoff and lifts off at rotation', () => {
     const s = createScenario('takeoff');
     s.throttleLever = 1;
     s.thrustRating = 'TOGA';

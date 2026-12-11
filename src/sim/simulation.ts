@@ -1,4 +1,4 @@
-/** Moteur de simulation autonome, utilisable dans le Web Worker ou sans navigateur. */
+/** Standalone simulation engine, usable in the Web Worker or without a browser. */
 
 
 import type { SimState } from '../core/bus';
@@ -173,7 +173,7 @@ function updateFmsState(): void {
 function autoTransitions(): void {
   const apOn = state.ap1 || state.ap2;
 
-  // Démonstration du profil managé : au T/D, le FMGC lance la descente vers 3000 ft.
+  // Managed profile demo: at the T/D, the FMGC starts the descent to 3000 ft.
   if (
     state.scenarioId === 'cruise' &&
     state.phase === 'CRUISE' &&
@@ -188,7 +188,7 @@ function autoTransitions(): void {
       state.phase = 'DESCENT';
       state.vertMode = 'DES';
       state.vertArmed = null;
-      message('T/D — DESCENTE MANAGÉE VERS 3000 FT');
+      message('T/D — MANAGED DESCENT TO 3000 FT');
     }
   }
 
@@ -201,7 +201,7 @@ function autoTransitions(): void {
       state.latArmed = null;
       state.vertArmed = null;
     }
-    message('DÉCOLLAGE — POSITIF, MONTÉE');
+    message('TAKEOFF — POSITIVE RATE, CLIMB');
   }
 
   if (!wasOnGround && state.onGround) {
@@ -220,9 +220,9 @@ function autoTransitions(): void {
       state.autolandWarning = false;
       if (state.spoilerArmed) state.spoilers = 1;
       state.autobrakeActive = state.autobrake !== 'OFF';
-      message('ROLL OUT — FREINAGE AUTOMATIQUE');
+      message('ROLL OUT — AUTOMATIC BRAKING');
     } else {
-      // Toucher manuel : l'AP et l'A/THR se déconnectent.
+      // Manual touchdown: the AP and A/THR disconnect.
       state.ap1 = false;
       state.ap2 = false;
       state.apStatus = 'OFF';
@@ -235,7 +235,7 @@ function autoTransitions(): void {
       state.autolandPhase = 'OFF';
       if (state.spoilerArmed) state.spoilers = 1;
       syncManualToState();
-      message('TOUCHER — FREINEZ (B)');
+      message('TOUCHDOWN — BRAKE (B)');
     }
   }
 
@@ -267,7 +267,7 @@ function autoTransitions(): void {
   ) {
     state.vertMode = 'DES';
     state.vertArmed = null;
-    message('T/D — DESCENTE MANAGÉE');
+    message('T/D — MANAGED DESCENT');
   }
 
   if (state.phase === 'APPROACH' && !state.onGround) {
@@ -358,7 +358,7 @@ function step(dt: number): void {
 
   if (state.phase === 'APPROACH' && state.flaps < 2 && !state.onGround) {
     if (state.distToDestNm < 18 && state.iasKt > 220) {
-      state.alerts.message = 'CONFIGURER L’APPROCHE';
+      state.alerts.message = 'CONFIGURE THE APPROACH';
       state.alerts.messageAt = Date.now();
     }
   }
@@ -383,7 +383,7 @@ function rebuildPlan(
     star,
   );
   if (plan.legs.length < 2) {
-    message('AÉROPORT INCONNU');
+    message('UNKNOWN AIRPORT');
     return;
   }
   if (state.onGround && state.phase === 'PREFLIGHT') {
@@ -395,7 +395,7 @@ function rebuildPlan(
   state.flightPlan = plan;
   state.fcu.alt = cruiseAltFt;
   syncIls();
-  message(successMessage ?? `PLAN ${plan.origin}/${plan.destination} CHARGÉ`);
+  message(successMessage ?? `PLAN ${plan.origin}/${plan.destination} LOADED`);
   updateFmsState();
 }
 
@@ -420,7 +420,7 @@ function syncIls(): void {
 
 function engageAp(which: 1 | 2): void {
   if (state.onGround) {
-    message('AP DISPONIBLE EN VOL');
+    message('AP AVAILABLE IN FLIGHT');
     return;
   }
   state.fd = true;
@@ -454,7 +454,7 @@ function engageAp(which: 1 | 2): void {
     }
     state.vertArmed = null;
   }
-  message(`AP${which} ENGAGÉ`);
+  message(`AP${which} ENGAGED`);
 }
 
 function disconnectAp(reason = 'AP OFF'): void {
@@ -481,12 +481,12 @@ function disconnectAp(reason = 'AP OFF'): void {
 
 function armApproach(): void {
   if (state.onGround) {
-    message('APPROCHE INDISPONIBLE AU SOL');
+    message('APPROACH UNAVAILABLE ON GROUND');
     return;
   }
   syncIls();
   if (!findIls(state.flightPlan.destination, state.flightPlan.arrivalRunway ?? '')) {
-    message('PAS D’ILS POUR LA DESTINATION');
+    message('NO ILS FOR THE DESTINATION');
     return;
   }
   state.fd = true;
@@ -505,8 +505,8 @@ function armApproach(): void {
   armAutoland(state);
   message(
     state.autolandPhase === 'ARMED'
-      ? 'APPR ARMÉ — LOC ET G/S — AUTOLAND'
-      : 'APPR ARMÉ — LOC ET G/S',
+      ? 'APPR ARMED — LOC AND G/S — AUTOLAND'
+      : 'APPR ARMED — LOC AND G/S',
   );
 }
 
@@ -516,7 +516,7 @@ function handleFcu(control: string, action: string): void {
     case 'spd': {
       if (action === 'push') {
         s.fcu.spdManaged = true;
-        message('SPD MANAGÉE');
+        message('SPD MANAGED');
         break;
       }
       if (action === 'pull') {
@@ -526,7 +526,7 @@ function handleFcu(control: string, action: string): void {
         } else {
           s.fcu.spd = Math.round(s.targetSpeedKt);
         }
-        message('SPD SÉLECTÉE');
+        message('SPD SELECTED');
         break;
       }
       if (s.fcu.spdManaged) {
@@ -558,7 +558,7 @@ function handleFcu(control: string, action: string): void {
             s.latArmed = 'NAV';
           }
           s.vertArmed = s.vertArmed === 'GS' ? null : s.vertArmed;
-          message('NAV MANAGÉ');
+          message('NAV MANAGED');
         }
         break;
       }
@@ -570,7 +570,7 @@ function handleFcu(control: string, action: string): void {
           s.latMode = s.fcu.hdgIsTrk ? 'TRK' : 'HDG';
           s.latArmed = null;
         }
-        message(s.fcu.hdgIsTrk ? 'TRK SÉLECTÉE' : 'CAP SÉLECTÉ');
+        message(s.fcu.hdgIsTrk ? 'TRK SELECTED' : 'HDG SELECTED');
         break;
       }
       s.fcu.hdgManaged = false;
@@ -596,7 +596,7 @@ function handleFcu(control: string, action: string): void {
       if (action === 'push') {
         s.fcu.altManaged = true;
         if (!s.ap1 && !s.ap2) {
-          message('ALT MANAGÉE');
+          message('ALT MANAGED');
           break;
         }
         if (s.fcu.alt > s.altFt + 120) {
@@ -609,7 +609,7 @@ function handleFcu(control: string, action: string): void {
           s.vertMode = 'ALT';
           s.vertArmed = null;
         }
-        message('ALT MANAGÉE');
+        message('ALT MANAGED');
       } else {
         s.fcu.altManaged = false;
         if (s.ap1 || s.ap2) {
@@ -618,7 +618,7 @@ function handleFcu(control: string, action: string): void {
           else s.vertMode = 'ALT';
           s.vertArmed = null;
         }
-        message('ALT SÉLECTÉE');
+        message('ALT SELECTED');
       }
       break;
     }
@@ -632,7 +632,7 @@ function handleFcu(control: string, action: string): void {
           else s.vertMode = 'ALT_CPT';
           s.vertArmed = null;
         }
-        message('V/S MANAGÉE');
+        message('V/S MANAGED');
         break;
       }
       if (action === 'pull') {
@@ -642,7 +642,7 @@ function handleFcu(control: string, action: string): void {
           s.vertMode = 'VS';
           s.vertArmed = null;
         }
-        message('V/S SÉLECTÉE');
+        message('V/S SELECTED');
         break;
       }
       s.fcu.vsManaged = false;
@@ -677,40 +677,40 @@ function handleConfig(action: string, autobrake?: import('../core/bus').Autobrak
   switch (action) {
     case 'flapsDown': {
       if (!hydraulicPressureOk(s)) {
-        message('HYD — VOLETS INDISPONIBLES');
+        message('HYD — FLAPS UNAVAILABLE');
         break;
       }
       if (s.flaps >= 4) break;
       const vfe = [250, 230, 215, 200, 185];
       if (s.iasKt > vfe[s.flaps + 1] + 10) {
-        message('VFE DÉPASSÉE — RENTRER LES VOLETS');
+        message('VFE EXCEEDED — RETRACT FLAPS');
         break;
       }
       s.flaps += 1;
-      message(`VOLETS ${s.flaps}`);
+      message(`FLAPS ${s.flaps}`);
       break;
     }
     case 'flapsUp': {
       if (!hydraulicPressureOk(s)) {
-        message('HYD — VOLETS INDISPONIBLES');
+        message('HYD — FLAPS UNAVAILABLE');
         break;
       }
       if (s.flaps <= 0) break;
       s.flaps -= 1;
-      message(`VOLETS ${s.flaps}`);
+      message(`FLAPS ${s.flaps}`);
       break;
     }
     case 'gear': {
       if (!hydraulicPressureOk(s)) {
-        message('HYD — TRAIN INDISPONIBLE');
+        message('HYD — GEAR UNAVAILABLE');
         break;
       }
       if (!s.gearDown && s.iasKt > 250) {
-        message('TROP RAPIDE POUR SORTIR LE TRAIN');
+        message('TOO FAST TO EXTEND GEAR');
         break;
       }
       s.gearDown = !s.gearDown;
-      message(s.gearDown ? 'TRAIN SORTI' : 'TRAIN RENTRÉ');
+      message(s.gearDown ? 'GEAR DOWN' : 'GEAR UP');
       break;
     }
     case 'spoilers':
@@ -718,7 +718,7 @@ function handleConfig(action: string, autobrake?: import('../core/bus').Autobrak
       break;
     case 'spoilersArm':
       s.spoilerArmed = !s.spoilerArmed;
-      message(s.spoilerArmed ? 'SPOILERS ARMÉS' : 'SPOILERS DÉSARMÉS');
+      message(s.spoilerArmed ? 'SPOILERS ARMED' : 'SPOILERS DISARMED');
       break;
     case 'spoilersDisarm':
       s.spoilerArmed = false;
@@ -731,20 +731,20 @@ function handleConfig(action: string, autobrake?: import('../core/bus').Autobrak
       break;
     case 'reversers': {
       if (!s.onGround) {
-        message('INVERSEURS — AU SOL UNIQUEMENT');
+        message('REVERSERS — ON GROUND ONLY');
         break;
       }
       if (!s.engines.some((eng) => eng.running)) {
-        message('INVERSEURS — MOTEURS ARRÊTÉS');
+        message('REVERSERS — ENGINES STOPPED');
         break;
       }
       s.reverserDeployed = !s.reverserDeployed;
       if (s.reverserDeployed) {
         s.athr = false;
         s.throttleLever = 0;
-        message('INVERSEURS DÉPLOYÉS — RALENTISSEMENT');
+        message('REVERSERS DEPLOYED — DECELERATION');
       } else {
-        message('INVERSEURS RENTRÉS');
+        message('REVERSERS STOWED');
       }
       break;
     }
@@ -783,14 +783,14 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
       const alt = clamp(Math.round((cmd.value ?? 35000) * 100), 5000, 41000);
       s.flightPlan.cruiseAltFt = alt;
       if (s.onGround) s.fcu.alt = alt;
-      message(`ALT CROISIÈRE FL${Math.round(alt / 100)}`);
+      message(`CRUISE ALT FL${Math.round(alt / 100)}`);
       break;
     }
     case 'insertWaypoint': {
       const ident = parseIdent(cmd.ident);
       const leg = insertWaypointByIdent(s.flightPlan, ident, cmd.index ?? s.flightPlan.activeLeg);
-      if (leg) message(`${leg.ident} INSÉRÉ`);
-      else message('POINT INCONNU');
+      if (leg) message(`${leg.ident} INSERTED`);
+      else message('UNKNOWN WAYPOINT');
       updateFmsState();
       break;
     }
@@ -799,21 +799,21 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
       if (directTo(s.flightPlan, ident)) {
         message(`DIRECT ${ident}`);
       } else {
-        message('DIRECT IMPOSSIBLE');
+        message('DIRECT NOT POSSIBLE');
       }
       updateFmsState();
       break;
     }
     case 'deleteLeg': {
-      if (deleteLeg(s.flightPlan, cmd.index ?? -1)) message('POINT SUPPRIMÉ');
-      else message('SUPPRESSION IMPOSSIBLE');
+      if (deleteLeg(s.flightPlan, cmd.index ?? -1)) message('WAYPOINT DELETED');
+      else message('DELETE NOT POSSIBLE');
       updateFmsState();
       break;
     }
     case 'directToPoint': {
       const leg = directToCoordinates(s.flightPlan, cmd.lat ?? NaN, cmd.lon ?? NaN);
-      if (leg) message('DIRECT POINT CARTE');
-      else message('DIRECT CARTE IMPOSSIBLE');
+      if (leg) message('DIRECT TO MAP POINT');
+      else message('DIRECT TO MAP NOT POSSIBLE');
       updateFmsState();
       break;
     }
@@ -826,14 +826,14 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
         runway,
         s.flightPlan.sid,
         s.flightPlan.star,
-        runway ? `PISTE ${runway} SÉLECTIONNÉE` : 'PISTE EFFACÉE',
+        runway ? `RUNWAY ${runway} SELECTED` : 'RUNWAY CLEARED',
       );
       break;
     }
     case 'setSid': {
       const sid = parseIdent(cmd.ident ?? '');
       if (sid && !findProcedure(sid, 'SID')) {
-        message('SID INCONNU');
+        message('UNKNOWN SID');
         break;
       }
       rebuildPlan(
@@ -843,14 +843,14 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
         s.flightPlan.arrivalRunway,
         sid || null,
         s.flightPlan.star,
-        sid ? `SID ${sid} CHARGÉ` : 'SID EFFACÉ',
+        sid ? `SID ${sid} LOADED` : 'SID CLEARED',
       );
       break;
     }
     case 'setStar': {
       const star = parseIdent(cmd.ident ?? '');
       if (star && !findProcedure(star, 'STAR')) {
-        message('STAR INCONNUE');
+        message('UNKNOWN STAR');
         break;
       }
       rebuildPlan(
@@ -860,7 +860,7 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
         s.flightPlan.arrivalRunway,
         s.flightPlan.sid,
         star || null,
-        star ? `STAR ${star} CHARGÉE` : 'STAR EFFACÉE',
+        star ? `STAR ${star} LOADED` : 'STAR CLEARED',
       );
       break;
     }
@@ -874,7 +874,7 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
       if (field === 'flex') s.perf.flexC = clamp(Math.round(value), 40, 70);
       if (field === 'vapp') s.perf.vapp = clamp(Math.round(value), 115, 180);
       if (field === 'transAlt') s.perf.transAltFt = clamp(Math.round(value), 3000, 18000);
-      message('PERF ENREGISTRÉE');
+      message('PERF SAVED');
       break;
     }
     case 'setQnh': {
@@ -888,14 +888,14 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
       const value = cmd.value ?? 0;
       if (radio === 'nav1') {
         s.radio.nav1Freq = value;
-        message(findNavaidByFreq(value, s.lat, s.lon) ? `VOR1 ${findNavaidByFreq(value, s.lat, s.lon)?.ident}` : 'VOR1 RÉGLÉ');
+        message(findNavaidByFreq(value, s.lat, s.lon) ? `VOR1 ${findNavaidByFreq(value, s.lat, s.lon)?.ident}` : 'VOR1 SET');
       } else if (radio === 'nav2') {
         s.radio.nav2Freq = value;
-        message(findNavaidByFreq(value, s.lat, s.lon) ? `VOR2 ${findNavaidByFreq(value, s.lat, s.lon)?.ident}` : 'VOR2 RÉGLÉ');
+        message(findNavaidByFreq(value, s.lat, s.lon) ? `VOR2 ${findNavaidByFreq(value, s.lat, s.lon)?.ident}` : 'VOR2 SET');
       } else if (radio === 'ils') {
         s.radio.ilsFreq = value;
         const ils = ILS.find((i) => Math.abs(i.freqMhz - value) < 0.006);
-        message(ils ? `ILS ${ils.airport}/${ils.runway}` : 'ILS INCONNU');
+        message(ils ? `ILS ${ils.airport}/${ils.runway}` : 'UNKNOWN ILS');
       }
       break;
     }
@@ -935,8 +935,8 @@ function handleAp(button: string): void {
       s.athr = !s.athr;
       if (s.athr) {
         s.fd = true;
-        if (s.onGround) message('A/THR ARMÉ — ACTIF APRÈS DÉCOLLAGE');
-        else message('A/THR ENGAGÉ');
+        if (s.onGround) message('A/THR ARMED — ACTIVE AFTER TAKEOFF');
+        else message('A/THR ENGAGED');
         athr.reset(s.n1);
       } else {
         s.alerts.athrOffAt = s.time;
@@ -945,7 +945,7 @@ function handleAp(button: string): void {
       break;
     case 'loc':
       if (s.onGround) {
-        message('LOC INDISPONIBLE AU SOL');
+        message('LOC UNAVAILABLE ON GROUND');
         break;
       }
       disarmAutoland(s);
@@ -956,7 +956,7 @@ function handleAp(button: string): void {
         s.latMode = 'LOC';
         s.latArmed = null;
       }
-      message('LOC ARMÉ');
+      message('LOC ARMED');
       break;
     case 'appr':
       armApproach();
@@ -966,30 +966,30 @@ function handleAp(button: string): void {
       if (s.fcu.alt > s.altFt + 100) {
         s.vertMode = 'CLB';
         s.vertArmed = null;
-        message('EXPED — MONTÉE');
+        message('EXPED — CLIMB');
       } else if (s.fcu.alt < s.altFt - 100) {
         s.vertMode = 'DES';
         s.vertArmed = null;
-        message('EXPED — DESCENTE');
+        message('EXPED — DESCENT');
       }
       break;
     case 'disconnect':
-      disconnectAp('AP OFF — COMMANDES MANUELLES');
+      disconnectAp('AP OFF — MANUAL CONTROL');
       break;
     case 'toga':
       if (s.onGround) {
         if (!s.engines.some((eng) => eng.running)) {
-          message('MOTEURS ARRÊTÉS — DÉMARRAGE PHASE 4');
+          message('ENGINES STOPPED — START PHASE 4');
           break;
         }
         s.throttleLever = 1;
         s.thrustRating = 'TOGA';
         s.parkingBrake = false;
-        // Sécurité : les inverseurs sont automatiquement rentrés au décollage.
+        // Safety: the reversers are automatically stowed at takeoff.
         s.reverserDeployed = false;
         s.phase = 'TAKEOFF';
         s.spoilers = 0;
-        message('TOGA — DÉCOLLAGE');
+        message('TOGA — TAKEOFF');
       } else {
         disarmAutoland(s);
         s.phase = 'GO_AROUND';
@@ -1005,7 +1005,7 @@ function handleAp(button: string): void {
         s.spoilers = 0;
         if (s.flaps > 2) s.flaps = 2;
         syncManualToState();
-        message('REMISE DES GAZ');
+        message('GO AROUND');
       }
       break;
   }
@@ -1020,7 +1020,7 @@ function handleCommand(cmd: SimCommand): void {
         Math.hypot(axes.pitch, axes.roll) > 0.55 &&
         (state.ap1 || state.ap2)
       ) {
-        disconnectAp('AP OFF — COMMANDES PRIORITAIRES');
+        disconnectAp('AP OFF — PRIORITY CONTROL');
       }
       break;
     }
@@ -1036,13 +1036,13 @@ function handleCommand(cmd: SimCommand): void {
       if (state.athr && delta > 0.03 && value < 0.95) {
         state.athr = false;
         state.alerts.athrOffAt = state.time;
-        message('A/THR OFF — MANETTES');
+        message('A/THR OFF — LEVERS');
       }
       if (state.parkingBrake && value > 0.4) state.parkingBrake = false;
       if (state.onGround && state.reverserDeployed && value > 0.3) {
-        // Une poussée avant avec inverseurs sortis les rentre par sécurité.
+        // Forward thrust with reversers deployed stows them for safety.
         state.reverserDeployed = false;
-        message('INVERSEURS RENTRÉS');
+        message('REVERSERS STOWED');
       }
       break;
     }
@@ -1058,7 +1058,7 @@ function handleCommand(cmd: SimCommand): void {
           state.fcu.spd = Math.round(state.targetSpeedKt);
         }
         state.fcu.spdManaged = true;
-        message(state.fcu.spdIsMach ? 'MACH MANAGÉ' : 'SPD MANAGÉE');
+        message(state.fcu.spdIsMach ? 'MACH MANAGED' : 'SPD MANAGED');
       } else if (cmd.what === 'hdgTrk') {
         state.fcu.hdgIsTrk = !state.fcu.hdgIsTrk;
         if (state.latMode === 'HDG') state.latMode = 'TRK';
@@ -1125,29 +1125,29 @@ function handleCommand(cmd: SimCommand): void {
   }
 }
 
-// Valeurs initiales cohérentes.
+// Consistent initial values.
 refreshTargets();
 updateFmsState();
 syncIls();
 updateRadioNav(state);
 state.paused = false;
 
-/** Accès à l'état courant. L'objet est remplacé lors d'un reset de scénario. */
+/** Access to the current state. The object is replaced on a scenario reset. */
 export function getSimulationState(): SimState {
   return state;
 }
 
-/** Traite une commande UI/MCDU/FCU. */
+/** Processes a UI/MCDU/FCU command. */
 export function applySimCommand(cmd: SimCommand): void {
   handleCommand(cmd);
 }
 
-/** Avance la simulation d'un pas de temps (le worker gère l'accumulateur). */
+/** Advances the simulation by one time step (the worker handles the accumulator). */
 export function stepSimulation(dt: number): void {
   step(dt);
 }
 
-/** Exécute une durée de vol sans navigateur (banc de tests). */
+/** Runs a flight duration without a browser (test bench). */
 export function runSimulation(seconds: number, dt = 1 / 60): void {
   const count = Math.max(1, Math.round(seconds / dt));
   for (let i = 0; i < count; i += 1) {
@@ -1155,12 +1155,12 @@ export function runSimulation(seconds: number, dt = 1 / 60): void {
   }
 }
 
-/** Remet la simulation dans un scénario connu. */
+/** Puts the simulation back into a known scenario. */
 export function resetSimulation(scenarioId = 'takeoff'): void {
   applySimCommand({ type: 'sim', action: 'reset', scenarioId });
 }
 
-/** Charge un état construit par un scénario ou un banc de tests. */
+/** Loads a state built by a scenario or a test bench. */
 export function loadSimulationState(next: SimState): void {
   state = next;
   axes = { pitch: 0, roll: 0 };
@@ -1182,7 +1182,7 @@ export function loadSimulationState(next: SimState): void {
   stepSystems(state, 0);
 }
 
-/** Remplace la météo (vent, QNH, température) pour les tests ou l'UI. */
+/** Replaces the weather (wind, QNH, temperature) for tests or the UI. */
 export function setSimulationWeather(next: Partial<Weather>): void {
   weather = { ...weather, ...next };
 }

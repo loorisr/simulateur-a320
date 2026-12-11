@@ -352,7 +352,7 @@ function Horizon({ s }: { s: SimState }) {
           })}
         </g>
 
-        {/* Échelle de roulis */}
+        {/* Roll scale */}
         <path
           d={`M ${polar(CX, CY, 238, -60).x} ${polar(CX, CY, 238, -60).y} A 238 238 0 0 1 ${polar(CX, CY, 238, 60).x} ${polar(CX, CY, 238, 60).y}`}
           fill="none"
@@ -388,7 +388,7 @@ function Horizon({ s }: { s: SimState }) {
           />
         </g>
 
-        {/* Barres de directeur de vol */}
+        {/* Flight director bars */}
         {s.fd && (
           <g stroke={C.green} strokeWidth={2.4} fill="none">
             <line
@@ -418,7 +418,7 @@ function Horizon({ s }: { s: SimState }) {
           </g>
         )}
 
-        {/* Maquette avion */}
+        {/* Aircraft symbol */}
         <g>
           <path d={`M${CX - 115} ${CY} L${CX - 38} ${CY} L${CX - 24} ${CY + 9} L${CX - 18} ${CY + 9}`} fill="none" stroke="#000" strokeWidth={9} />
           <path d={`M${CX + 115} ${CY} L${CX + 38} ${CY} L${CX + 24} ${CY + 9} L${CX + 18} ${CY + 9}`} fill="none" stroke="#000" strokeWidth={9} />
@@ -452,7 +452,7 @@ function Horizon({ s }: { s: SimState }) {
           />
         </g>
 
-        {/* Vent et vitesse sol */}
+        {/* Wind and ground speed */}
         <g transform={`translate(${HORIZON.x + 18} ${HORIZON.y + HORIZON.h - 24})`}>
           <g transform={`rotate(${s.windDirDeg + 180})`}>
             <line x1={0} y1={-12} x2={0} y2={10} stroke={C.white} strokeWidth={1.6} />
@@ -508,7 +508,7 @@ export function PFD({ state }: { state: SimState }) {
             FLAPS {state.flaps} · GEAR {state.gearDown ? 'DOWN' : 'UP'} · SPD BRK {Math.round(state.spoilers * 100)}%
           </text>
           <text x={360} y={724} textAnchor="middle" className="pfd-info" fill={state.onGround ? C.green : C.dim}>
-            {state.onGround ? 'WOW · AU SOL' : `RA ${Math.round(state.radioAltFt)} FT`}
+            {state.onGround ? 'WOW · ON GROUND' : `RA ${Math.round(state.radioAltFt)} FT`}
           </text>
           <text x={698} y={704} textAnchor="end" className="pfd-small" fill={C.dim}>
             OAT {Math.round(state.oatC)}°C

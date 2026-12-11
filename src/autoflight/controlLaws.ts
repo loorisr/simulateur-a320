@@ -1,4 +1,4 @@
-/** Lois de commande et petites briques PID. */
+/** Control laws and small PID building blocks. */
 
 import { clamp } from '../core/units';
 
@@ -55,7 +55,7 @@ export function bankForCrossTrack(
   courseErrorDeg: number,
   maxBank = 25,
 ): number {
-  // Positif à droite de la route : incliner à gauche.
+  // Positive right of the track: bank left.
   return clamp(-xtkNm * 3.2 - courseErrorDeg * 1.2, -maxBank, maxBank);
 }
 
@@ -64,7 +64,7 @@ export function bankForLocalizer(
   courseErrorDeg: number,
   maxBank = 25,
 ): number {
-  // locDots positif : axe à droite, donc incliner à droite.
+  // Positive locDots: axis to the right, so bank right.
   return clamp(locDots * 11 - courseErrorDeg * 1.4, -maxBank, maxBank);
 }
 
@@ -77,7 +77,7 @@ export function rateLimit(current: number, target: number, maxRate: number, dt: 
   return current + clamp(target - current, -maxDelta, maxDelta);
 }
 
-/** Mélange une valeur vers une cible avec une constante de temps. */
+/** Blends a value toward a target with a time constant. */
 export function firstOrder(current: number, target: number, tau: number, dt: number): number {
   if (tau <= 0) return target;
   return current + (target - current) * Math.min(1, dt / tau);

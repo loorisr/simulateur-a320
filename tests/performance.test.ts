@@ -11,8 +11,8 @@ import {
 } from '../src/fmgc/performance';
 import { createFlightPlan } from '../src/fmgc/flightPlan';
 
-describe('performances A320', () => {
-  it('calcule des vitesses de décrochage et VLS plausibles', () => {
+describe('A320 performance', () => {
+  it('computes plausible stall and VLS speeds', () => {
     const s = createScenario('ils');
     const vs = vs1gKt(64000, 4, 0);
     expect(vs).toBeGreaterThan(100);
@@ -21,7 +21,7 @@ describe('performances A320', () => {
     expect(vappKt(s)).toBeGreaterThanOrEqual(140);
   });
 
-  it('donne une vitesse managée de croisière en Mach .78', () => {
+  it('gives a managed cruise speed at Mach .78', () => {
     const s = createScenario('cruise');
     const target = managedSpeed(s, 'CRUISE', 200);
     expect(target.isMach).toBe(true);
@@ -29,7 +29,7 @@ describe('performances A320', () => {
     expect(target.iasKt).toBeCloseTo(iasFromMach(0.78, 35000), 1);
   });
 
-  it('respecte la vitesse sélectée au FCU', () => {
+  it('honors the FCU selected speed', () => {
     const s = createScenario('cruise');
     s.fcu.spdManaged = false;
     s.fcu.spdIsMach = false;
@@ -39,7 +39,7 @@ describe('performances A320', () => {
     expect(target.isMach).toBe(false);
   });
 
-  it('ne demande pas la VAPP tant que la configuration n’est pas sortie', () => {
+  it('does not request VAPP until the configuration is extended', () => {
     const s = createScenario('cruise');
     s.phase = 'APPROACH';
     s.altFt = 6000;
@@ -53,13 +53,13 @@ describe('performances A320', () => {
     expect(landing.iasKt).toBeLessThan(clean.iasKt);
   });
 
-  it('calcule un T/D proche de 110 NM depuis le FL350', () => {
+  it('computes a T/D close to 110 NM from FL350', () => {
     const d = todDistanceNm(35000, 3000);
     expect(d).toBeGreaterThan(100);
     expect(d).toBeLessThan(125);
   });
 
-  it('construit un plan de vol LFBO-LFPG avec les VOR de démonstration', () => {
+  it('builds an LFBO-LFPG flight plan with the demo VORs', () => {
     const plan = createFlightPlan('LFBO', 'LFPG', 35000, '26L');
     expect(plan.legs[0].ident).toBe('LFBO');
     expect(plan.legs.some((l) => l.ident === 'TOU')).toBe(true);

@@ -1838,7 +1838,7 @@ input:focus-visible {
   }
 }
 
-/* ---------- CARTE LEAFLET ---------- */
+/* ---------- LEAFLET MAP ---------- */
 
 .map-loading {
   display: flex;
@@ -2202,7 +2202,7 @@ input:focus-visible {
   }
 }
 
-/* ---------- ALIMENTATION DES ÉCRANS ---------- */
+/* ---------- SCREEN POWER ---------- */
 
 .screen-power {
   position: relative;
@@ -2908,7 +2908,7 @@ input:focus-visible {
   flex: 0 0 auto;
 }
 
-/* Panneaux physiques autour des écrans */
+/* Physical panels around the displays */
 .pfd-wrap,
 .nd-wrap {
   padding: 5px;
@@ -2928,7 +2928,7 @@ input:focus-visible {
   border-radius: 9px;
 }
 
-/* Tiroir check-list */
+/* Checklist drawer */
 .checklist-drawer {
   position: fixed;
   z-index: 94;
@@ -3134,7 +3134,7 @@ input:focus-visible {
 }
 
 /* ============================================================
-   COCKPIT V3 — glareshield, baies instruments et pedestal
+   COCKPIT V3 — glareshield, instrument bays and pedestal
    ============================================================ */
 
 .flight-deck {
@@ -3272,7 +3272,7 @@ input:focus-visible {
   color: #556a74;
 }
 
-/* FCU horizontal sur le glareshield */
+/* Horizontal FCU on the glareshield */
 .glareshield .fcu {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(180px, 0.58fr) minmax(220px, 0.72fr);
@@ -3320,7 +3320,7 @@ input:focus-visible {
   justify-content: center;
 }
 
-/* Baies écrans */
+/* Display bays */
 .cockpit {
   display: grid;
   grid-template-columns:
@@ -3540,7 +3540,7 @@ input:focus-visible {
   }
 }
 
-/* Ajustements de densité pour tenir en 1920×1080 */
+/* Density adjustments to fit 1920×1080 */
 .app {
   padding: 8px 12px;
   gap: 8px;
@@ -3589,7 +3589,7 @@ input:focus-visible {
   padding: 11px 7px 3px;
 }
 
-/* L'ECAM inférieur est un vrai écran séparé, même quand la page est vide. */
+/* The lower ECAM is a real separate screen, even when the page is empty. */
 .ecam-sd {
   flex: 1;
   margin-top: 4px;
@@ -3612,7 +3612,7 @@ input:focus-visible {
   max-width: 430px;
 }
 
-/* Reflets vitre des écrans */
+/* Display glass reflections */
 .pfd-wrap,
 .nd-wrap {
   position: relative;
@@ -3644,7 +3644,7 @@ input:focus-visible {
   position: relative;
 }
 
-/* RMP du piédestal */
+/* Pedestal RMP */
 .pedestal-aux {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -3701,7 +3701,7 @@ input:focus-visible {
   text-overflow: ellipsis;
 }
 
-/* Ambiance poste de pilotage */
+/* Flight deck ambience */
 body {
   background:
     radial-gradient(1100px 600px at 22% -12%, rgba(80, 104, 114, 0.2), transparent 62%),
@@ -3710,7 +3710,7 @@ body {
 }
 
 /* ============================================================
-   OVERHEAD A320 — panneau bleu-gris, sérigraphie, voyants
+   OVERHEAD A320 — blue-grey panel, engraving, annunciators
    ============================================================ */
 
 .overhead-overlay {
@@ -4213,7 +4213,7 @@ body {
 }
 
 /* ============================================================
-   NETTETÉ — suppression des voiles et reflets sur les écrans
+   SHARPNESS — remove veils and reflections from the displays
    ============================================================ */
 
 .pfd-wrap::after,
@@ -4303,7 +4303,7 @@ body {
   font-size: 7px;
 }
 
-/* Overhead : panneau mat, sérigraphie nette */
+/* Overhead: matte panel, sharp engraving */
 .overhead-panel {
   background:
     linear-gradient(180deg, #485860 0%, #3d4d55 42%, #33434a 100%);
@@ -4345,7 +4345,7 @@ body {
   background: linear-gradient(180deg, #06090c, #04070a 60%, #020406);
 }
 
-/* ---------- E/WD enrichi ---------- */
+/* ---------- Enriched E/WD ---------- */
 .ecam-engine-state {
   margin-left: auto;
   font-style: normal;
@@ -4425,7 +4425,7 @@ body {
   filter: drop-shadow(0 0 4px rgba(98, 255, 122, 0.5));
 }
 
-/* Données SD ancrées en bas, synoptique en haut */
+/* SD data anchored at the bottom, synoptic at the top */
 .ecam-sd {
   display: flex;
   flex-direction: column;
@@ -4439,7 +4439,7 @@ body {
   margin-top: 0;
 }
 
-/* Injection de pannes dans l'overhead */
+/* Fault injection in the overhead */
 .oh-fault-strip {
   display: flex;
   align-items: center;
@@ -4543,7 +4543,7 @@ body {
   min-height: 48px;
 }
 
-/* Synoptiques interactifs */
+/* Interactive synoptics */
 .ecam-syn-wrap {
   display: block;
   width: 100%;
@@ -4595,7 +4595,7 @@ body {
 }
 
 /* ============================================================
-   VUE ÉVACUATION — toboggans animés
+   EVACUATION VIEW — animated slides
    ============================================================ */
 .evac-overlay {
   position: fixed;

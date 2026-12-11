@@ -1,4 +1,4 @@
-/** Machine à états et loi de commande latérales (HDG, TRK, NAV, LOC). */
+/** Lateral state machine and control law (HDG, TRK, NAV, LOC). */
 
 import type { LatArmed, LatMode, SimState } from '../core/bus';
 import { angleDiff, clamp } from '../core/units';
@@ -15,7 +15,7 @@ export interface LateralGuidanceResult {
   mode: LatMode | null;
   armed: LatArmed | null;
   bankCmdDeg: number;
-  /** Vrai si l'AP/FD a une consigne latérale exploitable. */
+  /** True if the AP/FD has a usable lateral command. */
   hasCommand: boolean;
 }
 
@@ -33,13 +33,13 @@ export function stepLateralGuidance(s: SimState): LateralGuidanceResult {
     };
   }
 
-  // Capture LOC : on engage quand l'axe est proche et valide.
+  // LOC capture: engaged when the axis is close and valid.
   if (armed === 'LOC' && s.radio.locValid && Math.abs(s.radio.locDots) <= 1.5) {
     mode = 'LOC';
     armed = null;
   }
 
-  // Capture NAV : on engage quand on est proche de la branche active.
+  // NAV capture: engaged when close to the active branch.
   if (armed === 'NAV' && mode !== 'NAV') {
     const path = lateralPathInfo(s.flightPlan, s.lat, s.lon, s.trackTrueDeg);
     if (path.courseTrue != null && Math.abs(path.xtkNm) < 2.5) {

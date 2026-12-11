@@ -1,4 +1,4 @@
-/** Performances A320 simplifiées : vitesses de configuration et vitesses managées. */
+/** Simplified A320 performance: configuration speeds and managed speeds. */
 
 import { clamp } from '../core/units';
 import { RHO0, iasToTas, isaAtAltitude, machFromTas, tasFromMach } from '../sim/atmosphere';
@@ -13,14 +13,14 @@ export function clMax(flaps: number): number {
   return CLMAX_BY_FLAPS[clamp(Math.round(flaps), 0, 4)];
 }
 
-/** Vitesse de décrochage 1g en kt IAS. */
+/** 1g stall speed in kt IAS. */
 export function vs1gKt(weightKg: number, flaps: number, altFt: number): number {
   const atmo = isaAtAltitude(altFt);
   const v = Math.sqrt((2 * weightKg * G0) / (atmo.density * WING_AREA_M2 * clMax(flaps)));
   return v * 1.943844 * Math.sqrt(atmo.densityRatio);
 }
 
-/** Vitesse indiquée correspondant à un Mach à une altitude donnée. */
+/** Indicated speed corresponding to a Mach at a given altitude. */
 export function iasFromMach(mach: number, altFt: number): number {
   return tasFromMach(mach, altFt) * Math.sqrt(isaAtAltitude(altFt).densityRatio);
 }
@@ -55,7 +55,7 @@ export interface ManagedTarget {
 const MACH_CRUISE = 0.78;
 const MACH_CLIMB = 0.78;
 
-/** Vitesse managée du FMGC selon la phase et l'altitude. */
+/** FMGC managed speed depending on phase and altitude. */
 export function managedSpeed(
   s: SimState,
   phase: FlightPhase,
@@ -112,7 +112,7 @@ export function managedSpeed(
   }
 }
 
-/** Vitesse cible effective (managée ou sélectée au FCU). */
+/** Effective target speed (managed or selected on the FCU). */
 export function targetSpeed(s: SimState, managed: ManagedTarget): ManagedTarget {
   if (s.fcu.spdManaged) return managed;
   if (s.fcu.spdIsMach) {
@@ -129,13 +129,13 @@ export function targetSpeed(s: SimState, managed: ManagedTarget): ManagedTarget 
   };
 }
 
-/** Distance de début de descente (règle des 3°, + décélération). */
+/** Top-of-descent distance (3° rule, + deceleration). */
 export function todDistanceNm(currentAltFt: number, targetAltFt: number): number {
   const delta = Math.max(0, currentAltFt - targetAltFt);
   return delta * 0.0034 + 12;
 }
 
-/** Vitesse verticale de trajectoire pour une pente à 3°. */
+/** Vertical path speed for a 3° slope. */
 export function descentVsForGs(gsKt: number, angleDeg = 3): number {
   return -Math.abs(gsKt * 101.2686 * Math.tan((angleDeg * Math.PI) / 180));
 }

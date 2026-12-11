@@ -1,4 +1,4 @@
-/** Pressurisation simplifiée : altitude cabine, delta PSI, vanne de sortie. */
+/** Simplified pressurization: cabin altitude, delta PSI, outflow valve. */
 
 import type { SimState } from '../core/bus';
 import { clamp } from '../core/units';

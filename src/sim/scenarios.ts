@@ -1,4 +1,4 @@
-/** Scénarios de démarrage : piste, croisière, Approche ILS. */
+/** Startup scenarios: runway, cruise, ILS approach. */
 
 import { createInitialState, type AutobrakeMode, type SimState } from '../core/bus';
 import { bearingTrue, destinationPoint, distanceNm } from '../core/geo';
@@ -80,7 +80,7 @@ export function createScenario(id: string): SimState {
     setupIls(s);
   } else if (id === 'cold' || id === 'full') {
     setupColdAndDark(s);
-    if (id === 'full') s.mcduMessage = 'VOL COMPLET — CHECKLIST (K)';
+    if (id === 'full') s.mcduMessage = 'FULL FLIGHT — CHECKLIST (K)';
   } else {
     setupTakeoff(s);
   }
@@ -137,9 +137,9 @@ function setupTakeoff(s: SimState): void {
   s.fcu.vs = 0;
   s.fcu.vsManaged = false;
   s.phase = 'PREFLIGHT';
-  s.mcduMessage = 'PRÊT AU DÉCOLLAGE — Poussez les manettes (TOGA)';
+  s.mcduMessage = 'READY FOR TAKEOFF — Push the thrust levers (TOGA)';
   s.mcduMessageAt = s.startedAt;
-  s.alerts.message = 'PRÊT AU DÉCOLLAGE';
+  s.alerts.message = 'READY FOR TAKEOFF';
   s.alerts.messageAt = s.startedAt;
 }
 
@@ -199,7 +199,7 @@ function setupCruise(s: SimState): void {
   s.systems.press.outflow = 0.6;
   s.systems.press.warning = false;
   s.phase = 'CRUISE';
-  s.mcduMessage = 'CROISIÈRE — AP1 / NAV / ALT';
+  s.mcduMessage = 'CRUISE — AP1 / NAV / ALT';
   s.mcduMessageAt = s.startedAt;
 }
 
@@ -211,7 +211,7 @@ export interface ApproachSetup {
   windKt?: number;
 }
 
-/** Positionne l'avion en finale ILS, configuration atterrissage, AP/ATHR engagés. */
+/** Positions the aircraft on ILS final, landing configuration, AP/ATHR engaged. */
 export function applyApproachSetup(
   s: SimState,
   ils: NavIls,
@@ -293,11 +293,11 @@ export function applyApproachSetup(
   s.isaDevC = 5;
   if (setup.windDirDeg != null) s.windDirDeg = setup.windDirDeg;
   if (setup.windKt != null) s.windKt = setup.windKt;
-  s.mcduMessage = `APPROCHE ILS ${ils.airport}/${ils.runway} — APPR couplé`;
+  s.mcduMessage = `ILS APPROACH ${ils.airport}/${ils.runway} — APPR COUPLED`;
   s.mcduMessageAt = s.startedAt;
 }
 
-/** Scénario d'approche pour n'importe quel ILS de la base (utile aux vols automatiques). */
+/** Approach scenario for any ILS in the database (useful for automated flights). */
 export function createApproachScenario(ils: NavIls, setup: ApproachSetup = {}): SimState {
   const s = createInitialState();
   s.scenarioId = 'ils';
@@ -424,7 +424,7 @@ function setupColdAndDark(s: SimState): void {
   s.baroStd = false;
   s.alerts.message = null;
   s.alerts.messageAt = 0;
-  s.mcduMessage = 'AVION FROID — OUVRIR L’OVERHEAD (O)';
+  s.mcduMessage = 'COLD AIRCRAFT — OPEN THE OVERHEAD (O)';
   s.mcduMessageAt = s.startedAt;
 }
 

@@ -6,8 +6,8 @@ import {
   runSimulation,
 } from '../src/sim/simulation';
 
-describe('feu moteur et fumée cargo', () => {
-  it('déclenche ENG 1 FIRE, MASTER WARN puis décharge la poignée', () => {
+describe('engine fire and cargo smoke', () => {
+  it('triggers ENG 1 FIRE, MASTER WARN, then discharges the handle', () => {
     resetSimulation('takeoff');
     applySimCommand({ type: 'system', control: 'eng1Fire' });
     runSimulation(0.5);
@@ -25,10 +25,10 @@ describe('feu moteur et fumée cargo', () => {
     expect(s.systems.warnings.masterWarning).toBe(false);
     expect(s.engines[0].masterOn).toBe(false);
     expect(s.engines[0].running).toBe(false);
-    expect(s.mcduMessage).toContain('EXTINCTEUR DÉCHARGÉ');
+    expect(s.mcduMessage).toContain('EXTINGUISHER DISCHARGED');
   });
 
-  it('déclenche CARGO FWD SMOKE puis décharge le halon', () => {
+  it('triggers CARGO FWD SMOKE then discharges halon', () => {
     resetSimulation('takeoff');
     applySimCommand({ type: 'system', control: 'cargoFwdSmoke' });
     runSimulation(0.5);
@@ -44,17 +44,17 @@ describe('feu moteur et fumée cargo', () => {
     expect(s.systems.failures.cargoSmokeFwd).toBe(true);
     expect(s.systems.failures.cargoSuppressTimerFwd).toBeGreaterThan(10);
     expect(s.systems.warnings.items.some((i) => i.text === 'CARGO FWD SMOKE')).toBe(true);
-    expect(s.mcduMessage).toContain('HALON DÉCHARGÉ');
+    expect(s.mcduMessage).toContain('HALON DISCHARGED');
 
     runSimulation(12);
     s = getSimulationState();
     expect(s.systems.failures.cargoSmokeFwd).toBe(false);
     expect(s.systems.failures.cargoDischargeFwd).toBe(false);
     expect(s.systems.warnings.items.some((i) => i.text === 'CARGO FWD SMOKE')).toBe(false);
-    expect(s.mcduMessage).toContain('FEU ÉTEINT');
+    expect(s.mcduMessage).toContain('FIRE EXTINGUISHED');
   });
 
-  it('gère les deux feux moteur et les deux soutes indépendamment', () => {
+  it('handles both engine fires and both cargo holds independently', () => {
     resetSimulation('takeoff');
     applySimCommand({ type: 'system', control: 'eng2Fire' });
     applySimCommand({ type: 'system', control: 'cargoAftSmoke' });

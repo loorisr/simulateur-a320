@@ -1,4 +1,4 @@
-/** Prévisions carburant MCDU : INIT B et FUEL PRED. */
+/** MCDU fuel predictions: INIT B and FUEL PRED. */
 
 import type { SimState } from '../core/bus';
 import { routeDistanceNm } from './flightPlan';
@@ -20,7 +20,7 @@ export interface FuelPrediction {
   destEtaMin: number;
 }
 
-/** Consommation planifiée approximative d’un A320 (kg/NM). */
+/** Approximate planned consumption of an A320 (kg/NM). */
 export const TRIP_FUEL_KG_PER_NM = 6.5;
 
 export function estimateTripFuelKg(distanceNm: number): number {
@@ -36,7 +36,7 @@ export function computeFuelPrediction(s: SimState): FuelPrediction {
   const taxiKg = 200;
   const minFuelKg = tripKg + routeReserveKg + finalReserveKg + alternateKg;
   const remainingTripKg = estimateTripFuelKg(s.distToDestNm);
-  // ETA : vitesse sol réelle en vol, sinon vitesse de croisière planifiée.
+  // ETA: actual ground speed in flight, otherwise planned cruise speed.
   const etaSpeedKt = s.gsKt > 80 ? s.gsKt : 440;
   return {
     taxiKg,

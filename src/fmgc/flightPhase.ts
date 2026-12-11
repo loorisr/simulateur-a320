@@ -1,4 +1,4 @@
-/** Transitions automatiques des phases de vol. */
+/** Automatic flight phase transitions. */
 
 import type { FlightPhase, SimState } from '../core/bus';
 import { distanceNm } from '../core/geo';
@@ -55,7 +55,7 @@ export function updateFlightPhase(s: SimState): void {
   }
 
   if (s.phase === 'DONE' && s.onGround && s.iasKt < 3) {
-    // Avion arrêté à destination : phase finale stabilisée.
+    // Aircraft stopped at destination: stable final phase.
     s.phase = 'DONE';
   }
 }
@@ -63,20 +63,20 @@ export function updateFlightPhase(s: SimState): void {
 export function phaseLabel(phase: FlightPhase): string {
   switch (phase) {
     case 'PREFLIGHT':
-      return 'PRÉPARATION';
+      return 'PREFLIGHT';
     case 'TAKEOFF':
-      return 'DÉCOLLAGE';
+      return 'TAKEOFF';
     case 'CLIMB':
-      return 'MONTÉE';
+      return 'CLIMB';
     case 'CRUISE':
-      return 'CROISIÈRE';
+      return 'CRUISE';
     case 'DESCENT':
-      return 'DESCENTE';
+      return 'DESCENT';
     case 'APPROACH':
-      return 'APPROCHE';
+      return 'APPROACH';
     case 'GO_AROUND':
-      return 'REMISE DES GAZ';
+      return 'GO AROUND';
     case 'DONE':
-      return 'ARRIVÉE';
+      return 'ARRIVAL';
   }
 }

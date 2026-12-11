@@ -5,8 +5,8 @@ import {
   resetSimulation,
 } from '../src/sim/simulation';
 
-describe('inverseurs de poussée', () => {
-  it('se déploient et se rentrent au sol, moteurs en marche', () => {
+describe('thrust reversers', () => {
+  it('deploy and stow on the ground with engines running', () => {
     resetSimulation('takeoff');
     expect(getSimulationState().onGround).toBe(true);
     expect(getSimulationState().reverserDeployed).toBe(false);
@@ -19,7 +19,7 @@ describe('inverseurs de poussée', () => {
     expect(getSimulationState().reverserDeployed).toBe(false);
   });
 
-  it('rentre automatiquement les inverseurs au TOGA', () => {
+  it('automatically stows the reversers at TOGA', () => {
     resetSimulation('takeoff');
     applySimCommand({ type: 'config', action: 'reversers' });
     expect(getSimulationState().reverserDeployed).toBe(true);
@@ -28,7 +28,7 @@ describe('inverseurs de poussée', () => {
     expect(getSimulationState().reverserDeployed).toBe(false);
   });
 
-  it('rentre les inverseurs si on avance les manettes', () => {
+  it('stows the reversers when the levers are advanced', () => {
     resetSimulation('takeoff');
     applySimCommand({ type: 'config', action: 'reversers' });
     expect(getSimulationState().reverserDeployed).toBe(true);
@@ -37,12 +37,12 @@ describe('inverseurs de poussée', () => {
     expect(getSimulationState().reverserDeployed).toBe(false);
   });
 
-  it('refuse les inverseurs en vol', () => {
+  it('refuses the reversers in flight', () => {
     resetSimulation('cruise');
     expect(getSimulationState().onGround).toBe(false);
 
     applySimCommand({ type: 'config', action: 'reversers' });
     expect(getSimulationState().reverserDeployed).toBe(false);
-    expect(getSimulationState().mcduMessage).toContain('AU SOL');
+    expect(getSimulationState().mcduMessage).toContain('ON GROUND ONLY');
   });
 });

@@ -1,7 +1,7 @@
 import type { SimState } from '../core/bus';
 import { formatFreqMhz } from '../navdata/database';
 
-/** Panneaux radio du piédestal, sous le MCDU. */
+/** Pedestal radio panels, below the MCDU. */
 export function PedestalAux({ state }: { state: SimState }) {
   const units = [
     {

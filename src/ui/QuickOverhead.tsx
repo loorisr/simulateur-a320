@@ -27,7 +27,7 @@ export function QuickOverhead({ state, send, onOverhead }: {
 
   return (
     <div className="quick-overhead">
-      <span className="quick-title">PLAFOND</span>
+      <span className="quick-title">OVERHEAD</span>
       <B label="BAT 1" on={e.bat1} control="bat1" />
       <B label="BAT 2" on={e.bat2} control="bat2" />
       <B label="EXT PWR" on={e.extPwr} control="extPwr" disabled={!e.extPwrAvailable} />

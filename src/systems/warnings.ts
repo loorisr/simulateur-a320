@@ -1,4 +1,4 @@
-/** Alertes ECAM et logique MASTER WARN / MASTER CAUT. */
+/** ECAM alerts and MASTER WARN / MASTER CAUT logic. */
 
 import type { EcamWarning, SimState } from '../core/bus';
 import { adirsAligning } from './adirs';

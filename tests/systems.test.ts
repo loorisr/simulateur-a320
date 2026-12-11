@@ -8,8 +8,8 @@ import {
 import { adirsAligned } from '../src/systems/adirs';
 import { updateWarnings } from '../src/systems/warnings';
 
-describe('systèmes phase 3 — électricité, APU, ADIRS', () => {
-  it('démarre avion froid, sans alimentation ni moteur', () => {
+describe('phase 3 systems — electrical, APU, ADIRS', () => {
+  it('starts cold and dark, without power or engine', () => {
     resetSimulation('cold');
     const s = getSimulationState();
     expect(s.engines.every((e) => !e.running)).toBe(true);
@@ -20,7 +20,7 @@ describe('systèmes phase 3 — électricité, APU, ADIRS', () => {
     expect(s.parkingBrake).toBe(true);
   });
 
-  it('allume la batterie (DC) puis le groupe de parc (AC)', () => {
+  it('turns on the battery (DC) then the ground power unit (AC)', () => {
     resetSimulation('cold');
     applySimCommand({ type: 'system', control: 'bat1' });
     runSimulation(0.3);
@@ -35,7 +35,7 @@ describe('systèmes phase 3 — électricité, APU, ADIRS', () => {
     expect(s.systems.electrical.acVoltage).toBe(115);
   });
 
-  it('démarre l’APU en 50 s et alimente l’AC via APU GEN', () => {
+  it('starts the APU in 50 s and powers AC via APU GEN', () => {
     resetSimulation('cold');
     applySimCommand({ type: 'system', control: 'bat1' });
     applySimCommand({ type: 'system', control: 'apuMaster' });
@@ -53,7 +53,7 @@ describe('systèmes phase 3 — électricité, APU, ADIRS', () => {
     expect(getSimulationState().systems.electrical.acBusPowered).toBe(true);
   });
 
-  it('refuse un démarrage APU sans alimentation DC', () => {
+  it('refuses an APU start without DC power', () => {
     resetSimulation('cold');
     applySimCommand({ type: 'system', control: 'apuMaster' });
     applySimCommand({ type: 'system', control: 'apuStart' });
@@ -62,7 +62,7 @@ describe('systèmes phase 3 — électricité, APU, ADIRS', () => {
     expect(getSimulationState().systems.apu.starting).toBe(false);
   });
 
-  it('aligne les trois ADIRS après 30 s sous tension', () => {
+  it('aligns the three ADIRS after 30 s powered', () => {
     resetSimulation('cold');
     applySimCommand({ type: 'system', control: 'bat1' });
     applySimCommand({ type: 'system', control: 'adirs1' });
@@ -74,7 +74,7 @@ describe('systèmes phase 3 — électricité, APU, ADIRS', () => {
     expect(adirsAligned(getSimulationState())).toBe(true);
   });
 
-  it('coupe les écrans AC quand le groupe de parc est coupé sans APU', () => {
+  it('cuts AC displays when ground power is switched off without APU', () => {
     resetSimulation('cold');
     applySimCommand({ type: 'system', control: 'bat1' });
     applySimCommand({ type: 'system', control: 'extPwr' });
@@ -88,19 +88,19 @@ describe('systèmes phase 3 — électricité, APU, ADIRS', () => {
 });
 
 
-describe('cohérence avion froid', () => {
-  it('bloque TOGA tant que les moteurs ne sont pas démarrés', () => {
+describe('cold aircraft consistency', () => {
+  it('blocks TOGA until the engines are started', () => {
     resetSimulation('cold');
     applySimCommand({ type: 'ap', button: 'toga' });
     const s = getSimulationState();
     expect(s.phase).toBe('PREFLIGHT');
-    expect(s.mcduMessage).toContain('MOTEURS ARRÊTÉS');
+    expect(s.mcduMessage).toContain('ENGINES STOPPED');
     expect(s.throttleLever).toBe(0);
   });
 });
 
-describe('phase 4 — carburant et démarrage moteur', () => {
-  it('affiche des réservoirs cohérents et transfère le central', () => {
+describe('phase 4 — fuel and engine start', () => {
+  it('shows consistent tanks and transfers the center tank', () => {
     resetSimulation('cold');
     const s = getSimulationState();
     expect(s.systems.fuel.centerKg).toBeGreaterThan(0);
@@ -112,7 +112,7 @@ describe('phase 4 — carburant et démarrage moteur', () => {
     expect(getSimulationState().systems.fuel.feedPressureLeft).toBe(false);
   });
 
-  it('démarre le moteur 2 avec APU BLEED, pompes et ENG MASTER', () => {
+  it('starts engine 2 with APU BLEED, pumps and ENG MASTER', () => {
     resetSimulation('cold');
     applySimCommand({ type: 'system', control: 'bat1' });
     applySimCommand({ type: 'system', control: 'extPwr' });
@@ -141,7 +141,7 @@ describe('phase 4 — carburant et démarrage moteur', () => {
     expect(s.fuelKg).toBeLessThan(6499);
   });
 
-  it('refuse le démarrage moteur sans APU BLEED', () => {
+  it('refuses engine start without APU BLEED', () => {
     resetSimulation('cold');
     applySimCommand({ type: 'system', control: 'bat1' });
     applySimCommand({ type: 'system', control: 'extPwr' });
@@ -154,7 +154,7 @@ describe('phase 4 — carburant et démarrage moteur', () => {
     expect(getSimulationState().engines[1].n2).toBeLessThan(5);
   });
 
-  it('coupe le moteur si le master est coupé', () => {
+  it('shuts down the engine when the master is switched off', () => {
     resetSimulation('takeoff');
     runSimulation(1);
     expect(getSimulationState().engines[0].running).toBe(true);
@@ -166,8 +166,8 @@ describe('phase 4 — carburant et démarrage moteur', () => {
   });
 });
 
-describe('phase 4 — critères de fin', () => {
-  it('démarre les deux moteurs depuis l’APU et conserve le carburant à 1 kg', () => {
+describe('phase 4 — completion criteria', () => {
+  it('starts both engines from the APU and accounts for fuel within 1 kg', () => {
     resetSimulation('cold');
     applySimCommand({ type: 'system', control: 'bat1' });
     applySimCommand({ type: 'system', control: 'extPwr' });
@@ -190,7 +190,7 @@ describe('phase 4 — critères de fin', () => {
     expect(s.systems.fuel.innerLeftKg + s.systems.fuel.innerRightKg).toBeGreaterThan(0);
   });
 
-  it('coupe les moteurs si les pompes carburant sont coupées', () => {
+  it('shuts down the engines when the fuel pumps are switched off', () => {
     resetSimulation('takeoff');
     runSimulation(1);
     expect(getSimulationState().engines[0].running).toBe(true);
@@ -205,8 +205,8 @@ describe('phase 4 — critères de fin', () => {
   });
 });
 
-describe('phase 5 — air, températures et pressurisation', () => {
-  it('tient les zones à la température choisie et la cabine sous 8 000 ft à FL350', () => {
+describe('phase 5 — air, temperatures and pressurization', () => {
+  it('holds the zones at the selected temperature and the cabin below 8,000 ft at FL350', () => {
     resetSimulation('cruise');
     runSimulation(180);
     const s = getSimulationState();
@@ -220,7 +220,7 @@ describe('phase 5 — air, températures et pressurisation', () => {
     expect(s.systems.press.warning).toBe(false);
   });
 
-  it('réchauffe la cabine avec APU BLEED + X BLEED et des packs', () => {
+  it('warms the cabin with APU BLEED + X BLEED and packs', () => {
     resetSimulation('cold');
     applySimCommand({ type: 'system', control: 'bat1' });
     applySimCommand({ type: 'system', control: 'extPwr' });
@@ -241,7 +241,7 @@ describe('phase 5 — air, températures et pressurisation', () => {
     expect(s.systems.air.cockpitC).toBeLessThan(25.5);
   });
 
-  it('déclenche une alerte si la pressurisation manuelle est fermée', () => {
+  it('triggers an alert when manual pressurization is closed', () => {
     resetSimulation('cruise');
     const st = getSimulationState();
     st.systems.press.mode = 'MAN';
@@ -252,7 +252,7 @@ describe('phase 5 — air, températures et pressurisation', () => {
     expect(s.systems.press.warning).toBe(true);
   });
 
-  it('calcule la sortie des packs et la coupe avec le pack', () => {
+  it('computes pack outlet and cuts it with the pack', () => {
     resetSimulation('cruise');
     runSimulation(120);
     let s = getSimulationState();
@@ -267,7 +267,7 @@ describe('phase 5 — air, températures et pressurisation', () => {
     expect(s.systems.air.pack1OutC).toBeLessThan(0);
   });
 
-  it('ramène la cabine à 0 ft et 0 PSI au sol', () => {
+  it('returns the cabin to 0 ft and 0 PSI on the ground', () => {
     resetSimulation('takeoff');
     const st = getSimulationState();
     st.systems.press.cabinAltFt = 7000;
@@ -280,8 +280,8 @@ describe('phase 5 — air, températures et pressurisation', () => {
   });
 });
 
-describe('phase 6 — hydraulique, freins, feux et alertes', () => {
-  it('fournit 3 000 PSI par défaut et coupe les volets/train sans pression', () => {
+describe('phase 6 — hydraulics, brakes, lights and alerts', () => {
+  it('provides 3,000 PSI by default and cuts flaps/gear without pressure', () => {
     resetSimulation('cold');
     expect(getSimulationState().systems.hyd.green.pressurePsi).toBe(0);
     applySimCommand({ type: 'config', action: 'gear' });
@@ -293,7 +293,7 @@ describe('phase 6 — hydraulique, freins, feux et alertes', () => {
     expect(getSimulationState().systems.hyd.blue.pressurePsi).toBe(3000);
   });
 
-  it('génère un MASTER WARNING sur FIRE TEST et l’acquitte', () => {
+  it('generates a MASTER WARNING on FIRE TEST and acknowledges it', () => {
     resetSimulation('cold');
     applySimCommand({ type: 'system', control: 'bat1' });
     applySimCommand({ type: 'system', control: 'extPwr' });
@@ -311,7 +311,7 @@ describe('phase 6 — hydraulique, freins, feux et alertes', () => {
     expect(s.systems.warnings.items.some((i) => i.text === 'FIRE TEST')).toBe(false);
   });
 
-  it('allume un MASTER CAUTION hydraulique et l’acquitte', () => {
+  it('lights a hydraulic MASTER CAUTION and acknowledges it', () => {
     resetSimulation('takeoff');
     runSimulation(1);
     applySimCommand({ type: 'system', control: 'hydGreen' });
@@ -327,7 +327,7 @@ describe('phase 6 — hydraulique, freins, feux et alertes', () => {
     expect(s.systems.warnings.masterCaution).toBe(false);
   });
 
-  it('affiche une alerte de pression d’huile moteur basse', () => {
+  it('shows a low engine oil pressure alert', () => {
     resetSimulation('takeoff');
     runSimulation(1);
     const s = getSimulationState();
@@ -337,7 +337,7 @@ describe('phase 6 — hydraulique, freins, feux et alertes', () => {
     expect(s.systems.warnings.masterCaution).toBe(true);
   });
 
-  it('gère les feux et la température des freins', () => {
+  it('handles lights and brake temperature', () => {
     resetSimulation('takeoff');
     applySimCommand({ type: 'system', control: 'beaconLight' });
     applySimCommand({ type: 'system', control: 'landingLight' });

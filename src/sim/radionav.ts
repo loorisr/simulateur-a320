@@ -1,4 +1,4 @@
-/** Radionavigation : VOR/DME et ILS. */
+/** Radio navigation: VOR/DME and ILS. */
 
 import type { SimState } from '../core/bus';
 import { bearingTrue, destinationPoint, distanceNm } from '../core/geo';
@@ -58,7 +58,7 @@ interface IlsGeometry {
   distToThresholdNm: number;
 }
 
-/** Géométrie approche : distance avant seuil et écart latéral. */
+/** Approach geometry: distance before threshold and lateral deviation. */
 export function ilsGeometry(
   ils: NavIls,
   lat: number,
@@ -143,8 +143,8 @@ export function updateIls(s: SimState): void {
   s.radio.runwayXtkNm = geo.xtkNm;
   s.radio.runwayTrackErrorDeg = angleDiff(ils.courseTrue, s.trackTrueDeg);
 
-  // L'antenne LOC est située au-delà du seuil opposé : on garde le signal
-  // jusqu'à la sortie de piste, et non plus seulement avant le seuil.
+  // The LOC antenna is located beyond the opposite threshold: the signal is kept
+  // until the aircraft leaves the runway, and no longer only before the threshold.
   const locToleranceNm = Math.max(
     0.22,
     Math.min(1.5, Math.max(0.05, geo.distBeforeNm) * Math.tan(toRad(2.5))),
@@ -170,7 +170,7 @@ export function updateIls(s: SimState): void {
     Math.abs(verticalAngleDeg) < 2.2;
   const gsDots = gsValid ? clamp(-verticalAngleDeg / 0.35, -2, 2) : 0;
 
-  // Écart angulaire LOC en degrés, conservé pour l'autoland.
+  // LOC angular deviation in degrees, kept for the autoland.
   s.radio.locDots = Math.round(locDots * 100) / 100;
   s.radio.gsDots = Math.round(gsDots * 100) / 100;
   s.radio.locValid = locValid;

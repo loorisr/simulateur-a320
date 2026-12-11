@@ -10,21 +10,21 @@ function toggle(control: 'door1L' | 'door1R' | 'door2L' | 'door2R' | 'cargoFwd' 
   applySimCommand({ type: 'system', control });
 }
 
-describe('portes et cargo', () => {
-  it('démarre portes fermées et les ouvre/ferme au sol', () => {
+describe('doors and cargo', () => {
+  it('starts with doors closed and opens/closes them on the ground', () => {
     resetSimulation('takeoff');
     expect(allDoorsClosed(getSimulationState().systems.doors)).toBe(true);
 
     toggle('door1L');
     expect(getSimulationState().systems.doors.door1L).toBe(true);
-    expect(getSimulationState().mcduMessage).toContain('1L OUVERTE');
+    expect(getSimulationState().mcduMessage).toContain('DOOR 1L OPEN');
 
     toggle('door1L');
     expect(getSimulationState().systems.doors.door1L).toBe(false);
-    expect(getSimulationState().mcduMessage).toContain('1L FERMÉE');
+    expect(getSimulationState().mcduMessage).toContain('DOOR 1L CLOSED');
   });
 
-  it('gère les portes passagers, cargo et le verrouillage en vol', () => {
+  it('handles passenger and cargo doors and in-flight locking', () => {
     resetSimulation('takeoff');
     for (const door of ['door2L', 'cargoFwd', 'cargoAft'] as const) {
       toggle(door);
@@ -37,18 +37,18 @@ describe('portes et cargo', () => {
     resetSimulation('cruise');
     toggle('door1L');
     expect(getSimulationState().systems.doors.door1L).toBe(false);
-    expect(getSimulationState().mcduMessage).toContain('VERROUILLÉE EN VOL');
+    expect(getSimulationState().mcduMessage).toContain('LOCKED IN FLIGHT');
   });
 
-  it('refuse une porte si la cabine est pressurisée', () => {
+  it('refuses a door when the cabin is pressurized', () => {
     resetSimulation('takeoff');
     getSimulationState().systems.press.deltaPsi = 3;
     toggle('door2R');
     expect(getSimulationState().systems.doors.door2R).toBe(false);
-    expect(getSimulationState().mcduMessage).toContain('CABINE PRESSURISÉE');
+    expect(getSimulationState().mcduMessage).toContain('CABIN PRESSURIZED');
   });
 
-  it('déclenche DOOR OPEN quand une porte est ouverte moteurs en marche', () => {
+  it('triggers DOOR OPEN when a door is open with engines running', () => {
     resetSimulation('takeoff');
     toggle('cargoFwd');
     const s = getSimulationState();

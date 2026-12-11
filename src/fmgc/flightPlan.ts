@@ -1,4 +1,4 @@
-/** Plan de vol : structure, construction, édition et distances. */
+/** Flight plan: structure, construction, editing and distances. */
 
 import { destinationPoint, distanceNm } from '../core/geo';
 import { findAirport, findIls, findWaypoint } from '../navdata/database';
@@ -27,7 +27,7 @@ export interface FlightPlan {
   activeLeg: number;
 }
 
-/** Routes de démonstration reliant les VOR réels de la base. */
+/** Demo routes linking the real VORs of the database. */
 const PRESET_ROUTES: Record<string, string[]> = {
   'LFBO-LFPG': ['TOU', 'LMG', 'AMB', 'PTV'],
   'LFPG-LFBO': ['PTV', 'AMB', 'LMG', 'TOU'],
@@ -103,8 +103,8 @@ export function createFlightPlan(
   } else if (destination && arrivalRunway) {
     const ils = findIls(destination.ident, arrivalRunway);
     if (ils) {
-      // Point d'interception aligné sur l'axe pour rejoindre la finale sans
-      // traverser le localizer en croisière latérale.
+      // Interception point aligned with the axis to join final without
+      // crossing the localizer while in lateral cruise.
       for (const distanceNm of [20, 10]) {
         const fix = destinationPoint(
           ils.lat,
@@ -118,8 +118,8 @@ export function createFlightPlan(
           ident: ident.slice(0, 5),
           name:
             distanceNm === 10
-              ? `Finale ${arrivalRunway}`
-              : `Interception ${arrivalRunway}`,
+              ? `Final ${arrivalRunway}`
+              : `Intercept ${arrivalRunway}`,
           lat: fix.lat,
           lon: fix.lon,
           kind: 'wpt',
@@ -178,7 +178,7 @@ export function destinationLeg(plan: FlightPlan): FlightPlanLeg | null {
   return last ?? null;
 }
 
-/** Course vraie de la branche active. */
+/** True course of the active branch. */
 export function activeCourseTrue(plan: FlightPlan): number | null {
   const prev = previousWaypoint(plan);
   const next = activeWaypoint(plan);
@@ -204,7 +204,7 @@ export function distanceToActiveLegNm(plan: FlightPlan, lat: number, lon: number
   return distanceNm(lat, lon, wp.lat, wp.lon);
 }
 
-/** Distance restante en suivant les branches du plan. */
+/** Distance remaining along the plan branches. */
 export function distanceToDestinationNm(
   plan: FlightPlan,
   lat: number,
@@ -235,7 +235,7 @@ export function routeDistanceNm(plan: FlightPlan): number {
   return total;
 }
 
-/** Séquencer le point actif si l'avion l'a dépassé ou est dans son rayon. */
+/** Sequence the active waypoint if the aircraft has passed it or is within its radius. */
 export function sequenceActiveLeg(
   plan: FlightPlan,
   lat: number,
@@ -285,7 +285,7 @@ export function directToCoordinates(
   if (plan.activeLeg >= plan.legs.length) return null;
   const leg: FlightPlanLeg = {
     ident,
-    name: 'Point carte',
+    name: 'Map point',
     lat,
     lon,
     kind: 'wpt',
@@ -313,7 +313,7 @@ export function directTo(plan: FlightPlan, ident: string): boolean {
   return true;
 }
 
-/** Insère un waypoint avant la branche active (ou à l'index donné). */
+/** Inserts a waypoint before the active branch (or at the given index). */
 export function insertWaypointByIdent(
   plan: FlightPlan,
   ident: string,
@@ -332,17 +332,17 @@ export function routeLabel(plan: FlightPlan): string {
   return `${plan.origin || '----'}/${plan.destination || '----'}`;
 }
 
-/** Altitude de croisière en pieds depuis un niveau de vol (ex. FL350). */
+/** Cruise altitude in feet from a flight level (e.g. FL350). */
 export function flightLevelToFt(fl: number): number {
   return Math.round(fl) * 100;
 }
 
-/** Copie du plan avec la piste d'arrivée et la fréquence ILS associée. */
+/** Copy of the plan with the arrival runway and its associated ILS frequency. */
 export function withArrivalRunway(plan: FlightPlan, runway: string | null): FlightPlan {
   return { ...cloneFlightPlan(plan), arrivalRunway: runway };
 }
 
-/** ETA en minutes à partir d'une distance et d'une vitesse sol. */
+/** ETA in minutes from a distance and a ground speed. */
 export function etaMinutes(distanceRemainingNm: number, gsKt: number): number {
   if (gsKt < 30) return 0;
   return (distanceRemainingNm / gsKt) * 60;

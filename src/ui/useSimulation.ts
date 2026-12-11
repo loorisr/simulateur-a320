@@ -14,7 +14,7 @@ export function useSimulation() {
         type: 'module',
       });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Worker indisponible');
+      setError(e instanceof Error ? e.message : 'Worker unavailable');
       return;
     }
     workerRef.current = worker;
@@ -22,7 +22,7 @@ export function useSimulation() {
       if (event.data?.type === 'state') setState(event.data.state);
     };
     worker.onerror = (event) => {
-      setError(event.message || 'Erreur du Web Worker');
+      setError(event.message || 'Web Worker error');
     };
     worker.postMessage({ type: 'requestState' } satisfies SimCommand);
     return () => {

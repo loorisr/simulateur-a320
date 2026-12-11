@@ -1,4 +1,4 @@
-/** Machine à états verticale : ALT, V/S, CLB, DES, G/S, SRS. */
+/** Vertical state machine: ALT, V/S, CLB, DES, G/S, SRS. */
 
 import type { SimState, VertArmed, VertMode } from '../core/bus';
 import { clamp, fpaToFpm } from '../core/units';
@@ -41,8 +41,8 @@ export function stepVerticalGuidance(s: SimState, targetIasKt: number): Vertical
   const error = altTarget - alt;
   const closingVs = s.vsFpm;
 
-  // Capture du glide : uniquement après l'axe localizer, sinon un avion
-  // encore en virage peut capturer une fausse pente.
+  // Glide capture: only after the localizer axis, otherwise an aircraft
+  // still turning may capture a false slope.
   const onLocalizer =
     s.latMode === 'LOC' &&
     s.radio.locValid &&
@@ -58,7 +58,7 @@ export function stepVerticalGuidance(s: SimState, targetIasKt: number): Vertical
     armed = null;
   }
 
-  // ALT armée en montée/descente ouverte.
+  // ALT armed during an open climb/descent.
   if (
     (mode === 'CLB' || mode === 'OP_CLB' || mode === 'DES' || mode === 'OP_DES' || mode === 'VS') &&
     Math.abs(error) < 1200
@@ -76,7 +76,7 @@ export function stepVerticalGuidance(s: SimState, targetIasKt: number): Vertical
         mode = 'ALT';
         vsCmd = clamp(error * 0.9, -120, 120);
       }
-      // Ne pas désarmer un G/S en attente : APPR est souvent armé en ALT.
+      // Do not disarm a pending G/S: APPR is often armed in ALT.
       if (armed !== 'GS') armed = null;
       break;
     }
@@ -105,7 +105,7 @@ export function stepVerticalGuidance(s: SimState, targetIasKt: number): Vertical
         break;
       }
       vsCmd = clamp(600 + (s.iasKt - targetIasKt) * 42, 200, 2600);
-      // Ne pas passer sous l'altitude cible.
+      // Do not descend below the target altitude.
       if (vsCmd > 0 && alt + (vsCmd / 60) * 1.2 > altTarget) {
         vsCmd = Math.max(150, (altTarget - alt) * 8);
       }
@@ -131,7 +131,7 @@ export function stepVerticalGuidance(s: SimState, targetIasKt: number): Vertical
         Math.max(60, s.gsKt) * 101.2686 * Math.tan((angle * Math.PI) / 180),
       );
       vsCmd = clamp(base + s.radio.gsDots * 95, -2600, 500);
-      // Arrondi doux très près du sol.
+      // Gentle flare very close to the ground.
       const agl = s.radioAltFt > 0 ? s.radioAltFt : s.altFt - s.groundElevFt;
       if (s.radio.gsValid && agl < 45) {
         vsCmd = Math.max(vsCmd, -180);
@@ -148,7 +148,7 @@ export function stepVerticalGuidance(s: SimState, targetIasKt: number): Vertical
     default: {
       hasCommand = false;
       vsCmd = 0;
-      // En croisière sans mode vertical : maintenir l'altitude sélectionnée.
+      // In cruise without a vertical mode: hold the selected altitude.
       if (s.fd) {
         if (Math.abs(error) > 100) {
           mode = 'ALT_CPT';
@@ -160,7 +160,7 @@ export function stepVerticalGuidance(s: SimState, targetIasKt: number): Vertical
     }
   }
 
-  // Ne pas laisser la capture ALT masquer le G/S.
+  // Do not let ALT capture mask the G/S.
   if (mode === 'GS') {
     armed = null;
   }
@@ -168,7 +168,7 @@ export function stepVerticalGuidance(s: SimState, targetIasKt: number): Vertical
   return { mode, armed, vsCmdFpm: vsCmd, hasCommand };
 }
 
-/** Rayon de capture autour de l'altitude sélectionnée, utile aux tests. */
+/** Capture window around the selected altitude, useful for tests. */
 export function altitudeCaptureWindow(vsFpm: number): number {
   return captureThreshold(vsFpm);
 }

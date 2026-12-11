@@ -1,11 +1,11 @@
-/** Géodésie : distances, caps, routes et écart latéral. */
+/** Geodesy: distances, headings, tracks and cross-track error. */
 
 import { angleDiff, clamp, norm360, toDeg, toRad } from './units';
 
 export const EARTH_RADIUS_NM = 3440.065;
 const DEG = Math.PI / 180;
 
-/** Distance orthodromique en milles nautiques. */
+/** Great-circle distance in nautical miles. */
 export function distanceNm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const p1 = lat1 * DEG;
   const p2 = lat2 * DEG;
@@ -17,7 +17,7 @@ export function distanceNm(lat1: number, lon1: number, lat2: number, lon2: numbe
   return 2 * EARTH_RADIUS_NM * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
-/** Cap vrai initial de 1 vers 2, en degrés. */
+/** Initial true bearing from 1 to 2, in degrees. */
 export function bearingTrue(
   lat1: number,
   lon1: number,
@@ -32,7 +32,7 @@ export function bearingTrue(
   return norm360(toDeg(Math.atan2(y, x)));
 }
 
-/** Point destination depuis un point, un cap et une distance (NM). */
+/** Destination point from a point, a bearing and a distance (NM). */
 export function destinationPoint(
   lat: number,
   lon: number,
@@ -56,8 +56,8 @@ export function destinationPoint(
 }
 
 /**
- * Écart latéral signé d'un point par rapport à une route (départ A, cap course).
- * Positif = à droite de la route.
+ * Signed cross-track error of a point relative to a route (origin A, course heading).
+ * Positive = right of the route.
  */
 export function crossTrackNm(
   lat: number,
@@ -76,7 +76,7 @@ export function crossTrackNm(
   return x * EARTH_RADIUS_NM;
 }
 
-/** Distance parcourue le long de la route (positive devant l'origine). */
+/** Distance travelled along the route (positive ahead of the origin). */
 export function alongTrackNm(
   lat: number,
   lon: number,
@@ -95,18 +95,18 @@ export function alongTrackNm(
 }
 
 /**
- * Déclinaison magnétique simplifiée pour l'Europe de l'Ouest (2026).
- * Suffisante pour l'entraînement ; ne pas utiliser pour la navigation réelle.
+ * Simplified magnetic variation for Western Europe (2026).
+ * Good enough for training; do not use for real navigation.
  */
 export function magneticVariationDeg(lat: number, lon: number): number {
   if (lat < 35 || lat > 60 || lon < -12 || lon > 20) {
-    // Modèle grossier en dehors de la zone couverte par la base de démonstration.
+    // Coarse model outside the area covered by the demo database.
     return clamp(0.1 * lon, -15, 15);
   }
   return clamp(1.55 + 0.2 * (lon - 2.5) + 0.045 * (lat - 47), -2, 4.5);
 }
 
-/** Décalage local est/nord en NM (approximation plane, valable pour l'affichage ND). */
+/** Local east/north offset in NM (flat approximation, valid for the ND display). */
 export function localOffsetNm(
   lat0: number,
   lon0: number,
@@ -119,7 +119,7 @@ export function localOffsetNm(
   };
 }
 
-/** Point projeté sur un segment de route (approximation locale). */
+/** Point projected onto a route segment (local approximation). */
 export function projectOnSegment(
   lat: number,
   lon: number,

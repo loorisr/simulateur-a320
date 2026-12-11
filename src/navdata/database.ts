@@ -1,4 +1,4 @@
-/** Accès à la base de navigation embarquée (OurAirports). */
+/** Access to the embedded navigation database (OurAirports). */
 
 import {
   AIRPORTS,
@@ -51,7 +51,7 @@ export function findNavaids(ident: string): NavNavaid[] {
   return navaidByIdent.get(ident.trim().toUpperCase()) ?? [];
 }
 
-/** Recherche un point par identifiant : aéroport d'abord, puis navaid. */
+/** Looks up a point by identifier: airport first, then navaid. */
 export function findWaypoint(ident: string): WaypointRef | undefined {
   const key = ident.trim().toUpperCase();
   const airport = airportByIdent.get(key);
@@ -155,7 +155,7 @@ export function searchAirports(query: string, limit = 8): NavAirport[] {
   return [...starts, ...contains].slice(0, limit);
 }
 
-/** Recherche générique dans les aéroports et navaids pour le MCDU. */
+/** Generic search across airports and navaids for the MCDU. */
 export function searchWaypoints(query: string, limit = 8): WaypointRef[] {
   const q = query.trim().toUpperCase();
   if (!q) return [];
@@ -216,17 +216,17 @@ export function runwayLengthM(runway: NavRunway): number {
   return runway.lengthFt * 0.3048;
 }
 
-/** Cap magnétique d'une piste (arrondi pour l'affichage). */
+/** Magnetic heading of a runway (rounded for display). */
 export function runwayMagneticHeading(runway: NavRunway, variationDeg: number): number {
   return (runway.heading - variationDeg + 360) % 360;
 }
 
-/** Nombre de pistes utilisables, pour les vignettes de scénario. */
+/** Number of usable runways, for the scenario thumbnails. */
 export function airportRunwayIdents(ident: string): string[] {
   return findAirport(ident)?.runways.map((r) => r.ident) ?? [];
 }
 
-/** Rayon de virage standard (NM) pour un angle d'inclinaison et une vitesse. */
+/** Standard turn radius (NM) for a bank angle and a speed. */
 export function turnRadiusNm(tasKt: number, bankDeg: number): number {
   const v = tasKt * 0.514444;
   const g = 9.80665;

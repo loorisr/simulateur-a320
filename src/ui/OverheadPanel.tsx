@@ -120,7 +120,7 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
         { id: 'hydGreen', label: 'GREEN PUMP', on: hyd.green.pumpOn, note: `${Math.round(hyd.green.pressurePsi)} PSI` },
         { id: 'hydBlue', label: 'BLUE PUMP', on: hyd.blue.pumpOn, note: `${Math.round(hyd.blue.pressurePsi)} PSI` },
         { id: 'hydYellow', label: 'YELLOW PUMP', on: hyd.yellow.pumpOn, note: `${Math.round(hyd.yellow.pressurePsi)} PSI` },
-        { id: 'ptu', label: 'PTU', on: hyd.ptuOn, note: hyd.ptuActive ? 'ACTIF' : 'OFF', tone: 'amber' },
+        { id: 'ptu', label: 'PTU', on: hyd.ptuOn, note: hyd.ptuActive ? 'ACTIVE' : 'OFF', tone: 'amber' },
       ],
     },
     {
@@ -274,7 +274,7 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
         <header className="overhead-head">
           <div>
             <h2>OVERHEAD PANEL</h2>
-            <p>A320 · panneau supérieur — commandes réellement connectées</p>
+            <p>A320 · overhead panel — live-connected controls</p>
           </div>
           <div className="oh-status-strip">
             <span className={e.acBusPowered ? 'ok' : 'off'}>AC {e.acBusPowered ? '115 V · 400 Hz' : 'OFF'}</span>
@@ -284,7 +284,7 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
               APU {apu.available ? 'AVAIL' : apu.starting ? 'START' : 'OFF'}
             </span>
           </div>
-          <button type="button" className="overhead-close" onClick={onClose}>FERMER (O)</button>
+          <button type="button" className="overhead-close" onClick={onClose}>CLOSE (O)</button>
         </header>
 
         <div className="overhead-grid">
@@ -309,7 +309,7 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
                         className={className}
                         onClick={() => press(control)}
                         disabled={disabled}
-                        title={disabled ? 'Non simulé dans cette phase' : control.label}
+                        title={disabled ? 'Not simulated in this phase' : control.label}
                       >
                         <span className="oh-knob">
                           <span className="oh-knob-pointer" style={{ transform: `rotate(${control.knobAngle ?? 0}deg)` }} />
@@ -327,7 +327,7 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
                       className={className}
                       onClick={() => press(control)}
                       disabled={disabled}
-                      title={disabled ? 'Non simulé dans cette phase' : control.label}
+                      title={disabled ? 'Not simulated in this phase' : control.label}
                     >
                       <span className="oh-lamp" />
                       <span className="oh-label">{control.label}</span>
@@ -359,12 +359,12 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
               {fault.label}
             </button>
           ))}
-          <small>Injection de pannes pour l’entraînement · les poignées rouges déchargent</small>
+          <small>Fault injection for training · red handles discharge</small>
         </div>
 
         <footer className="overhead-foot">
-          <span>BAT → EXT PWR ou APU GEN pour les écrans. APU BLEED + pompes + ENG MODE START + ENG MASTER pour démarrer.</span>
-          <span>Portes/cargo : au sol, cabine dépressurisée uniquement.</span>
+          <span>BAT → EXT PWR or APU GEN for the displays. APU BLEED + pumps + ENG MODE START + ENG MASTER to start.</span>
+          <span>Doors/cargo: on ground, cabin depressurized only.</span>
         </footer>
       </div>
     </div>

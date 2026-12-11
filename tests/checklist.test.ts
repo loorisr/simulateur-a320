@@ -19,15 +19,15 @@ function countDone(): number {
   return done;
 }
 
-describe('check-list vol complet', () => {
-  it('propose un scénario vol complet et une check-list de 43 items', () => {
+describe('full flight checklist', () => {
+  it('offers a full flight scenario and a 43-item checklist', () => {
     expect(SCENARIOS.some((s) => s.id === 'full')).toBe(true);
     expect(CHECKLIST_GROUPS.reduce((n, g) => n + g.items.length, 0)).toBe(43);
   });
 
-  it('démarre à 0 item puis valide les étapes de mise sous tension', () => {
+  it('starts with the doors-closed item then validates the power-up steps', () => {
     resetSimulation('full');
-    // Portes fermées est déjà vrai à froid.
+    // Doors closed is already true when cold.
     expect(countDone()).toBe(1);
     applySimCommand({ type: 'system', control: 'bat1' });
     applySimCommand({ type: 'system', control: 'bat2' });
@@ -38,10 +38,10 @@ describe('check-list vol complet', () => {
     expect(countDone()).toBeGreaterThanOrEqual(5);
   });
 
-  it('ne valide pas l’arrêt avant le toucher', () => {
+  it('does not validate shutdown before touchdown', () => {
     resetSimulation('full');
     const s = getSimulationState();
-    const shutdown = CHECKLIST_GROUPS.find((g) => g.title.startsWith('ARRÊT'))!;
+    const shutdown = CHECKLIST_GROUPS.find((g) => g.title.startsWith('STOP'))!;
     expect(shutdown.items.every((i) => !checklistItemDone(i, s, {}))).toBe(true);
   });
 });

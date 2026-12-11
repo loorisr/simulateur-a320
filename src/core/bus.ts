@@ -1,4 +1,4 @@
-/** Bus de variables typé : état partagé entre la simulation et l'interface. */
+/** Typed variable bus: shared state between the simulation and the interface. */
 
 import { createFlightPlan, type FlightPlan } from '../fmgc/flightPlan';
 
@@ -295,7 +295,7 @@ export interface RadioNavState {
 }
 
 export interface SimState {
-  // Temps et scénario
+  // Time and scenario
   time: number;
   paused: boolean;
   timeScale: number;
@@ -303,7 +303,7 @@ export interface SimState {
   phase: FlightPhase;
   startedAt: number;
 
-  // Position et trajectoire
+  // Position and trajectory
   lat: number;
   lon: number;
   altFt: number;
@@ -326,7 +326,7 @@ export interface SimState {
   gLoad: number;
   speedTrendKt: number;
 
-  // Environnement
+  // Environment
   windDirDeg: number;
   windKt: number;
   oatC: number;
@@ -335,7 +335,7 @@ export interface SimState {
   baroStd: boolean;
   magVarDeg: number;
 
-  // Moteurs et configuration
+  // Engines and configuration
   n1: number;
   n1Cmd: number;
   thrustLb: number;
@@ -356,7 +356,7 @@ export interface SimState {
   brake: number; // 0..1
   parkingBrake: boolean;
 
-  // Pilote automatique / directeur de vol
+  // Autopilot / flight director
   fd: boolean;
   ap1: boolean;
   ap2: boolean;
@@ -375,7 +375,7 @@ export interface SimState {
   fdVsCmdFpm: number;
   fcu: FcuState;
 
-  // Radionavigation
+  // Radio navigation
   radio: RadioNavState;
 
   // FMGC
@@ -395,10 +395,10 @@ export interface SimState {
   targetMach: number;
   targetIsMach: boolean;
 
-  // Annonces vocales (le texte est lu par l'UI)
+  // Voice callouts (the text is read by the UI)
   callout: { text: string; at: number; seq: number };
 
-  // Messages et alarmes
+  // Messages and alerts
   mcduMessage: string;
   mcduMessageAt: number;
   alerts: FmaAlerts;
@@ -413,28 +413,28 @@ export interface ScenarioInfo {
 export const SCENARIOS: ScenarioInfo[] = [
   {
     id: 'cold',
-    label: 'Avion froid — parking LFBO',
-    description: 'Batteries coupées, APU arrêtée, écrans noirs : utilisez l’overhead.',
+    label: 'Cold aircraft — LFBO apron',
+    description: 'Batteries off, APU stopped, screens dark: use the overhead panel.',
   },
   {
     id: 'full',
-    label: 'Vol complet LFBO → LFPG',
-    description: 'Du parking froid au vol complet avec check-list interactive.',
+    label: 'Full flight LFBO → LFPG',
+    description: 'From cold on the apron to a full flight with interactive checklist.',
   },
   {
     id: 'takeoff',
-    label: 'Décollage LFBO 32L',
-    description: 'Au point d’arrêt, plan de vol LFBO → LFPG, prêt au décollage.',
+    label: 'Takeoff LFBO 32L',
+    description: 'At the holding point, flight plan LFBO → LFPG, ready for takeoff.',
   },
   {
     id: 'cruise',
-    label: 'Croisière FL350',
-    description: 'En route vers Paris, AP1 et NAV engagés, A/THR en SPEED.',
+    label: 'Cruise FL350',
+    description: 'En route to Paris, AP1 and NAV engaged, A/THR in SPEED.',
   },
   {
     id: 'ils',
-    label: 'Approche ILS LFPG 26L',
-    description: 'Finale à 10 NM, APPR armé, configuration atterrissage.',
+    label: 'ILS approach LFPG 26L',
+    description: 'Final at 10 NM, APPR armed, landing configuration.',
   },
 ];
 

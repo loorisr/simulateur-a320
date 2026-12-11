@@ -117,7 +117,7 @@ function McduComponent({ state, send }: McduProps) {
       {
         label: 'FL',
         value: `FL${Math.round(plan.cruiseAltFt / 100)}`,
-        rightTitle: 'Saisir le niveau de croisière',
+        rightTitle: 'Enter cruise level',
         onRight: () => {
           if (!scratch.trim()) {
             setScratch(String(Math.round(plan.cruiseAltFt / 100)));
@@ -125,7 +125,7 @@ function McduComponent({ state, send }: McduProps) {
           }
           const fl = parseNumber(scratch);
           if (fl == null) {
-            setMsg('ENTRÉE INVALIDE');
+            setMsg('INVALID ENTRY');
             return;
           }
           sendAndClear({ type: 'mcdu', action: 'setCruiseAlt', value: fl });
@@ -161,8 +161,8 @@ function McduComponent({ state, send }: McduProps) {
     label,
     value,
     small,
-    onLeft: () => setMsg(`${label} ${value} — VALEUR CALCULÉE`),
-    onRight: () => setMsg(`${label} ${value} — VALEUR CALCULÉE`),
+    onLeft: () => setMsg(`${label} ${value} — COMPUTED VALUE`),
+    onRight: () => setMsg(`${label} ${value} — COMPUTED VALUE`),
   });
 
   const pageInitB = (): Cell[][] => [
@@ -226,7 +226,7 @@ function McduComponent({ state, send }: McduProps) {
 
     const cycleSid = () => {
       if (sids.length === 0) {
-        setMsg('AUCUNE SID DISPONIBLE');
+        setMsg('NO SID AVAILABLE');
         return;
       }
       const idx = sids.findIndex((p) => p.id === plan.sid);
@@ -236,7 +236,7 @@ function McduComponent({ state, send }: McduProps) {
     const clearSid = () => send({ type: 'mcdu', action: 'setSid', ident: '' });
     const cycleStar = () => {
       if (stars.length === 0) {
-        setMsg('AUCUNE STAR DISPONIBLE');
+        setMsg('NO STAR AVAILABLE');
         return;
       }
       const idx = stars.findIndex((p) => p.id === plan.star);
@@ -254,30 +254,30 @@ function McduComponent({ state, send }: McduProps) {
         {
           label: 'SID',
           value: plan.sid ?? '----',
-          hint: sids.length ? `${sids.length} DISPO` : 'NONE',
+          hint: sids.length ? `${sids.length} AVAIL` : 'NONE',
           onLeft: cycleSid,
-          leftTitle: 'SID suivante',
+          leftTitle: 'Next SID',
         },
         {
-          label: 'EFFACER SID',
+          label: 'CLEAR SID',
           value: 'CLEAR',
           onRight: clearSid,
-          rightTitle: 'Effacer la SID',
+          rightTitle: 'Delete the SID',
         },
       ],
       [
         {
           label: 'STAR',
           value: plan.star ?? '----',
-          hint: stars.length ? `${stars.length} DISPO` : 'NONE',
+          hint: stars.length ? `${stars.length} AVAIL` : 'NONE',
           onLeft: cycleStar,
-          leftTitle: 'STAR suivante',
+          leftTitle: 'Next STAR',
         },
         {
-          label: 'EFFACER STAR',
+          label: 'CLEAR STAR',
           value: 'CLEAR',
           onRight: clearStar,
-          rightTitle: 'Effacer la STAR',
+          rightTitle: 'Delete the STAR',
         },
       ],
       [
@@ -289,8 +289,8 @@ function McduComponent({ state, send }: McduProps) {
         { label: 'APP', value: plan.arrivalRunway ? 'ILS' : '---' },
       ],
       [
-        { label: 'F-PLN', value: 'RETOUR', onLeft: () => setPage('FPLN') },
-        { label: 'INIT', value: 'RETOUR', onRight: () => setPage('INIT') },
+        { label: 'F-PLN', value: 'BACK', onLeft: () => setPage('FPLN') },
+        { label: 'INIT', value: 'BACK', onRight: () => setPage('INIT') },
       ],
     ];
   };
@@ -333,9 +333,9 @@ function McduComponent({ state, send }: McduProps) {
           value: `${leg.ident}${leg.kind === 'airport' ? ' ⬛' : ''}`,
           active,
           onLeft: leftAction,
-          leftTitle: 'Insérer le scratchpad avant ce point / DEL pour supprimer',
+          leftTitle: 'Insert scratchpad before this waypoint / DEL to delete',
           onRight: rightAction,
-          rightTitle: 'DIRECT TO ce point',
+          rightTitle: 'DIRECT TO this waypoint',
         },
         {
           label: next ? 'DIST' : 'DEST',
@@ -367,7 +367,7 @@ function McduComponent({ state, send }: McduProps) {
     [
       { label: 'INSERT', value: 'DIRECT TO', hint: 'LSK 1L', onLeft: () => {
         if (!scratch.trim()) {
-          setMsg('ENTRER UN POINT');
+          setMsg('ENTER A WAYPOINT');
           return;
         }
         sendAndClear({ type: 'mcdu', action: 'directTo', ident: scratch.trim().toUpperCase() });
@@ -375,9 +375,9 @@ function McduComponent({ state, send }: McduProps) {
       { label: 'DIST', value: `${Math.round(state.nextWpDistNm)} NM` },
     ],
     [
-      { label: 'DIR TO', value: 'EXÉCUTER', small: true, onLeft: () => {
+      { label: 'DIR TO', value: 'EXECUTE', small: true, onLeft: () => {
         if (!scratch.trim()) {
-          setMsg('ENTRER UN POINT');
+          setMsg('ENTER A WAYPOINT');
           return;
         }
         sendAndClear({ type: 'mcdu', action: 'directTo', ident: scratch.trim().toUpperCase() });
@@ -385,8 +385,8 @@ function McduComponent({ state, send }: McduProps) {
       { label: 'CRS', value: state.nextWpCourseTrue != null ? formatHdg(state.nextWpCourseTrue - state.magVarDeg) : '---' },
     ],
     [
-      { label: 'F-PLN', value: 'RETOUR', onLeft: () => setPage('FPLN') },
-      { label: 'INIT', value: 'RETOUR', onRight: () => setPage('INIT') },
+      { label: 'F-PLN', value: 'BACK', onLeft: () => setPage('FPLN') },
+      { label: 'INIT', value: 'BACK', onRight: () => setPage('INIT') },
     ],
   ];
 
@@ -406,7 +406,7 @@ function McduComponent({ state, send }: McduProps) {
           return;
         }
         const n = parseNumber(scratch);
-        if (n == null) setMsg('QNH INVALIDE');
+        if (n == null) setMsg('INVALID QNH');
         else sendAndClear({ type: 'mcdu', action: 'setQnh', value: n });
       } },
       { label: 'VAPP', value: String(state.perf.vapp), onRight: () => setField('vapp', state.perf.vapp) },
@@ -420,8 +420,8 @@ function McduComponent({ state, send }: McduProps) {
       { label: 'MACH', value: state.targetMach.toFixed(2), small: true },
     ],
     [
-      { label: 'INIT', value: 'RETOUR', onLeft: () => setPage('INIT') },
-      { label: 'F-PLN', value: 'RETOUR', onRight: () => setPage('FPLN') },
+      { label: 'INIT', value: 'BACK', onLeft: () => setPage('INIT') },
+      { label: 'F-PLN', value: 'BACK', onRight: () => setPage('FPLN') },
     ],
   ];
 
@@ -432,7 +432,7 @@ function McduComponent({ state, send }: McduProps) {
     }
     const n = parseNumber(scratch);
     if (n == null) {
-      setMsg('VALEUR INVALIDE');
+      setMsg('INVALID VALUE');
       return;
     }
     sendAndClear({ type: 'mcdu', action: 'setPerf', field, value: n });
@@ -479,8 +479,8 @@ function McduComponent({ state, send }: McduProps) {
       { label: 'G/S', value: state.radio.gsValid ? `${state.radio.gsDots.toFixed(2)} DOT` : 'NO SIGNAL', small: true },
     ],
     [
-      { label: 'PROG', value: 'VOIR', onLeft: () => setPage('PROG') },
-      { label: 'INIT', value: 'RETOUR', onRight: () => setPage('INIT') },
+      { label: 'PROG', value: 'VIEW', onLeft: () => setPage('PROG') },
+      { label: 'INIT', value: 'BACK', onRight: () => setPage('INIT') },
     ],
   ];
 
@@ -491,7 +491,7 @@ function McduComponent({ state, send }: McduProps) {
     }
     const freq = parseNumber(scratch);
     if (freq == null || freq < 108 || freq > 118) {
-      setMsg('FRÉQUENCE INVALIDE');
+      setMsg('INVALID FREQUENCY');
       return;
     }
     sendAndClear({ type: 'mcdu', action: 'setRadio', radio, value: freq });
@@ -583,7 +583,7 @@ function McduComponent({ state, send }: McduProps) {
         <div className="mcdu-lines">
           {pageCells.map((row, rowIndex) => (
             <div className="mcdu-row" key={`row-${rowIndex}`}>
-              <button type="button" className="lsk lsk-left" onClick={lsk(row[0]?.onLeft)} title={row[0]?.leftTitle ?? 'LSK gauche'}>
+              <button type="button" className="lsk lsk-left" onClick={lsk(row[0]?.onLeft)} title={row[0]?.leftTitle ?? 'Left LSK'}>
                 ‹
               </button>
               <div className={`mcdu-cell left ${row[0]?.active ? 'is-active' : ''}`}>
@@ -596,7 +596,7 @@ function McduComponent({ state, send }: McduProps) {
                 <span className={`mcdu-value ${row[1]?.small ? 'is-small' : ''}`}>{row[1]?.value}</span>
                 {row[1]?.hint && <span className="mcdu-hint">{row[1]?.hint}</span>}
               </div>
-              <button type="button" className="lsk lsk-right" onClick={lsk(row[1]?.onRight)} title={row[1]?.rightTitle ?? 'LSK droit'}>
+              <button type="button" className="lsk lsk-right" onClick={lsk(row[1]?.onRight)} title={row[1]?.rightTitle ?? 'Right LSK'}>
                 ›
               </button>
             </div>
@@ -625,7 +625,7 @@ function McduComponent({ state, send }: McduProps) {
                 setScratch('');
               }
             }}
-            placeholder="Tapez ou utilisez le clavier ci-dessous"
+            placeholder="Type or use the keypad below"
             spellCheck={false}
           />
           <button type="button" className="mcdu-clr" onClick={() => setScratch('')}>CLR</button>
@@ -645,7 +645,7 @@ function McduComponent({ state, send }: McduProps) {
             ))}
           </div>
         )}
-        <div className="mcdu-status">{msg || state.mcduMessage || 'PRÊT'}</div>
+        <div className="mcdu-status">{msg || state.mcduMessage || 'READY'}</div>
       </div>
 
       <div className="mcdu-keypad">

@@ -19,8 +19,8 @@ import {
   setSimulationWeather,
 } from '../src/sim/simulation';
 
-describe('corrections v1 → v2', () => {
-  it('interprète le Mach sélecté comme un Mach, pas comme 3 kt', () => {
+describe('v1 → v2 fixes', () => {
+  it('interprets the selected Mach as a Mach, not as 3 kt', () => {
     const s = createScenario('cruise');
     s.fcu.spdManaged = false;
     s.fcu.spdIsMach = true;
@@ -31,12 +31,12 @@ describe('corrections v1 → v2', () => {
     expect(t.iasKt).toBeCloseTo(iasFromMach(0.78, s.altFt), 0);
   });
 
-  it('ordonne correctement les vitesses F et S', () => {
+  it('orders the F and S speeds correctly', () => {
     const s = createScenario('cruise');
     expect(fSpeedKt(s)).toBeLessThan(sSpeedKt(s));
   });
 
-  it('n’affiche pas CAT 3 en croisière, seulement en approche valide', () => {
+  it('does not show CAT 3 in cruise, only on a valid approach', () => {
     const cruise = createScenario('cruise');
     expect(computeFma(cruise).capability).toBe('---');
     const ils = createScenario('ils');
@@ -50,7 +50,7 @@ describe('corrections v1 → v2', () => {
     expect(computeFma(ils).capability).toBe('CAT 1');
   });
 
-  it('découple le QNH de la météo et fait suivre l’altitude baro à l’AP', () => {
+  it('decouples QNH from weather and makes the AP follow baro altitude', () => {
     resetSimulation('takeoff');
     setSimulationWeather({ ...DEFAULT_WEATHER, qnhHpa: 1000 });
     applySimCommand({ type: 'mcdu', action: 'setQnh', value: 1013 });
@@ -68,7 +68,7 @@ describe('corrections v1 → v2', () => {
     expect(r.vsCmdFpm).toBeGreaterThan(0);
   });
 
-  it('lisse le relief autour de LFPG sans saut brutal', () => {
+  it('smooths terrain around LFPG without abrupt jumps', () => {
     const ils = { lat: 48.9949, lon: 2.60243, course: 265.1 };
     const elevations = [10, 6, 4, 2, 0.4, 0].map((d) => {
       const p = destinationPoint(ils.lat, ils.lon, ils.course + 180, d);
@@ -80,7 +80,7 @@ describe('corrections v1 → v2', () => {
     expect(elevations[elevations.length - 1]).toBeGreaterThan(280);
   });
 
-  it('prend le vent en compte au sol', () => {
+  it('takes wind into account on the ground', () => {
     const still = createScenario('takeoff');
     still.tasKt = 80;
     still.iasKt = 80;
@@ -97,7 +97,7 @@ describe('corrections v1 → v2', () => {
     expect(still.trackTrueDeg).toBeCloseTo(still.hdgTrueDeg, 3);
   });
 
-  it('gère deux moteurs indépendants, la consommation et la panne sèche', () => {
+  it('handles two independent engines, fuel burn and fuel starvation', () => {
     const s = createScenario('takeoff');
     s.engines = [
       { ...s.engines[0], n1: 20, running: true },
@@ -117,12 +117,12 @@ describe('corrections v1 → v2', () => {
     expect(s.grossWeightKg).toBeCloseTo(s.zeroFuelKg, 2);
   });
 
-  it('simule beaucoup plus vite que le temps réel sans navigateur', () => {
+  it('simulates much faster than real time without a browser', () => {
     resetSimulation('takeoff');
     const t0 = performance.now();
     runSimulation(257);
     const elapsed = performance.now() - t0;
-    console.log(`257 s simulées en ${elapsed.toFixed(1)} ms (facteur ${(257000 / elapsed).toFixed(0)}×)`);
+    console.log(`257 s simulated in ${elapsed.toFixed(1)} ms (factor ${(257000 / elapsed).toFixed(0)}×)`);
     expect(elapsed).toBeLessThan(2500);
   });
 });

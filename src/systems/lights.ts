@@ -1,4 +1,4 @@
-/** Feux extérieurs et panneaux lumineux (logique seule, sans vue extérieure). */
+/** Exterior lights and light panels (logic only, no exterior view). */
 
 import type { SimState } from '../core/bus';
 

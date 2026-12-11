@@ -1,4 +1,4 @@
-/** Carburant : réservoirs, pompes, transfert central, alimentation moteurs. */
+/** Fuel: tanks, pumps, center transfer, engine feed. */
 
 import type { SimState } from '../core/bus';
 import { clamp } from '../core/units';
@@ -46,7 +46,7 @@ function take(s: SimState, kg: number, side: 'left' | 'right' | 'apu' | 'both'):
   return used;
 }
 
-/** Consommation à répartir entre réservoirs. */
+/** Consumption to distribute across tanks. */
 export function consumeFuelFromTanks(
   s: SimState,
   kg: number,
@@ -78,7 +78,7 @@ export function stepFuelSystem(s: SimState, dt: number): void {
   f.feedPressureRight = feedAvailable(s, 'right');
   f.lowPressure = f.feedPressureLeft === false || f.feedPressureRight === false;
 
-  // Transfert automatique du central vers les ailes.
+  // Automatic center-to-wing transfer.
   if (ac && f.pumpCenter && f.centerKg > 0) {
     const rate = 6000 / 3600;
     const amount = Math.min(f.centerKg, rate * dt);
@@ -98,13 +98,13 @@ export function stepFuelSystem(s: SimState, dt: number): void {
     }
   }
 
-  // Les moteurs en marche sans pression carburant s'éteignent.
+  // Running engines without fuel pressure shut down.
   for (let i = 0; i < 2; i += 1) {
     const eng = s.engines[i];
     const feed = i === 0 ? f.feedPressureLeft : f.feedPressureRight;
     if (eng.running && !feed) {
       eng.running = false;
-      s.alerts.message = `ENG ${i + 1} — PRESSION CARBURANT`;
+      s.alerts.message = `ENG ${i + 1} — FUEL PRESSURE`;
       s.alerts.messageAt = Date.now();
     }
   }
@@ -120,7 +120,7 @@ export function stepFuelSystem(s: SimState, dt: number): void {
       s.systems.apu.starting = false;
       s.systems.apu.available = false;
       s.systems.apu.fuelFlowKgH = 0;
-      s.alerts.message = 'CARBURANT ÉPUISÉ';
+      s.alerts.message = 'FUEL EXHAUSTED';
       s.alerts.messageAt = Date.now();
     }
   }
@@ -150,7 +150,7 @@ export function clampFuelTanks(s: SimState): void {
   syncFuelTotals(s);
 }
 
-/** Remplit les réservoirs selon une quantité totale (démonstration). */
+/** Fills the tanks according to a total quantity (demo). */
 export function setFuelTotal(s: SimState, totalKg: number): void {
   const f = s.systems.fuel;
   const total = Math.max(0, Math.min(18730, totalKg));

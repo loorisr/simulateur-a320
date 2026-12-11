@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 
-/** Point d'entrée du Web Worker : cadencement, snapshots et messages UI. */
+/** Web Worker entry point: timing, snapshots and UI messages. */
 
 import type { SimCommand, WorkerMessage } from './protocol';
 import {

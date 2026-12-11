@@ -1,4 +1,4 @@
-/** Orchestration des systèmes non moteurs. */
+/** Orchestration of the non-engine systems. */
 
 import type { SimState } from '../core/bus';
 import { updateElectrical, handleElectricalControl } from './electrical';
@@ -122,7 +122,7 @@ export function handleSystemControl(s: SimState, control: SystemControl): void {
       notice(
         s,
         s.systems.engineMode === 'START'
-          ? 'ENG MODE START — ALLUMAGE PRÊT'
+          ? 'ENG MODE START — IGNITION READY'
           : 'ENG MODE NORM',
       );
       break;
@@ -131,25 +131,25 @@ export function handleSystemControl(s: SimState, control: SystemControl): void {
       const index = control === 'engMaster1' ? 0 : 1;
       const eng = s.engines[index];
       eng.masterOn = !eng.masterOn;
-      const label = `MOTEUR ${index + 1}`;
+      const label = `ENGINE ${index + 1}`;
       if (!eng.masterOn) {
-        notice(s, `${label} — COUPÉ`);
+        notice(s, `${label} — SHUT DOWN`);
         break;
       }
       if (eng.running) break;
       const readiness = engineStartReadiness(s, index);
       if (readiness === 'READY_WINDMILL') {
-        notice(s, `${label} — VENTMILLAGE, ALLUMAGE`);
+        notice(s, `${label} — WINDMILL, IGNITION`);
       } else if (readiness === 'READY_APU') {
-        notice(s, `${label} — DÉMARRAGE APU BLEED`);
+        notice(s, `${label} — APU BLEED START`);
       } else if (readiness === 'NO_MODE') {
-        notice(s, `${label} — METTRE ENG MODE START`);
+        notice(s, `${label} — SET ENG MODE START`);
       } else if (readiness === 'NO_FEED') {
-        notice(s, `${label} — ALIM CARBURANT INSUFFISANTE`);
+        notice(s, `${label} — INSUFFICIENT FUEL SUPPLY`);
       } else if (readiness === 'NO_FUEL') {
-        notice(s, `${label} — CARBURANT ÉPUISÉ`);
+        notice(s, `${label} — FUEL EXHAUSTED`);
       } else if (readiness === 'NO_BLEED') {
-        notice(s, `${label} — APU BLEED REQUIS (OU > 220 KT)`);
+        notice(s, `${label} — APU BLEED REQUIRED (OR > 220 KT)`);
       }
       break;
     }

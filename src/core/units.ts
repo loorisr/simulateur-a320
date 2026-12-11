@@ -1,4 +1,4 @@
-/** Conversions d'unités aéronautiques. Toutes les valeurs internes de la physique sont en SI. */
+/** Aeronautical unit conversions. All internal physics values are in SI. */
 
 export const KT_TO_MS = 0.5144444444444445;
 export const MS_TO_KT = 1 / KT_TO_MS;
@@ -31,29 +31,29 @@ export function toDeg(rad: number): number {
   return (rad * 180) / Math.PI;
 }
 
-/** Normalise un angle dans [0, 360). */
+/** Normalises an angle into [0, 360). */
 export function norm360(deg: number): number {
   const r = deg % 360;
   return r < 0 ? r + 360 : r;
 }
 
-/** Différence signée b - a, ramenée dans [-180, 180]. */
+/** Signed difference b - a, wrapped into [-180, 180]. */
 export function angleDiff(a: number, b: number): number {
   return norm360(b - a + 180) - 180;
 }
 
-/** Pente (degrés) vers vitesse verticale (ft/min) pour une vitesse sol. */
+/** Flight path angle (degrees) to vertical speed (ft/min) for a given ground speed. */
 export function fpaToFpm(fpaDeg: number, gsKt: number): number {
   return gsKt * 101.2686 * Math.tan(toRad(fpaDeg));
 }
 
-/** Vitesse verticale vers pente en degrés. */
+/** Vertical speed to flight path angle in degrees. */
 export function fpmToFpa(fpm: number, gsKt: number): number {
   if (gsKt < 1) return 0;
   return toDeg(Math.atan2(fpm, gsKt * 101.2686));
 }
 
-/** Arrondi à un pas donné. */
+/** Rounds to a given step. */
 export function roundTo(value: number, step: number): number {
   return Math.round(value / step) * step;
 }

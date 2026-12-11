@@ -33,12 +33,12 @@ function sys(control: Parameters<typeof applySimCommand>[0]): void {
   applySimCommand(control);
 }
 
-describe('vol complet LFBO → LFPG', () => {
-  it('enchaîne avion froid, moteurs, vol, autoland, roulage et arrêt moteurs', () => {
+describe('full flight LFBO → LFPG', () => {
+  it('runs through cold aircraft, engines, flight, autoland, taxi and engine shutdown', () => {
     resetSimulation('full');
     expect(state().systems.electrical.acBusPowered).toBe(false);
 
-    // Mise sous tension, ADIRS, APU.
+    // Power-up, ADIRS, APU.
     sys({ type: 'system', control: 'bat1' });
     sys({ type: 'system', control: 'bat2' });
     sys({ type: 'system', control: 'extPwr' });
@@ -65,7 +65,7 @@ describe('vol complet LFBO → LFPG', () => {
     expect(state().engines[1].running).toBe(true);
     expect(state().systems.adirs.every((u) => u.aligned)).toBe(true);
 
-    // Décollage manuel assisté.
+    // Assisted manual takeoff.
     sys({ type: 'ap', button: 'toga' });
     expect(until(() => state().iasKt > 155, 60)).toBe(true);
     sys({ type: 'axis', pitch: 1, roll: 0 });
@@ -75,7 +75,7 @@ describe('vol complet LFBO → LFPG', () => {
     run(3);
     expect(state().altFt).toBeGreaterThan(state().groundElevFt + 50);
 
-    // AP, NAV, montée managée, configuration.
+    // AP, NAV, managed climb, configuration.
     sys({ type: 'ap', button: 'ap1' });
     sys({ type: 'ap', button: 'athr' });
     sys({ type: 'fcu', control: 'hdg', action: 'push' });
@@ -87,14 +87,14 @@ describe('vol complet LFBO → LFPG', () => {
     expect(state().altFt).toBeGreaterThan(33000);
     expect(state().latMode).toBe('NAV');
     console.log(
-      'CROISIÈRE',
+      'CRUISE',
       Math.round(state().time),
       Math.round(state().altFt),
       Math.round(state().iasKt),
       state().nextWpIdent,
     );
 
-    // Descente vers 3 500 ft (altitude de la finale 10 NM).
+    // Descent to 3,500 ft (final approach altitude at 10 NM).
     let guard = 0;
     while (state().fcu.alt > 3500 && guard < 200) {
       applySimCommand({ type: 'fcu', control: 'alt', action: 'down' });
@@ -103,7 +103,7 @@ describe('vol complet LFBO → LFPG', () => {
     sys({ type: 'fcu', control: 'alt', action: 'push' });
     expect(until(() => state().distToDestNm < 42, 3200)).toBe(true);
 
-    // APPR armé avant l'axe, puis configuration d'approche.
+    // APPR armed before the axis, then approach configuration.
     sys({ type: 'ap', button: 'appr' });
     sys({ type: 'fcu', control: 'spd', action: 'pull' });
     let speedGuard = 0;
@@ -124,7 +124,7 @@ describe('vol complet LFBO → LFPG', () => {
       until(() => state().vertMode === 'GS' || state().autolandPhase === 'LAND', 900),
     ).toBe(true);
     console.log(
-      'AXE',
+      'AXIS',
       Math.round(state().distToDestNm),
       Math.round(state().altFt),
       Math.round(state().iasKt),
@@ -180,19 +180,19 @@ describe('vol complet LFBO → LFPG', () => {
     expect(stopDist).toBeGreaterThan(touchdownDist);
     expect(stopDist).toBeLessThan(runway.lengthFt * 0.3048);
     console.log(
-      'TOUCHER',
+      'TOUCHDOWN',
       Math.round(touchdownTime),
       Math.round(touchdownVs),
       Math.round(touchdownLat),
       Math.round(touchdownDist),
-      'ARRÊT PISTE',
+      'RUNWAY STOP',
       Math.round(stopDist),
       'm',
       state().autolandPhase,
       state().apStatus,
     );
 
-    // Roulage jusqu'à l'arrêt, puis arrêt moteurs/APU.
+    // Taxi to a stop, then engine/APU shutdown.
     expect(until(() => state().gsKt < 2, 120)).toBe(true);
     sys({ type: 'config', action: 'parkingBrake' });
     sys({ type: 'ap', button: 'disconnect' });
@@ -201,12 +201,12 @@ describe('vol complet LFBO → LFPG', () => {
     sys({ type: 'system', control: 'fuelLeft' });
     sys({ type: 'system', control: 'fuelRight' });
 
-    // Les moteurs et l'APU ont un temps d'arrêt : attendre le spool-down.
+    // Engines and APU take time to stop: wait for spool-down.
     expect(
       until(() => state().engines.every((e) => !e.running && !e.masterOn), 180),
     ).toBe(true);
     sys({ type: 'system', control: 'apuMaster' });
-    // EXT PWR se coupe automatiquement en vol : ne le basculer que s'il est ON.
+    // EXT PWR switches off automatically in flight: only toggle it if it is ON.
     if (state().systems.electrical.extPwr) {
       sys({ type: 'system', control: 'extPwr' });
     }
@@ -233,15 +233,15 @@ describe('vol complet LFBO → LFPG', () => {
     expect(end.fuelUsedKg).toBeGreaterThan(2000);
     expect(end.fuelKg).toBeGreaterThan(0);
 
-    // La check-list d'arrêt doit être satisfaite par l'état final simulé.
-    const shutdown = CHECKLIST_GROUPS.find((g) => g.title.startsWith('ARRÊT'))!;
+    // The shutdown checklist must be satisfied by the final simulated state.
+    const shutdown = CHECKLIST_GROUPS.find((g) => g.title.startsWith('STOP'))!;
     for (const item of shutdown.items) {
       if (!item.manual) {
         expect(checklistItemDone(item, end, {}), item.label).toBe(true);
       }
     }
     console.log(
-      'ARRÊT',
+      'SHUTDOWN',
       Math.round(end.time),
       Math.round(end.fuelUsedKg),
       Math.round(end.fuelKg),
