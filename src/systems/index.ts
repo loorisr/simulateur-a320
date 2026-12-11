@@ -40,6 +40,7 @@ export type SystemControl =
   | 'extPwr'
   | 'gen1'
   | 'gen2'
+  | 'rat'
   | 'apuMaster'
   | 'apuStart'
   | 'apuGen'
@@ -84,6 +85,7 @@ export function handleSystemControl(s: SimState, control: SystemControl): void {
     case 'extPwr':
     case 'gen1':
     case 'gen2':
+    case 'rat':
       handleElectricalControl(s, control);
       return;
     case 'apuMaster':

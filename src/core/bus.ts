@@ -58,6 +58,11 @@ export interface ElectricalSystem {
   apuGenPowered: boolean;
   gen1Powered: boolean;
   gen2Powered: boolean;
+  ratDeployed: boolean;
+  ratPowered: boolean;
+  emergencyGenOnline: boolean;
+  acEssPowered: boolean;
+  dcEssPowered: boolean;
 }
 
 export interface ApuSystem {
@@ -533,6 +538,11 @@ export function createInitialState(): SimState {
         apuGenPowered: false,
         gen1Powered: true,
         gen2Powered: true,
+        ratDeployed: false,
+        ratPowered: false,
+        emergencyGenOnline: false,
+        acEssPowered: true,
+        dcEssPowered: true,
       },
       apu: {
         masterOn: false,

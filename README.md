@@ -10,6 +10,8 @@ Simulateur de vol procédural inspiré de l’A320, entièrement dans le navigat
 
 Le site est automatiquement testé et déployé sur GitHub Pages par GitHub Actions à chaque push sur `main`.
 
+Le plan de montée en réalisme est détaillé dans [`plan-v3-realisme-A320.md`](plan-v3-realisme-A320.md).
+
 ---
 
 ## Démarrage
@@ -62,12 +64,13 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 10. **Deux moteurs** : N1/N2/EGT/débit/poussée indépendants, consommation carburant, masse = ZFW + carburant, panne sèche.
 11. **UI** : MCDU, FCU et barre de commandes mémorisés ; la carte Leaflet est chargée en différé.
 
-**Tests : 111 tests passent**, dont :
+**Tests : 115 tests passent**, dont :
 - **20 ILS sans vent** : toucher entre −60 et −240 ft/min, écart < 5 m, 300–900 m après le seuil, arrêt sur piste.
 - **20 ILS × vent de face 30 kt, travers 20 kt, arrière 10 kt** : mêmes critères.
 - décollage, AP/NAV/ALT, moteurs/carburant, QNH, Mach, CAT 3, relief, vent au sol.
 - **vol complet LFBO → LFPG** : avion froid, APU, deux moteurs, décollage, croisière, descente, LOC/G/S, autoland, inverseurs, roulage et arrêt moteurs ;
 - **SID/STAR** : construction, insertion sans doublon, séquencement des branches, caps et sélection MCDU ;
+- **électrique secours** : RAT manuelle/automatique, AC ESS, DC ESS, générateur d’urgence ;
 - **inventaire des alertes** : déclenchement/résolution GEN, moteurs, hydraulique, pressurisation, packs et carburant ;
 - banc headless mesuré à **> 1 400× le temps réel**.
 
@@ -136,6 +139,13 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 - **DOOR/CARGO** : DOOR OPEN, CARGO FWD/AFT SMOKE, glissières/EVAC.
 - **NAV** : ADIRS ALIGN ; **FIRE** : FIRE TEST.
 - Tests : `tests/alerts.test.ts` couvre chaque famille, le MASTER CAUT/WARN et la résolution des alertes.
+
+## Électrique secours et RAT
+
+- **RAT** : déploiement manuel depuis l’overhead ou automatique en vol si l’AC principal est perdu au-dessus de 100 kt.
+- **Générateur d’urgence** : alimente AC ESS et DC ESS ; les écrans essentiels et l’ECAM restent disponibles.
+- **Affichage** : page SD ELEC (RAT, EMER GEN, AC ESS, DC ESS), synoptique et STATUS.
+- Tests : `tests/electricalEmergency.test.ts` couvre déploiement manuel/auto, perte de puissance sous 100 kt et commande de rentrée.
 
 ## Phase 6 — hydraulique, freins, feux et MASTER WARN/CAUT
 
@@ -309,6 +319,7 @@ Limites actuelles :
 - pages SD complètes visuellement, mais certaines valeurs restent simplifiées (synoptiques non interactifs) ;
 - page DOOR et glissières/EVAC simulées avec **vue d’évacuation animée 2D** ; pas de rendu 3D des toboggans ;
 - cockpit en CSS/SVG : disposition et synoptiques améliorés, sans rendu 3D ni photos propriétaires ;
+- électrique : RAT/AC ESS/DC ESS simulés, mais pas encore de capacité batterie ni de délestage complet des buses ;
 - phase 4/5/7 terminées : démarrage, huile, INIT B/FUEL PRED, packs détaillés, vol complet automatisé ;
 - SID/STAR de démonstration construites sur la base locale ; pas de procédures AIRAC officielles ni d’import CSV à chaud/IndexedDB ;
 - fréquences ILS publiées mais non maintenues NOTAM ;

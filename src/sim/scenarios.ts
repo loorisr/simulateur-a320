@@ -366,6 +366,11 @@ function setupColdAndDark(s: SimState): void {
     apuGenPowered: false,
     gen1Powered: false,
     gen2Powered: false,
+    ratDeployed: false,
+    ratPowered: false,
+    emergencyGenOnline: false,
+    acEssPowered: false,
+    dcEssPowered: false,
   };
   s.systems.apu = {
     masterOn: false,

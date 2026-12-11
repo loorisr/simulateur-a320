@@ -4931,3 +4931,7 @@ body {
     linear-gradient(180deg, #c5912e, #75500f);
   border-color: #ffe3a0;
 }
+
+.syn-tiny.syn-ok {
+  fill: var(--green);
+}

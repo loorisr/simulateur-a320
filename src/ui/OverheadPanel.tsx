@@ -111,6 +111,7 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
         { id: 'extPwr', label: 'EXT PWR', on: e.extPwr, available: e.extPwrAvailable, note: e.extPwrAvailable ? 'AVAIL' : 'N/A' },
         { id: 'gen1', label: 'GEN 1', on: e.gen1, note: e.gen1Powered ? 'ONLINE' : 'OFF' },
         { id: 'gen2', label: 'GEN 2', on: e.gen2, note: e.gen2Powered ? 'ONLINE' : 'OFF' },
+        { id: 'rat', label: 'RAT', on: e.ratDeployed, note: e.ratPowered ? 'POWER' : e.ratDeployed ? 'DEPLOYED' : 'STOWED', tone: e.ratPowered ? 'green' : e.ratDeployed ? 'amber' : undefined },
       ],
     },
     {

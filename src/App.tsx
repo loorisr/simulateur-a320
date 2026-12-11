@@ -59,8 +59,10 @@ function Warnings({ state }: { state: SimState }) {
   }
   if (!state.systems.electrical.dcBusPowered) {
     items.push({ text: 'BATTERIES OFF', tone: 'warn' });
-  } else if (!state.systems.electrical.acBusPowered) {
+  } else if (!state.systems.electrical.acBusPowered && !state.systems.electrical.acEssPowered) {
     items.push({ text: 'AC BUS OFF', tone: 'warn' });
+  } else if (!state.systems.electrical.acBusPowered && state.systems.electrical.ratPowered) {
+    items.push({ text: 'RAT — EMERGENCY POWER', tone: 'ok' });
   }
   if (state.systems.apu.fault) items.push({ text: 'APU FAULT', tone: 'danger' });
   if (state.systems.adirs.some((u) => u.mode !== 'OFF' && !u.aligned)) {
@@ -381,7 +383,7 @@ export default function App() {
     );
   }
 
-  const acPower = state.systems.electrical.acBusPowered;
+  const acPower = state.systems.electrical.acBusPowered || state.systems.electrical.acEssPowered;
 
   const selectScenario = (scenarioId: string) => {
     send({ type: 'sim', action: 'reset', scenarioId });

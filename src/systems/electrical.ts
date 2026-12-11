@@ -1,8 +1,15 @@
-/** Simplified electrical distribution: batteries, ground power, generators. */
+/** Simplified electrical distribution: batteries, ground power, generators, RAT. */
 
 import type { SimState } from '../core/bus';
 
-export type ElectricalControl = 'bat1' | 'bat2' | 'extPwr' | 'gen1' | 'gen2';
+export type ElectricalControl = 'bat1' | 'bat2' | 'extPwr' | 'gen1' | 'gen2' | 'rat';
+
+function alert(s: SimState, text: string): void {
+  s.alerts.message = text;
+  s.alerts.messageAt = Date.now();
+  s.mcduMessage = text;
+  s.mcduMessageAt = Date.now();
+}
 
 export function updateElectrical(s: SimState): void {
   const e = s.systems.electrical;
@@ -10,15 +17,31 @@ export function updateElectrical(s: SimState): void {
   const apuGenPowered = apu.genOn && apu.available;
   const gen1Powered = e.gen1 && s.engines[0].running;
   const gen2Powered = e.gen2 && s.engines[1].running;
+  const mainAc = e.extPwr || apuGenPowered || gen1Powered || gen2Powered;
 
   e.apuGenPowered = apuGenPowered;
   e.gen1Powered = gen1Powered;
   e.gen2Powered = gen2Powered;
-  e.acBusPowered = e.extPwr || apuGenPowered || gen1Powered || gen2Powered;
-  e.dcBusPowered = e.bat1 || e.bat2 || e.acBusPowered;
-  e.acVoltage = e.acBusPowered ? 115 : 0;
-  e.frequency = e.acBusPowered ? 400 : 0;
-  e.batteryVoltage = e.bat1 || e.bat2 ? 28 : e.acBusPowered ? 28 : 0;
+  e.acBusPowered = mainAc;
+  e.dcBusPowered = e.bat1 || e.bat2 || mainAc;
+
+  // RAT auto-deployment when the aircraft is airborne, fast enough, and all
+  // main AC sources are lost. Manual deployment remains available on the ground.
+  if (!s.onGround && !mainAc && !e.ratDeployed && s.iasKt > 100) {
+    e.ratDeployed = true;
+    alert(s, 'RAT AUTO DEPLOYED — EMERGENCY GENERATOR');
+  }
+
+  const ratPower = e.ratDeployed && !s.onGround && s.iasKt > 100;
+  e.ratPowered = ratPower;
+  e.emergencyGenOnline = ratPower;
+  // AC ESS is normally fed by the main AC bus. The emergency generator only
+  // supplies the essential buses, not the whole aircraft.
+  e.acEssPowered = mainAc || ratPower;
+  e.dcEssPowered = e.dcBusPowered || ratPower;
+  e.acVoltage = mainAc || ratPower ? 115 : 0;
+  e.frequency = mainAc || ratPower ? 400 : 0;
+  e.batteryVoltage = e.bat1 || e.bat2 ? 28 : mainAc ? 28 : 0;
   e.extPwrAvailable = s.onGround;
   if (!e.extPwrAvailable) e.extPwr = false;
 }
@@ -40,6 +63,17 @@ export function handleElectricalControl(s: SimState, control: ElectricalControl)
       break;
     case 'gen2':
       e.gen2 = !e.gen2;
+      break;
+    case 'rat':
+      e.ratDeployed = !e.ratDeployed;
+      alert(
+        s,
+        e.ratDeployed
+          ? s.onGround
+            ? 'RAT DEPLOYED — NO POWER ON GROUND'
+            : 'RAT DEPLOYED — EMERGENCY GENERATOR'
+          : 'RAT STOWED',
+      );
       break;
   }
   updateElectrical(s);

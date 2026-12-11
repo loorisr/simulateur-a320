@@ -67,7 +67,7 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
     }
   }, [apu.starting, e.acBusPowered, state.engines, state.systems.engineMode, press.warning]);
 
-  if (!e.dcBusPowered) {
+  if (!e.dcBusPowered && !e.dcEssPowered) {
     return (
       <section className="ecam ecam-off">
         <div className="ecam-off-title">ECAM</div>
@@ -111,6 +111,12 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
     memos.push({ text: `SLIDE ${emergency.slidesDeployed.filter(Boolean).length} DEP`, tone: 'warn' });
   }
   if (emergency.evacuationActive) memos.push({ text: 'EVAC', tone: 'danger' });
+  if (state.systems.electrical.ratDeployed) {
+    memos.push({
+      text: state.systems.electrical.ratPowered ? 'RAT POWER' : 'RAT DEPLOYED',
+      tone: state.systems.electrical.ratPowered ? 'ok' : 'warn',
+    });
+  }
 
   const n1 = (i: number) => Math.round(state.engines[i].n1);
   const egt = (i: number) => Math.round(state.engines[i].egtC);
@@ -142,6 +148,16 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             <Row label="APU GEN" value={e.apuGenPowered ? 'ONLINE' : apu.genOn ? 'ON' : 'OFF'} tone={e.apuGenPowered ? 'ok' : 'off'} />
             <Row label="AC BUS" value={e.acBusPowered ? '115 V · 400 Hz' : 'OFF'} tone={e.acBusPowered ? 'ok' : 'off'} />
             <Row label="DC BUS" value={e.dcBusPowered ? '28 V' : 'OFF'} tone={e.dcBusPowered ? 'ok' : 'off'} />
+            <Row
+              label="RAT / EMER GEN"
+              value={e.ratDeployed ? (e.ratPowered ? 'DEPLOYED · ONLINE' : 'DEPLOYED') : 'STOWED'}
+              tone={e.ratPowered ? 'ok' : e.ratDeployed ? 'warn' : 'off'}
+            />
+            <Row
+              label="ESS BUSES"
+              value={e.acEssPowered ? (e.dcEssPowered ? '115 V · 28 V' : '115 V · DC OFF') : e.dcEssPowered ? 'DC 28 V' : 'OFF'}
+              tone={e.acEssPowered || e.dcEssPowered ? 'ok' : 'off'}
+            />
           </>
         );
       case 'APU':
@@ -388,8 +404,18 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             ))}
             <Row
               label="ELEC"
-              value={e.acBusPowered ? 'AC 115 V · DC 28 V' : e.dcBusPowered ? 'DC 28 V · AC OFF' : 'OFF'}
-              tone={e.acBusPowered ? 'ok' : e.dcBusPowered ? 'warn' : 'off'}
+              value={
+                e.acBusPowered
+                  ? 'AC 115 V · DC 28 V'
+                  : e.ratPowered
+                    ? 'RAT · AC ESS 115 V'
+                    : e.acEssPowered
+                      ? 'AC ESS 115 V'
+                      : e.dcEssPowered
+                        ? 'DC ESS 28 V'
+                        : 'OFF'
+              }
+              tone={e.acBusPowered || e.ratPowered ? 'ok' : e.acEssPowered || e.dcEssPowered ? 'warn' : 'off'}
             />
             <Row
               label="HYD G / B / Y"

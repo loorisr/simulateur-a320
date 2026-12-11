@@ -15,6 +15,7 @@ const SYSTEM_ACTIONS: Record<string, SystemControl> = {
   extPwr: 'extPwr',
   gen1: 'gen1',
   gen2: 'gen2',
+  rat: 'rat',
   apuGen: 'apuGen',
   apuMaster: 'apuMaster',
   apuStart: 'apuStart',

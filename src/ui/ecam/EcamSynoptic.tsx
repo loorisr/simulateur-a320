@@ -112,6 +112,19 @@ function Elec({ s }: { s: SimState }) {
       <Line x1={184} y1={125} x2={216} y2={125} on={e.acBusPowered} />
       <Line x1={184} y1={173} x2={216} y2={173} on={e.dcBusPowered} />
       <text className="syn-tiny" x={200} y={104} textAnchor="middle">AC ESS</text>
+      <text className={`syn-tiny ${e.acEssPowered ? 'syn-ok' : ''}`} x={70} y={198} textAnchor="middle">AC ESS {e.acEssPowered ? 'ON' : 'OFF'}</text>
+      <text className={`syn-tiny ${e.dcEssPowered ? 'syn-ok' : ''}`} x={200} y={198} textAnchor="middle">DC ESS {e.dcEssPowered ? 'ON' : 'OFF'}</text>
+      <text
+        className={`syn-tiny syn-clickable-text ${e.ratPowered ? 'syn-ok' : ''}`}
+        data-syn-action="rat"
+        role="button"
+        tabIndex={0}
+        x={330}
+        y={198}
+        textAnchor="middle"
+      >
+        RAT {e.ratDeployed ? (e.ratPowered ? 'POWER' : 'DEPLOYED') : 'STOWED'}
+      </text>
     </svg>
   );
 }
@@ -422,7 +435,7 @@ function Cruise({ s }: { s: SimState }) {
 
 function Status({ s }: { s: SimState }) {
   const sys: Array<{ label: string; ok: boolean; page?: SdPage }> = [
-    { label: 'ELEC', ok: s.systems.electrical.dcBusPowered, page: 'ELEC' },
+    { label: 'ELEC', ok: s.systems.electrical.acBusPowered || s.systems.electrical.acEssPowered || s.systems.electrical.dcEssPowered, page: 'ELEC' },
     { label: 'HYD', ok: s.systems.hyd.green.pressurePsi > 1000, page: 'HYD' },
     { label: 'FUEL', ok: s.fuelKg > 1500, page: 'FUEL' },
     { label: 'AIR', ok: s.systems.air.supply, page: 'COND' },
