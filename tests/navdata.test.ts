@@ -17,13 +17,13 @@ describe('base de navigation', () => {
 
   it('retrouve l’ILS de la piste 26L de Roissy', () => {
     const ils = findIls('LFPG', '26L');
-    expect(ils?.freqMhz).toBeCloseTo(110.35, 2);
-    expect(findIlsByFreq(110.35, 49, 2.55)?.airport).toBe('LFPG');
+    expect(ils?.freqMhz).toBeCloseTo(108.35, 2);
+    expect(findIlsByFreq(108.35, 49, 2.55)?.airport).toBe('LFPG');
   });
 
   it('préfère l’ILS du plan de vol à une fréquence réutilisée', () => {
     const s = createScenario('takeoff');
-    s.radio.ilsFreq = 110.35;
+    s.radio.ilsFreq = 108.35;
     const ils = selectedIls(s);
     expect(ils?.airport).toBe('LFPG');
     expect(ils?.runway).toBe('26L');

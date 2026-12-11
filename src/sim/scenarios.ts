@@ -22,7 +22,7 @@ function applyPlan(s: SimState): void {
   s.radio.nav1Freq = 117.7; // TOU
   s.radio.nav2Freq = 114.5; // LMG
   const ils = findIls('LFPG', '26L');
-  s.radio.ilsFreq = ils?.freqMhz ?? 110.35;
+  s.radio.ilsFreq = ils?.freqMhz ?? 108.35;
   s.fcu.alt = 35000;
   s.fcu.spd = 250;
   s.fcu.spdManaged = true;

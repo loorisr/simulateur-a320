@@ -23,6 +23,7 @@ import { MasterWarnings } from './ui/MasterWarnings';
 import { ChecklistPanel } from './ui/ChecklistPanel';
 import { QuickOverhead } from './ui/QuickOverhead';
 import { PedestalAux } from './ui/PedestalAux';
+import { EvacuationView } from './ui/evacuation/EvacuationView';
 
 function utcClock(state: SimState): string {
   const total = 10 * 3600 + state.time;
@@ -121,6 +122,7 @@ export default function App() {
   const [miniMapVisible, setMiniMapVisible] = useState(false);
   const [overheadOpen, setOverheadOpen] = useState(false);
   const [checklistOpen, setChecklistOpen] = useState(false);
+  const [evacViewOpen, setEvacViewOpen] = useState(false);
   const openHelp = useCallback(() => setHelpOpen(true), []);
   useAlarms(state, muted);
   useCallouts(state, muted);
@@ -134,10 +136,25 @@ export default function App() {
   mapRef.current = mapOpen;
   const overheadRef = useRef(overheadOpen);
   overheadRef.current = overheadOpen;
+  const evacRef = useRef(evacViewOpen);
+  evacRef.current = evacViewOpen;
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  const evacActive = !!state?.systems.emergency.evacuationActive;
+  const slidesDeployed = !!state?.systems.emergency.slidesDeployed.some(Boolean);
+  const evacAvailable = evacActive || slidesDeployed;
+
+  useEffect(() => {
+    if (evacActive) {
+      setEvacViewOpen(true);
+      setOverheadOpen(false);
+    } else if (slidesDeployed) {
+      setEvacViewOpen(true);
+    }
+  }, [evacActive, slidesDeployed]);
 
   const flushAxes = useCallback(() => {
     const k = keys.current;
@@ -216,6 +233,10 @@ export default function App() {
         return;
       }
       const code = e.code;
+      if (evacRef.current) {
+        if (code === 'Escape') setEvacViewOpen(false);
+        return;
+      }
       if (overheadRef.current) {
         if (code === 'Escape' || code === 'KeyO') setOverheadOpen(false);
         return;
@@ -340,7 +361,7 @@ export default function App() {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [flushAxes, send, mapOpen, overheadOpen, checklistOpen]);
+  }, [flushAxes, send, mapOpen, overheadOpen, checklistOpen, evacViewOpen]);
 
   if (error) {
     return (
@@ -442,6 +463,15 @@ export default function App() {
             title="Panneau overhead (O)"
           >
             OVHD
+          </button>
+          <button
+            type="button"
+            className={`top-button ${evacViewOpen ? 'is-on' : ''}`}
+            onClick={() => setEvacViewOpen(true)}
+            disabled={!evacAvailable}
+            title="Vue évacuation et toboggans"
+          >
+            EVAC
           </button>
           <button
             type="button"
@@ -593,6 +623,9 @@ export default function App() {
           send={send}
           onClose={() => setOverheadOpen(false)}
         />
+      )}
+      {evacViewOpen && (
+        <EvacuationView state={state} onClose={() => setEvacViewOpen(false)} />
       )}
       <HelpOverlay open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>

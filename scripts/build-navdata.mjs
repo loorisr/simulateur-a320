@@ -4,8 +4,8 @@
  * Usage : npm run navdata
  *
  * Les fréquences ILS ne sont pas fournies par OurAirports : la table ci-dessous
- * contient des valeurs de démonstration cohérentes, à remplacer par des données
- * officielles si besoin. Ne pas utiliser pour la navigation réelle.
+ * reprend des fréquences publiées (SIA AIP / sources publiques), sans maintien
+ * NOTAM. Ne pas utiliser pour la navigation réelle.
  */
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -25,29 +25,26 @@ const FILES = {
 };
 
 const ILS_SPEC = [
-  ['LFBO', '32L', 110.9],
-  ['LFBO', '32R', 109.1],
-  ['LFPG', '26L', 110.35],
-  ['LFPG', '26R', 110.75],
-  ['LFPG', '27L', 111.9],
-  ['LFPG', '27R', 111.35],
+  ['LFBO', '32L', 109.3],
+  ['LFBO', '32R', 108.35],
+  ['LFPG', '26L', 108.35],
+  ['LFPG', '26R', 111.95],
+  ['LFPG', '27L', 110.7],
+  ['LFPG', '27R', 110.35],
   ['LFLL', '35L', 110.75],
-  ['LFLL', '35R', 109.95],
-  ['LFMN', '04R', 110.3],
-  ['LFMN', '04L', 109.7],
+  ['LFLL', '35R', 111.5],
+  ['LFMN', '04R', 110.7],
+  ['LFMN', '04L', 109.95],
   ['LFBD', '23', 110.3],
-  ['LFML', '31R', 110.55],
-  ['LFRS', '21', 109.9],
-  ['LFPO', '24', 110.35],
-  ['LFPO', '06', 111.35],
-  ['LFSB', '15', 110.55],
-  ['LFQQ', '26', 110.15],
-  ['LFMT', '30', 109.95],
-  ['LFRN', '28', 110.15],
-  ['LFST', '25', 110.9],
-  ['LFOB', '22', 109.75],
-  ['LFKB', '34', 110.55],
-  ['LFBZ', '27', 110.15],
+  ['LFML', '31R', 111.15],
+  ['LFRS', '03', 109.9],
+  ['LFPO', '24', 110.9],
+  ['LFPO', '06', 108.5],
+  ['LFSB', '15', 111.55],
+  ['LFQQ', '26', 110.75],
+  ['LFRN', '28', 110.1],
+  ['LFKB', '34', 111.35],
+  ['LFBZ', '27', 111.35],
 ];
 
 function parseCsv(text) {
@@ -212,7 +209,8 @@ for (const [airportIdent, runwayIdent, freqMhz] of ILS_SPEC) {
 
 const json = (value) => JSON.stringify(value, null, 0);
 const out = `// Données de navigation générées à partir des CSV publics OurAirports (domaine public).
-// Les fréquences ILS sont des données de démonstration, voir README.md.
+// Fréquences ILS publiées (SIA AIP / sources publiques), non maintenues NOTAM.
+// Ne pas utiliser pour la navigation réelle.
 // Régénérer avec : npm run navdata
 
 export type NavAirport = { ident: string; name: string; lat: number; lon: number; elevFt: number; city: string; iata: string | null; type: string; runways: NavRunway[] };

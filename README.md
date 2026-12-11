@@ -62,7 +62,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 10. **Deux moteurs** : N1/N2/EGT/débit/poussée indépendants, consommation carburant, masse = ZFW + carburant, panne sèche.
 11. **UI** : MCDU, FCU et barre de commandes mémorisés ; la carte Leaflet est chargée en différé.
 
-**Tests : 108 tests passent**, dont :
+**Tests : 111 tests passent**, dont :
 - **20 ILS sans vent** : toucher entre −60 et −240 ft/min, écart < 5 m, 300–900 m après le seuil, arrêt sur piste.
 - **20 ILS × vent de face 30 kt, travers 20 kt, arrière 10 kt** : mêmes critères.
 - décollage, AP/NAV/ALT, moteurs/carburant, QNH, Mach, CAT 3, relief, vent au sol.
@@ -112,6 +112,10 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 - Tests : `tests/fireSmoke.test.ts` et `tests/emergency.test.ts` couvrent injection, MASTER WARN, décharge, temporisation, extinction moteur/APU et indépendance des côtés.
 
 ## Glissières et évacuation
+
+- **Vue d’évacuation animée** : panneau EVAC automatique, toboggans qui se déploient, passagers animés, compteurs portes/glissières/toboggans.
+- **Reliée à la simulation** : armement, ouverture des portes et commande EVAC mettent la vue à jour ; bouton EVAC de la barre supérieure pour rouvrir.
+- Tests : `tests/evacuationVisuals.test.ts` couvre les quatre portes, l’armement, le déploiement et EVAC.
 
 - **Glissières 1L/1R/2L/2R** : armement/désarmement au sol, refus si la porte est ouverte ou en vol.
 - **Déploiement** : ouvrir une porte dont la glissière est armée déploie la glissière et l’affiche sur SD DOOR/STATUS.
@@ -214,7 +218,7 @@ Touche **V** ou bouton **CARTE** :
 - PFD, FMA, ND ROSE/ARC/PLAN, FCU, MCDU (INIT A, INIT B, F-PLN, DIR, PERF, RAD NAV, PROG, FUEL PRED, DEP/ARR), EFIS.
 - AP : HDG, TRK, NAV, LOC, ALT/ALT*, V/S, OP CLB/DES, CLB/DES, G/S, SRS, LAND, FLARE, ROLL OUT.
 - A/THR : SPEED/MACH, THR CLB, THR IDLE, THR LVR, MAN TOGA/FLX.
-- Base OurAirports : 135 aéroports, 374 pistes, 182 navaids, 20 ILS (fréquences de démonstration).
+- Base OurAirports : 135 aéroports, 374 pistes, 182 navaids, 20 ILS (fréquences publiées).
 - Clavier, souris/tactile, Gamepad, alarmes AP OFF/A-THR OFF, callouts d’approche.
 
 ---
@@ -280,16 +284,34 @@ Le moteur de simulation est **indépendant du navigateur** (`src/sim/simulation.
 
 ## Base de navigation et limites
 
-`src/navdata/data.ts` est généré depuis **OurAirports** (domaine public) par `scripts/build-navdata.mjs`. Les **fréquences ILS sont fictives/démonstration**, sans effet sur la validité du guidage.
+`src/navdata/data.ts` est généré depuis **OurAirports** (domaine public) par `scripts/build-navdata.mjs`. Les **fréquences ILS sont publiées** (SIA AIP et sources publiques vérifiées en décembre 2026), mais ne sont pas maintenues NOTAM : ne pas les utiliser pour la navigation réelle.
+
+### Fréquences ILS utilisées
+
+| Aéroport | Piste | Fréquence |
+|---|---|---|
+| LFBO | 32L / 32R | 109.30 / 108.35 |
+| LFPG | 26L / 26R / 27L / 27R | 108.35 / 111.95 / 110.70 / 110.35 |
+| LFLL | 35L / 35R | 110.75 / 111.50 |
+| LFMN | 04L / 04R | 109.95 / 110.70 |
+| LFBD | 23 | 110.30 |
+| LFML | 31R | 111.15 |
+| LFRS | 03 | 109.90 |
+| LFPO | 06 / 24 | 108.50 / 110.90 |
+| LFSB | 15 | 111.55 |
+| LFQQ | 26 | 110.75 |
+| LFRN | 28 | 110.10 |
+| LFKB | 34 | 111.35 |
+| LFBZ | 27 | 111.35 |
 
 Limites actuelles :
 - alertes ECAM : inventaire complet pour les systèmes simulés ; les pannes non modélisées (ELAC/SEC, anti-skid, etc.) restent hors périmètre ;
 - pages SD complètes visuellement, mais certaines valeurs restent simplifiées (synoptiques non interactifs) ;
-- page DOOR et glissières/EVAC simulées, mais sans évacuation 3D ni animation des toboggans ;
+- page DOOR et glissières/EVAC simulées avec **vue d’évacuation animée 2D** ; pas de rendu 3D des toboggans ;
 - cockpit en CSS/SVG : disposition et synoptiques améliorés, sans rendu 3D ni photos propriétaires ;
 - phase 4/5/7 terminées : démarrage, huile, INIT B/FUEL PRED, packs détaillés, vol complet automatisé ;
 - SID/STAR de démonstration construites sur la base locale ; pas de procédures AIRAC officielles ni d’import CSV à chaud/IndexedDB ;
-- fréquences ILS de démonstration ;
+- fréquences ILS publiées mais non maintenues NOTAM ;
 - modèle de vol simplifié, non certifié ; une action franche sur le sidestick déconnecte l’AP ;
 - pas d’autoland LAND/FLARE au-delà de la logique implémentée (pas de FLARE manuel/check-list complète) ;
 - carte satellite dépendante du réseau (le mode LOCAL reste disponible).

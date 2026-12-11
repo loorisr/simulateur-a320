@@ -261,6 +261,6 @@ Seule dépendance ajoutée : `leaflet` (et ses types).
 | Projet trop gros | Ordre des phases : on peut s'arrêter après chacune |
 | Affichage saccadé avec le plafond | Chaque panneau ne se redessine que si ses données changent |
 | Autoland instable | Banc de vols automatiques dès la phase 0, avant d'écrire les lois |
-| Fréquences ILS fictives | Sans effet sur la simulation ; à remplacer pour plus de réalisme |
+| Fréquences ILS publiées | Reprises de l’AIP/sources publiques, non maintenues NOTAM |
 | Démarrage complet fastidieux | Les trois scénarios actuels restent, moteurs déjà en marche |
 | Fonds de carte en ligne | Seule la position simulée part vers le serveur de cartes ; fond local en secours ; conditions du fond satellite à vérifier avant toute publication |

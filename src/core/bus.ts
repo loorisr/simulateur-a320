@@ -689,7 +689,7 @@ export function createInitialState(): SimState {
     radio: {
       nav1Freq: 117.7,
       nav2Freq: 114.5,
-      ilsFreq: 110.35,
+      ilsFreq: 108.35,
       nav1Ident: null,
       nav2Ident: null,
       nav1DistNm: null,
