@@ -24,6 +24,7 @@ import { ChecklistPanel } from './ui/ChecklistPanel';
 import { QuickOverhead } from './ui/QuickOverhead';
 import { PedestalAux } from './ui/PedestalAux';
 import { EvacuationView } from './ui/evacuation/EvacuationView';
+import { createSnapshot, describeProgress, downloadSnapshot, readSnapshotFile } from './ui/progressSave';
 
 function utcClock(state: SimState): string {
   const total = 10 * 3600 + state.time;
@@ -125,6 +126,8 @@ export default function App() {
   const [overheadOpen, setOverheadOpen] = useState(false);
   const [checklistOpen, setChecklistOpen] = useState(false);
   const [evacViewOpen, setEvacViewOpen] = useState(false);
+  const [saveInfo, setSaveInfo] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const openHelp = useCallback(() => setHelpOpen(true), []);
   useAlarms(state, muted);
   useCallouts(state, muted);
@@ -364,6 +367,35 @@ export default function App() {
     };
   }, [flushAxes, send, mapOpen, overheadOpen, checklistOpen, evacViewOpen]);
 
+  const handleSave = useCallback(() => {
+    const s = stateRef.current;
+    if (!s) return;
+    try {
+      const snapshot = createSnapshot(s);
+      const fileName = downloadSnapshot(snapshot);
+      setSaveInfo(`Saved to ${fileName}`);
+    } catch {
+      setSaveInfo('Save failed in this browser');
+    }
+  }, []);
+
+  const handleLoadClick = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
+  const handleLoadFile = useCallback(
+    async (file: File) => {
+      try {
+        const snapshot = await readSnapshotFile(file);
+        send({ type: 'sim', action: 'loadState', state: snapshot.state, weather: snapshot.weather });
+        setSaveInfo(`Loaded ${describeProgress(snapshot)}`);
+      } catch (e) {
+        setSaveInfo(e instanceof Error ? `Load failed: ${e.message}` : 'Load failed');
+      }
+    },
+    [send],
+  );
+
   if (error) {
     return (
       <div className="boot-error">
@@ -488,6 +520,33 @@ export default function App() {
           >
             CHK
           </button>
+          <button type="button" className="top-button" onClick={handleSave} title="Download progress as a JSON file">
+            SAVE
+          </button>
+          <button
+            type="button"
+            className="top-button"
+            onClick={handleLoadClick}
+            title="Load progress from a JSON file"
+          >
+            LOAD
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) void handleLoadFile(file);
+            }}
+          />
+          {saveInfo && (
+            <span className="top-muted" title={saveInfo}>
+              {saveInfo}
+            </span>
+          )}
           <button type="button" className="top-button" onClick={() => setHelpOpen(true)} title="Help (H)">
             HELP
           </button>

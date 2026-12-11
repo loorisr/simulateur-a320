@@ -2662,6 +2662,88 @@ input:focus-visible {
   font-weight: 700;
 }
 
+.ecam-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 4px 0;
+  border-bottom: 1px solid #1d3327;
+}
+
+.ecam-actions button {
+  padding: 3px 7px;
+  font-family: var(--mono);
+  font-size: 7px;
+  white-space: nowrap;
+  color: #c9f5d4;
+  background: #08120c;
+  border: 1px solid #1f3928;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.ecam-actions button:hover {
+  border-color: var(--green);
+}
+
+.ecam-actions button.is-on {
+  color: #06140a;
+  background: var(--green);
+  border-color: var(--green);
+  font-weight: 700;
+}
+
+.ecam-actions button.danger {
+  border-color: #6e2a22;
+  color: #f0a49c;
+}
+
+.ecam-actions button.danger.is-on {
+  background: #b3372a;
+  border-color: #b3372a;
+  color: #fff;
+}
+
+.ecam-toconfig {
+  flex-basis: 100%;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.08em;
+}
+
+.ecam-toconfig.ok {
+  color: var(--green);
+}
+
+.ecam-toconfig.warn {
+  color: var(--amber);
+}
+
+.ecam-limits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 0;
+  border-bottom: 1px solid #1d3327;
+  font-family: var(--mono);
+  font-size: 7px;
+  color: #6e9d7d;
+}
+
+.ecam-limits b {
+  color: #c9f5d4;
+  font-weight: 500;
+}
+
+.ecam-limits b.warn {
+  color: var(--amber);
+}
+
+.ecam-limits-sep {
+  color: #395c46;
+}
+
 .ecam-sd {
   padding-top: 4px;
   min-height: 0;

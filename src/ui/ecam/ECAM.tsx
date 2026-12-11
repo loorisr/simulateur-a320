@@ -89,6 +89,17 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
   if (!fuel.pumpRight) memos.push({ text: 'R TK PUMPS', tone: 'warn' });
   if (state.spoilerArmed) memos.push({ text: 'GND SPLRS ARM', tone: 'ok' });
   if (e.extPwr) memos.push({ text: 'EXT PWR', tone: 'ok' });
+  // Phase inhibit memos (simplified Airbus logic).
+  if (state.phase === 'TAKEOFF' || state.phase === 'CLIMB') memos.push({ text: 'T.O INHIBIT', tone: 'off' });
+  if (state.phase === 'APPROACH' || state.phase === 'DONE') memos.push({ text: 'LDG INHIBIT', tone: 'off' });
+  if (air.wingAntiIce) memos.push({ text: 'WING A.ICE', tone: 'ok' });
+  if (air.engAntiIce1 || air.engAntiIce2) memos.push({ text: 'ENG A.ICE', tone: 'ok' });
+  if (e.loadShedActive) memos.push({ text: 'LOAD SHED', tone: 'warn' });
+  if (state.systems.warnings.emerCancActive) memos.push({ text: 'EMER CANC', tone: 'warn' });
+  if (state.holdActive && state.holdIdent) memos.push({ text: `HOLD ${state.holdIdent}`, tone: 'warn' });
+  if (state.tawsAlert) memos.push({ text: state.tawsAlert, tone: 'danger' });
+  if (state.tcasAlert) memos.push({ text: state.tcasAlert, tone: state.tcasRaCmd ? 'danger' : 'warn' });
+  if (state.tcasRaCmd) memos.push({ text: state.tcasRaCmd === 'CLIMB' ? 'RA CLIMB' : 'RA DESCEND', tone: 'danger' });
 
   const alerts: Array<{ text: string; tone: string }> = state.systems.warnings.items
     .filter((item) => item.severity !== 'advisory')
@@ -140,8 +151,8 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
       case 'ELEC':
         return (
           <>
-            <Row label="BAT 1" value={`${e.bat1 ? '28 V' : 'OFF'}`} tone={e.bat1 ? 'ok' : 'off'} />
-            <Row label="BAT 2" value={`${e.bat2 ? '28 V' : 'OFF'}`} tone={e.bat2 ? 'ok' : 'off'} />
+            <Row label="BAT 1" value={`${e.bat1 ? `${Math.round(e.batteryVoltage)} V ${e.bat1Ah.toFixed(1)} Ah` : 'OFF'}`} tone={e.bat1 ? 'ok' : 'off'} />
+            <Row label="BAT 2" value={`${e.bat2 ? `${Math.round(e.batteryVoltage)} V ${e.bat2Ah.toFixed(1)} Ah` : 'OFF'}`} tone={e.bat2 ? 'ok' : 'off'} />
             <Row label="EXT PWR" value={!e.extPwrAvailable ? 'NA' : e.extPwr ? 'ON' : 'AVAIL'} tone={e.extPwr ? 'ok' : 'off'} />
             <Row label="GEN 1" value={e.gen1Powered ? 'ONLINE' : e.gen1 ? 'ON' : 'OFF'} tone={e.gen1Powered ? 'ok' : 'off'} />
             <Row label="GEN 2" value={e.gen2Powered ? 'ONLINE' : e.gen2 ? 'ON' : 'OFF'} tone={e.gen2Powered ? 'ok' : 'off'} />
@@ -158,6 +169,8 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
               value={e.acEssPowered ? (e.dcEssPowered ? '115 V · 28 V' : '115 V · DC OFF') : e.dcEssPowered ? 'DC 28 V' : 'OFF'}
               tone={e.acEssPowered || e.dcEssPowered ? 'ok' : 'off'}
             />
+            <Row label="LOAD SHED" value={e.loadShedActive ? 'ACTIVE' : 'NORMAL'} tone={e.loadShedActive ? 'warn' : 'ok'} />
+            <Row label="STAT INV" value={e.staticInverterOn ? 'FEEDING AC ESS' : 'OFF'} tone={e.staticInverterOn ? 'warn' : 'off'} />
           </>
         );
       case 'APU':
@@ -246,11 +259,11 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
       case 'HYD':
         return (
           <>
-            <Row label="GREEN" value={`${Math.round(state.systems.hyd.green.pressurePsi)} PSI · ${state.systems.hyd.green.pumpOn ? 'PUMP ON' : 'OFF'}`} tone={state.systems.hyd.green.pressurePsi > 1000 ? 'ok' : 'warn'} />
-            <Row label="BLUE" value={`${Math.round(state.systems.hyd.blue.pressurePsi)} PSI · ${state.systems.hyd.blue.pumpOn ? 'PUMP ON' : 'OFF'}`} tone={state.systems.hyd.blue.pressurePsi > 1000 ? 'ok' : 'warn'} />
-            <Row label="YELLOW" value={`${Math.round(state.systems.hyd.yellow.pressurePsi)} PSI · ${state.systems.hyd.yellow.pumpOn ? 'PUMP ON' : 'OFF'}`} tone={state.systems.hyd.yellow.pressurePsi > 1000 ? 'ok' : 'warn'} />
+            <Row label="GREEN" value={`${Math.round(state.systems.hyd.green.pressurePsi)} PSI · ${state.systems.hyd.green.pumpOn ? 'PUMP ON' : 'OFF'}${state.systems.hyd.green.leak ? ' LEAK' : ''} ${Math.round(state.systems.hyd.green.reservoirPct)}%`} tone={state.systems.hyd.green.pressurePsi > 1000 ? 'ok' : 'warn'} />
+            <Row label="BLUE" value={`${Math.round(state.systems.hyd.blue.pressurePsi)} PSI · ${state.systems.hyd.blue.pumpOn ? 'PUMP ON' : 'OFF'}${e.ratPowered ? ' RAT' : ''}${state.systems.hyd.blue.leak ? ' LEAK' : ''}`} tone={state.systems.hyd.blue.pressurePsi > 1000 ? 'ok' : 'warn'} />
+            <Row label="YELLOW" value={`${Math.round(state.systems.hyd.yellow.pressurePsi)} PSI · ${state.systems.hyd.yellow.pumpOn ? 'PUMP ON' : 'OFF'}${state.systems.hyd.yellow.leak ? ' LEAK' : ''} ${Math.round(state.systems.hyd.yellow.reservoirPct)}%`} tone={state.systems.hyd.yellow.pressurePsi > 1000 ? 'ok' : 'warn'} />
             <Row label="PTU" value={state.systems.hyd.ptuActive ? 'ACTIVE' : state.systems.hyd.ptuOn ? 'ARMED' : 'OFF'} tone={state.systems.hyd.ptuActive ? 'ok' : 'off'} />
-            <Row label="BRAKES" value={`${Math.round(state.systems.hyd.brakePressurePsi)} PSI`} tone={state.systems.hyd.brakePressurePsi > 500 ? 'ok' : 'warn'} />
+            <Row label="BRAKES" value={`${Math.round(state.systems.hyd.brakePressurePsi)} PSI ACCU ${Math.round(state.systems.hyd.brakeAccuPsi)}`} tone={state.systems.hyd.brakePressurePsi > 500 ? 'ok' : 'warn'} />
             <Row label="BRAKE TEMP" value={`${Math.round(state.systems.hyd.brakeTempC)} °C`} tone={state.systems.hyd.brakeHot ? 'warn' : 'ok'} />
           </>
         );
@@ -389,6 +402,8 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             <Row label="PUMPS L / R / C" value={`${fuel.pumpLeft ? 'ON' : 'OFF'} / ${fuel.pumpRight ? 'ON' : 'OFF'} / ${fuel.pumpCenter ? 'ON' : 'OFF'}`} />
             <Row label="X FEED" value={fuel.xFeed ? 'OPEN' : 'CLOSED'} tone={fuel.xFeed ? 'ok' : 'off'} />
             <Row label="PRESS L / R" value={`${fuel.feedPressureLeft ? 'OK' : 'LOW'} / ${fuel.feedPressureRight ? 'OK' : 'LOW'}`} tone={fuel.feedPressureLeft && fuel.feedPressureRight ? 'ok' : 'warn'} />
+            <Row label="FUEL TEMP" value={`${fuel.fuelTempC.toFixed(1)} °C`} tone={fuel.fuelTempC < -35 ? 'warn' : 'ok'} />
+            <Row label="EFOB" value={`${Math.round(state.efobKg)} kg`} tone={state.efobKg < 1500 ? 'warn' : 'ok'} />
           </>
         );
       case 'STATUS':
@@ -563,6 +578,32 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             {PAGE_LABEL[p]}
           </button>
         ))}
+      </div>
+      <div className="ecam-actions">
+        <button type="button" title="Clear ECAM cautions for 60 s" onClick={() => send({ type: 'system', control: 'ecamClr' })}>CLR</button>
+        <button type="button" title="Recall ECAM warnings" onClick={() => send({ type: 'system', control: 'ecamRcl' })}>RCL</button>
+        <button type="button" className={page === 'STATUS' ? 'is-on' : ''} title="Show status page" onClick={() => setPage('STATUS')}>STS</button>
+        <button
+          type="button"
+          className={state.systems.warnings.emerCancActive ? 'is-on danger' : 'danger'}
+          title="Cancel emergency audio"
+          onClick={() => send({ type: 'system', control: 'emerCanc' })}
+        >
+          EMER CANC
+        </button>
+        <button type="button" title="Takeoff configuration test" onClick={() => send({ type: 'system', control: 'toConfig' })}>T.O CONFIG</button>
+        {state.systems.warnings.toConfigOk != null && (
+          <span className={`ecam-toconfig ${state.systems.warnings.toConfigOk ? 'ok' : 'warn'}`}>
+            {state.systems.warnings.toConfigMsg}
+          </span>
+        )}
+      </div>
+      <div className="ecam-limits">
+        <span>N1 LIM <b className={n1(0) > 100 || n1(1) > 100 ? 'warn' : ''}>{n1(0) > 100 || n1(1) > 100 ? 'EXCEEDED' : '100.5 %'}</b></span>
+        <span className="ecam-limits-sep">·</span>
+        <span>EGT LIM <b className={egt(0) > 900 || egt(1) > 900 ? 'warn' : ''}>950 °C</b></span>
+        <span className="ecam-limits-sep">·</span>
+        <span>ILS {state.radio.ilsIdent ?? '--'}{state.radio.ilsCat ? ` CAT ${state.radio.ilsCat}` : ''}{state.radio.ilsGsAngle ? ` ${state.radio.ilsGsAngle.toFixed(1)}°` : ''}</span>
       </div>
       <div className="ecam-sd">
         <div className="ecam-sd-title">

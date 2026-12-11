@@ -2,6 +2,7 @@
 
 import type { AutobrakeMode, SimState } from '../core/bus';
 import type { SystemControl } from '../systems';
+import type { Weather } from '../sim/weather';
 
 export type FcuControl = 'spd' | 'hdg' | 'alt' | 'vs' | 'baro';
 export type FcuAction = 'push' | 'pull' | 'up' | 'down' | 'std';
@@ -50,14 +51,24 @@ export type SimCommand =
         | 'setPerf'
         | 'setQnh'
         | 'setRadio'
-        | 'directToPoint';
+        | 'directToPoint'
+        | 'hold'
+        | 'holdClear'
+        | 'secCopy'
+        | 'secSwap'
+        | 'missedApproach'
+        | 'takeoffCalc'
+        | 'setCostIndex'
+        | 'setLoad'
+        | 'setWeatherPreset'
+        | 'setFuelTotal';
       origin?: string;
       destination?: string;
       value?: number;
       ident?: string;
       index?: number;
       runway?: string | null;
-      field?: 'v1' | 'vr' | 'v2' | 'flex' | 'vapp' | 'transAlt';
+      field?: 'v1' | 'vr' | 'v2' | 'flex' | 'vapp' | 'transAlt' | 'costIndex' | 'pax' | 'cargo' | 'cg';
       radio?: 'nav1' | 'nav2' | 'ils';
       lat?: number;
       lon?: number;
@@ -65,9 +76,11 @@ export type SimCommand =
   | { type: 'system'; control: SystemControl }
   | {
       type: 'sim';
-      action: 'pause' | 'resume' | 'timeScale' | 'reset';
+      action: 'pause' | 'resume' | 'timeScale' | 'reset' | 'loadState';
       value?: number;
       scenarioId?: string;
+      state?: SimState;
+      weather?: Weather;
     }
   | { type: 'requestState' };
 

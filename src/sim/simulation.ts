@@ -11,7 +11,9 @@ import { hydraulicPressureOk } from '../systems/hydraulic';
 import { stepFlightModel } from '../sim/flightModel';
 import { updateAdirs } from '../sim/adirs';
 import { updateRadioNav } from '../sim/radionav';
-import { DEFAULT_WEATHER, type Weather } from '../sim/weather';
+import { DEFAULT_WEATHER, WEATHER_PRESETS, atisString, metarString, type Weather } from '../sim/weather';
+import { stepTraffic } from '../sim/traffic';
+import { stepTaws } from '../sim/taws';
 import { stepLateralGuidance } from '../autoflight/lateralModes';
 import { stepVerticalGuidance } from '../autoflight/verticalModes';
 import { AutothrustController, thrustRatingFromLever } from '../autoflight/autothrust';
@@ -154,7 +156,14 @@ function updateFmsState(): void {
   state.nextWpIdent = wp?.ident ?? null;
   state.nextWpDistNm = wp ? distanceToActiveLegNm(plan, state.lat, state.lon) : 0;
   state.nextWpCourseTrue = activeCourseTrue(plan);
+  state.nextWpAltCstrFt = wp?.altConstraintFt ?? null;
+  state.nextWpSpdCstrKt = wp?.speedConstraintKt ?? null;
   state.eteMin = etaMinutes(state.distToDestNm, state.gsKt);
+  // EFOB: remaining trip minus current fuel burn estimate.
+  const tripPerNm = 6.5;
+  const remainingTrip = state.distToDestNm * tripPerNm;
+  state.efobKg = Math.max(0, Math.round(state.fuelKg - remainingTrip));
+  state.efobTimeMin = state.gsKt > 60 ? Math.round((state.efobKg / Math.max(1, state.engines.reduce((a, e) => a + e.fuelFlowKgH, 0))) * 60) : 0;
 
   let todTarget = state.fcu.alt;
   if (
@@ -168,6 +177,10 @@ function updateFmsState(): void {
   state.tdDistNm = tod.distNm;
   state.tdLat = tod.lat;
   state.tdLon = tod.lon;
+  // METAR/ATIS refresh (training strings).
+  const w = weather;
+  state.metar = metarString(state.flightPlan.destination || 'LFPG', w);
+  state.atis = atisString(state.flightPlan.destination || 'LFPG', state.flightPlan.arrivalRunway || '26L', w);
 }
 
 function autoTransitions(): void {
@@ -351,10 +364,23 @@ function step(dt: number): void {
   updateAdirs(state, weather);
   updateRadioNav(state);
   updateCallouts();
+  stepTraffic(state, dt);
+  stepTaws(state);
 
   updateFlightPhase(state);
   autoTransitions();
   updateFmsState();
+
+  // HOLD: remain in the hold pattern by freezing sequencing at the hold fix.
+  if (state.holdActive && state.holdIdent) {
+    const wp = activeWaypoint(state.flightPlan);
+    if (wp && wp.ident === state.holdIdent && state.nextWpDistNm < 1.2) {
+      // Fly a 1-minute racetrack: keep the active leg on the hold fix.
+      state.fcu.hdg = Math.round(state.hdgMagDeg);
+      state.fcu.hdgManaged = false;
+      state.latMode = 'HDG';
+    }
+  }
 
   if (state.phase === 'APPROACH' && state.flaps < 2 && !state.onGround) {
     if (state.distToDestNm < 18 && state.iasKt > 220) {
@@ -415,6 +441,13 @@ function syncIls(): void {
   const ils = findIls(plan.destination, runway);
   if (ils) {
     state.radio.ilsFreq = ils.freqMhz;
+    state.radio.ilsIdent = `${plan.destination} ${runway}`;
+    state.radio.ilsAirport = plan.destination;
+    state.radio.ilsRunway = runway;
+    state.radio.ilsCourseTrue = ils.courseTrue;
+    state.radio.ilsGsAngle = ils.gsAngle;
+    // Simplified CAT: major hubs CAT III, others CAT I.
+    state.radio.ilsCat = plan.destination === 'LFPG' || plan.destination === 'LFBO' ? 'III' : 'I';
   }
 }
 
@@ -874,6 +907,14 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
       if (field === 'flex') s.perf.flexC = clamp(Math.round(value), 40, 70);
       if (field === 'vapp') s.perf.vapp = clamp(Math.round(value), 115, 180);
       if (field === 'transAlt') s.perf.transAltFt = clamp(Math.round(value), 3000, 18000);
+      if (field === 'costIndex') s.perf.costIndex = clamp(Math.round(value), 0, 100);
+      if (field === 'pax') s.perf.paxCount = clamp(Math.round(value), 0, 190);
+      if (field === 'cargo') s.perf.cargoKg = clamp(Math.round(value), 0, 10000);
+      if (field === 'cg') s.perf.cgPct = clamp(Math.round(value * 10) / 10, 15, 40);
+      if (field === 'pax' || field === 'cargo') {
+        s.zeroFuelKg = Math.round(42500 + s.perf.paxCount * 84 + s.perf.cargoKg);
+        s.grossWeightKg = s.zeroFuelKg + s.fuelKg;
+      }
       message('PERF SAVED');
       break;
     }
@@ -897,6 +938,128 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
         const ils = ILS.find((i) => Math.abs(i.freqMhz - value) < 0.006);
         message(ils ? `ILS ${ils.airport}/${ils.runway}` : 'UNKNOWN ILS');
       }
+      break;
+    }
+    case 'hold': {
+      const ident = parseIdent(cmd.ident ?? s.nextWpIdent ?? '');
+      const idx = s.flightPlan.legs.findIndex((l) => l.ident === ident);
+      if (idx >= 0) {
+        s.flightPlan.legs[idx] = { ...s.flightPlan.legs[idx], hold: true };
+        s.holdIdent = ident;
+        s.holdActive = true;
+        message(`HOLD AT ${ident}`);
+      } else {
+        message('HOLD NOT POSSIBLE');
+      }
+      updateFmsState();
+      break;
+    }
+    case 'holdClear': {
+      if (s.holdIdent) {
+        const idx = s.flightPlan.legs.findIndex((l) => l.ident === s.holdIdent);
+        if (idx >= 0) s.flightPlan.legs[idx] = { ...s.flightPlan.legs[idx], hold: false };
+      }
+      s.holdIdent = null;
+      s.holdActive = false;
+      message('HOLD CLEARED');
+      break;
+    }
+    case 'secCopy': {
+      s.secFlightPlan = { ...s.flightPlan, legs: s.flightPlan.legs.map((l) => ({ ...l })) };
+      message('SEC F-PLN COPIED');
+      break;
+    }
+    case 'secSwap': {
+      if (!s.secFlightPlan) {
+        message('NO SEC F-PLN');
+        break;
+      }
+      const tmp = s.flightPlan;
+      s.flightPlan = s.secFlightPlan;
+      s.secFlightPlan = tmp;
+      message('SEC / ACTIVE SWAPPED');
+      updateFmsState();
+      break;
+    }
+    case 'missedApproach': {
+      const rwy = s.flightPlan.arrivalRunway;
+      const dest = s.flightPlan.destination;
+      if (!rwy) {
+        message('NO ARRIVAL RWY');
+        break;
+      }
+      const ils = ILS.find((i) => i.airport === dest && i.runway === rwy);
+      if (!ils) {
+        message('NO ILS FOR MISSED APPR');
+        break;
+      }
+      s.flightPlan.legs.push({
+        ident: `M${rwy.slice(0, 3)}`,
+        name: `Missed approach ${rwy}`,
+        lat: ils.lat,
+        lon: ils.lon,
+        kind: 'wpt',
+        altConstraintFt: Math.round(ils.elevFt + 3000),
+        speedConstraintKt: 220,
+        missedApproach: true,
+      });
+      message(`MISSED APPR ${rwy} LOADED`);
+      updateFmsState();
+      break;
+    }
+    case 'takeoffCalc': {
+      const wT = s.grossWeightKg / 1000;
+      const base = 118 + (wT - 55) * 1.9;
+      const v1 = Math.round(Math.min(160, Math.max(115, base - (s.perf.flexC - 30) * 0.25)));
+      s.perf.v1 = v1;
+      s.perf.vr = v1 + 6;
+      s.perf.v2 = v1 + 11;
+      message(`TO SPEEDS V1 ${s.perf.v1} VR ${s.perf.vr} V2 ${s.perf.v2}`);
+      break;
+    }
+    case 'setCostIndex': {
+      s.perf.costIndex = clamp(Math.round(cmd.value ?? 30), 0, 100);
+      message(`COST INDEX ${s.perf.costIndex}`);
+      break;
+    }
+    case 'setLoad': {
+      const field = cmd.field;
+      const value = cmd.value ?? 0;
+      if (field === 'pax') s.perf.paxCount = clamp(Math.round(value), 0, 190);
+      if (field === 'cargo') s.perf.cargoKg = clamp(Math.round(value), 0, 10000);
+      if (field === 'cg') s.perf.cgPct = clamp(Math.round(value * 10) / 10, 15, 40);
+      s.zeroFuelKg = Math.round(42500 + s.perf.paxCount * 84 + s.perf.cargoKg);
+      s.grossWeightKg = s.zeroFuelKg + s.fuelKg;
+      message(`LOAD PAX ${s.perf.paxCount} CARGO ${s.perf.cargoKg}`);
+      break;
+    }
+    case 'setWeatherPreset': {
+      const preset = parseIdent(cmd.ident ?? 'CAVOK');
+      const wp = (WEATHER_PRESETS as Record<string, Weather>)[preset] ?? WEATHER_PRESETS.CAVOK;
+      weather = { ...wp };
+      s.weatherPreset = wp.preset ?? preset;
+      s.windDirDeg = wp.windSurface.directionDeg;
+      s.windKt = wp.windSurface.speedKt;
+      s.qnhHpa = wp.qnhHpa;
+      s.oatC = wp.surfaceTempC;
+      message(`WX ${s.weatherPreset} — ${metarString(s.flightPlan.destination || 'LFPG', weather)}`);
+      updateFmsState();
+      break;
+    }
+    case 'setFuelTotal': {
+      const total = cmd.value ?? s.fuelKg;
+      const t = Math.max(0, Math.min(18730, total));
+      s.systems.fuel.centerKg = Math.min(1000, t);
+      let rem = t - s.systems.fuel.centerKg;
+      s.systems.fuel.innerLeftKg = Math.min(2750, rem / 2);
+      s.systems.fuel.innerRightKg = Math.min(2750, rem - s.systems.fuel.innerLeftKg);
+      rem -= s.systems.fuel.innerLeftKg + s.systems.fuel.innerRightKg;
+      s.systems.fuel.outerLeftKg = Math.min(690, rem / 2);
+      s.systems.fuel.outerRightKg = Math.min(690, rem - s.systems.fuel.outerLeftKg);
+      s.fuelKg = t;
+      s.grossWeightKg = s.zeroFuelKg + s.fuelKg;
+      message(`FUEL ${Math.round(t)} KG`);
+      updateFmsState();
       break;
     }
   }
@@ -1097,6 +1260,12 @@ function handleCommand(cmd: SimCommand): void {
       else if (cmd.action === 'resume') state.paused = false;
       else if (cmd.action === 'timeScale') {
         state.timeScale = [1, 2, 4, 8].includes(cmd.value ?? 1) ? (cmd.value ?? 1) : 1;
+      } else if (cmd.action === 'loadState') {
+        if (cmd.weather) weather = { ...weather, ...cmd.weather };
+        if (cmd.state) {
+          loadSimulationState(cmd.state as SimState);
+          message('PROGRESS LOADED');
+        }
       } else if (cmd.action === 'reset') {
         state = createScenario(cmd.scenarioId ?? 'takeoff');
         axes = { pitch: 0, roll: 0 };
