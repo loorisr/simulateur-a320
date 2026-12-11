@@ -1,8 +1,14 @@
 # A320 — Simulateur de cockpit IFR web
 
-Simulateur de vol procédural inspiré de l’A320, entièrement dans le navigateur. Cette version reprend la v1 et implémente le début du **plan v2** : corrections de la v1, **autoland LAND/FLARE/ROLL OUT**, **carte Leaflet** en ligne et hors ligne, deux moteurs et carburant évolutif.
+Simulateur de vol procédural inspiré de l’A320, entièrement dans le navigateur. Cette version reprend la v1 et implémente la **v2** : cockpit, ECAM, systèmes, pannes, SID/STAR de démonstration, autoland et carte Leaflet.
 
 > Projet d’entraînement et de démonstration. **Ne pas utiliser pour la navigation réelle ou la préparation d’un vol.**
+
+## Démo en ligne
+
+**https://loorisr.github.io/simulateur-a320/**
+
+Le site est automatiquement testé et déployé sur GitHub Pages par GitHub Actions à chaque push sur `main`.
 
 ---
 
