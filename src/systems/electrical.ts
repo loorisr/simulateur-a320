@@ -11,7 +11,11 @@ function alert(s: SimState, text: string): void {
   s.mcduMessageAt = Date.now();
 }
 
-export function updateElectrical(s: SimState): void {
+const BAT_CAPACITY_AH = 23;
+const BAT_DRAIN_A_PER_BUS = 22;
+const BAT_CHARGE_A = 8;
+
+export function updateElectrical(s: SimState, dt = 0.1): void {
   const e = s.systems.electrical;
   const apu = s.systems.apu;
   const apuGenPowered = apu.genOn && apu.available;
@@ -38,12 +42,37 @@ export function updateElectrical(s: SimState): void {
   // AC ESS is normally fed by the main AC bus. The emergency generator only
   // supplies the essential buses, not the whole aircraft.
   e.acEssPowered = mainAc || ratPower;
+  // Static inverter: batteries can feed AC ESS for a short time.
+  e.staticInverterOn = !mainAc && !ratPower && (e.bat1 || e.bat2) && (e.bat1Ah > 1 || e.bat2Ah > 1);
+  if (e.staticInverterOn) e.acEssPowered = true;
   e.dcEssPowered = e.dcBusPowered || ratPower;
-  e.acVoltage = mainAc || ratPower ? 115 : 0;
-  e.frequency = mainAc || ratPower ? 400 : 0;
+  // Load shedding on emergency power: non-essential buses are dropped.
+  e.loadShedActive = ratPower || (!mainAc && e.staticInverterOn);
+  e.acVoltage = mainAc || ratPower || e.staticInverterOn ? 115 : 0;
+  e.frequency = mainAc || ratPower || e.staticInverterOn ? 400 : 0;
   e.batteryVoltage = e.bat1 || e.bat2 ? 28 : mainAc ? 28 : 0;
   e.extPwrAvailable = s.onGround;
   if (!e.extPwrAvailable) e.extPwr = false;
+
+  // Battery capacity model.
+  if (dt > 0) {
+    const charging = mainAc || ratPower;
+    for (const key of ['bat1Ah', 'bat2Ah'] as const) {
+      const on = key === 'bat1Ah' ? e.bat1 : e.bat2;
+      if (!on) continue;
+      if (charging) {
+        e[key] = Math.min(BAT_CAPACITY_AH, e[key] + (BAT_CHARGE_A * dt) / 3600);
+      } else if (e.dcBusPowered) {
+        // Each battery shares the DC load when no charger is available.
+        e[key] = Math.max(0, e[key] - ((BAT_DRAIN_A_PER_BUS / 2) * dt) / 3600);
+      }
+    }
+    // Flat batteries drop the DC bus.
+    if (e.bat1Ah <= 0.01) e.bat1 = false;
+    if (e.bat2Ah <= 0.01) e.bat2 = false;
+    e.dcBusPowered = e.bat1 || e.bat2 || mainAc;
+    e.dcEssPowered = e.dcBusPowered || ratPower;
+  }
 }
 
 export function handleElectricalControl(s: SimState, control: ElectricalControl): void {

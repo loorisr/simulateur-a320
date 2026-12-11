@@ -14,6 +14,8 @@ export interface FlightPlanLeg {
   kind: LegKind;
   altConstraintFt?: number | null;
   speedConstraintKt?: number | null;
+  hold?: boolean;
+  missedApproach?: boolean;
 }
 
 export interface FlightPlan {
@@ -326,6 +328,24 @@ export function insertWaypointByIdent(
   plan.legs.splice(index, 0, leg);
   if (index < plan.activeLeg) plan.activeLeg += 1;
   return leg;
+}
+
+/** Creates a holding pattern at a waypoint (racetrack placeholder). */
+export function insertHold(plan: FlightPlan, ident: string): boolean {
+  const key = ident.trim().toUpperCase();
+  const idx = plan.legs.findIndex((l) => l.ident === key);
+  if (idx < 0) return false;
+  plan.legs[idx] = { ...plan.legs[idx], hold: true };
+  return true;
+}
+
+/** Appends missed-approach legs after the destination. */
+export function appendMissedApproach(plan: FlightPlan, legs: FlightPlanLeg[]): void {
+  for (const leg of legs) {
+    if (plan.legs.length === 0 || plan.legs[plan.legs.length - 1].ident !== leg.ident) {
+      plan.legs.push({ ...leg });
+    }
+  }
 }
 
 export function routeLabel(plan: FlightPlan): string {

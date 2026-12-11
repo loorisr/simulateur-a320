@@ -28,9 +28,17 @@ const SYSTEM_ACTIONS: Record<string, SystemControl> = {
   hydBlue: 'hydBlue',
   hydYellow: 'hydYellow',
   ptu: 'ptu',
+  hydLeakGreen: 'hydLeakGreen',
+  hydLeakBlue: 'hydLeakBlue',
+  hydLeakYellow: 'hydLeakYellow',
   pack1: 'pack1',
   pack2: 'pack2',
   xBleed: 'xBleed',
+  wingAntiIce: 'wingAntiIce',
+  engAntiIce1: 'engAntiIce1',
+  engAntiIce2: 'engAntiIce2',
+  bleedLeakA: 'bleedLeakA',
+  bleedLeakB: 'bleedLeakB',
   pressMode: 'pressMode',
   outflowUp: 'outflowUp',
   door1L: 'door1L',
@@ -46,6 +54,10 @@ const SYSTEM_ACTIONS: Record<string, SystemControl> = {
   evac: 'evac',
   engMaster1: 'engMaster1',
   engMaster2: 'engMaster2',
+  ecamClr: 'ecamClr',
+  ecamRcl: 'ecamRcl',
+  emerCanc: 'emerCanc',
+  toConfig: 'toConfig',
 };
 
 const PAGE_ACTIONS: Record<string, SdPage> = {

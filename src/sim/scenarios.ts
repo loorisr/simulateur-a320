@@ -33,6 +33,10 @@ function applyPlan(s: SimState): void {
     flexC: 55,
     vapp: 140,
     transAltFt: 5000,
+    costIndex: 30,
+    paxCount: 150,
+    cargoKg: 2000,
+    cgPct: 25,
   };
   s.qnhHpa = 1013;
   s.baroStd = false;
@@ -371,6 +375,10 @@ function setupColdAndDark(s: SimState): void {
     emergencyGenOnline: false,
     acEssPowered: false,
     dcEssPowered: false,
+    bat1Ah: 23,
+    bat2Ah: 23,
+    loadShedActive: false,
+    staticInverterOn: true,
   };
   s.systems.apu = {
     masterOn: false,
@@ -395,14 +403,15 @@ function setupColdAndDark(s: SimState): void {
   s.systems.press.mode = 'AUTO';
   s.systems.press.cabinAltFt = 0;
   s.systems.press.deltaPsi = 0;
-  s.systems.hyd.green = { pumpOn: false, pressurePsi: 0, reservoirPct: 100 };
-  s.systems.hyd.blue = { pumpOn: false, pressurePsi: 0, reservoirPct: 100 };
-  s.systems.hyd.yellow = { pumpOn: false, pressurePsi: 0, reservoirPct: 100 };
+  s.systems.hyd.green = { pumpOn: false, pressurePsi: 0, reservoirPct: 100, leak: false };
+  s.systems.hyd.blue = { pumpOn: false, pressurePsi: 0, reservoirPct: 100, leak: false };
+  s.systems.hyd.yellow = { pumpOn: false, pressurePsi: 0, reservoirPct: 100, leak: false };
   s.systems.hyd.ptuOn = true;
   s.systems.hyd.ptuActive = false;
   s.systems.hyd.brakePressurePsi = 0;
   s.systems.hyd.brakeTempC = 20;
   s.systems.hyd.brakeHot = false;
+  s.systems.hyd.brakeAccuPsi = 3000;
   s.systems.lights = { nav: false, beacon: false, strobe: false, landing: false, taxi: false, wing: false };
   s.systems.warnings.fireTestUntil = 0;
   s.systems.warnings.items = [];
@@ -411,6 +420,11 @@ function setupColdAndDark(s: SimState): void {
   s.systems.warnings.warnAck = false;
   s.systems.warnings.cautAck = false;
   s.systems.warnings.lastKey = '';
+  s.systems.warnings.ecamClrUntil = 0;
+  s.systems.warnings.ecamRecalled = false;
+  s.systems.warnings.emerCancActive = false;
+  s.systems.warnings.toConfigOk = null;
+  s.systems.warnings.toConfigMsg = '';
   s.systems.fuel.pumpLeft = false;
   s.systems.fuel.pumpRight = false;
   s.systems.fuel.pumpCenter = false;
@@ -420,6 +434,23 @@ function setupColdAndDark(s: SimState): void {
   s.systems.fuel.feedPressureRight = false;
   s.systems.fuel.lowPressure = true;
   setFuelTotal(s, 6500);
+  s.systems.fuel.fuelTempC = 12;
+  s.systems.air.wingAntiIce = false;
+  s.systems.air.engAntiIce1 = false;
+  s.systems.air.engAntiIce2 = false;
+  s.systems.air.bleedLeakA = false;
+  s.systems.air.bleedLeakB = false;
+  s.systems.air.ductOverheat = false;
+  s.secFlightPlan = null;
+  s.holdIdent = null;
+  s.holdActive = false;
+  s.weatherPreset = 'CAVOK';
+  s.tawsAlert = null;
+  s.tcasAlert = null;
+  s.tcasRaCmd = null;
+  s.traffic = [];
+  s.efobKg = 6500;
+  s.efobTimeMin = 0;
   s.systems.adirs = [
     { mode: 'OFF', aligned: false, alignRemaining: 30 },
     { mode: 'OFF', aligned: false, alignRemaining: 30 },

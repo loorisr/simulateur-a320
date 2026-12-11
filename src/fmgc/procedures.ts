@@ -12,6 +12,7 @@ export interface Procedure {
   airport: string;
   type: ProcedureType;
   runway?: string;
+  transitions?: string[];
   legs: FlightPlanLeg[];
 }
 
@@ -73,6 +74,7 @@ export const PROCEDURES: Procedure[] = [
     airport: 'LFBO',
     type: 'SID',
     runway: '32L',
+    transitions: ['TOU', 'LMG'],
     legs: SID_LFBO_N,
   },
   {
@@ -81,6 +83,7 @@ export const PROCEDURES: Procedure[] = [
     airport: 'LFBO',
     type: 'SID',
     runway: '32L',
+    transitions: ['TOU', 'GAI'],
     legs: SID_LFBO_S,
   },
   {
@@ -89,9 +92,42 @@ export const PROCEDURES: Procedure[] = [
     airport: 'LFPG',
     type: 'STAR',
     runway: '26L',
+    transitions: ['PTV', 'AMB'],
     legs: STAR_LFPG,
   },
 ];
+
+/** Builds missed-approach legs for an ILS runway (climb straight ahead + hold). */
+export function missedApproachLegs(airport: string, runway: string): FlightPlanLeg[] {
+  const ils = findIls(airport, runway);
+  if (!ils) return [];
+  const course = ils.courseTrue;
+  const climb = destinationPoint(ils.lat, ils.lon, course, 5);
+  const turn = destinationPoint(climb.lat, climb.lon, (course + 40) % 360, 8);
+  return [
+    {
+      ident: `M${runway.slice(0, 3)}`,
+      name: `Missed approach ${runway}`,
+      lat: climb.lat,
+      lon: climb.lon,
+      kind: 'wpt',
+      altConstraintFt: Math.round(ils.elevFt + 3000),
+      speedConstraintKt: 220,
+      missedApproach: true,
+    },
+    {
+      ident: 'HOLD',
+      name: `Hold ${runway}`,
+      lat: turn.lat,
+      lon: turn.lon,
+      kind: 'wpt',
+      altConstraintFt: Math.round(ils.elevFt + 4000),
+      speedConstraintKt: 220,
+      hold: true,
+      missedApproach: true,
+    },
+  ];
+}
 
 export function getProcedures(
   airport: string,

@@ -11,7 +11,9 @@ describe('emergency electrical power and RAT', () => {
     expect(s.systems.electrical.ratDeployed).toBe(true);
     expect(s.systems.electrical.ratPowered).toBe(false);
     expect(s.systems.electrical.emergencyGenOnline).toBe(false);
-    expect(s.systems.electrical.acEssPowered).toBe(false);
+    // The static inverter feeds AC ESS from the batteries on the ground.
+    expect(s.systems.electrical.staticInverterOn).toBe(true);
+    expect(s.systems.electrical.acEssPowered).toBe(true);
     expect(s.systems.electrical.dcEssPowered).toBe(true);
     expect(s.mcduMessage).toContain('NO POWER ON GROUND');
   });

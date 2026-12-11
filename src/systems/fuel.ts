@@ -78,6 +78,10 @@ export function stepFuelSystem(s: SimState, dt: number): void {
   f.feedPressureRight = feedAvailable(s, 'right');
   f.lowPressure = f.feedPressureLeft === false || f.feedPressureRight === false;
 
+  // Fuel temperature follows the outside air with a long lag (cold soak).
+  const tempTarget = Math.min(s.oatC, 15 - Math.max(0, s.altFt - 20000) / 2500);
+  f.fuelTempC += (tempTarget - f.fuelTempC) * Math.min(1, dt / 600);
+
   // Automatic center-to-wing transfer.
   if (ac && f.pumpCenter && f.centerKg > 0) {
     const rate = 6000 / 3600;

@@ -63,6 +63,10 @@ export interface ElectricalSystem {
   emergencyGenOnline: boolean;
   acEssPowered: boolean;
   dcEssPowered: boolean;
+  bat1Ah: number;
+  bat2Ah: number;
+  loadShedActive: boolean;
+  staticInverterOn: boolean;
 }
 
 export interface ApuSystem {
@@ -99,12 +103,14 @@ export interface FuelSystemState {
   feedPressureLeft: boolean;
   feedPressureRight: boolean;
   lowPressure: boolean;
+  fuelTempC: number;
 }
 
 export interface HydraulicCircuit {
   pumpOn: boolean;
   pressurePsi: number;
   reservoirPct: number;
+  leak: boolean;
 }
 
 export interface HydraulicSystemState {
@@ -116,6 +122,7 @@ export interface HydraulicSystemState {
   brakePressurePsi: number;
   brakeTempC: number;
   brakeHot: boolean;
+  brakeAccuPsi: number;
 }
 
 export interface LightsState {
@@ -168,6 +175,11 @@ export interface WarningsState {
   cautAck: boolean;
   fireTestUntil: number;
   lastKey: string;
+  ecamClrUntil: number;
+  ecamRecalled: boolean;
+  emerCancActive: boolean;
+  toConfigOk: boolean | null;
+  toConfigMsg: string;
 }
 
 export interface AirSystemState {
@@ -187,6 +199,12 @@ export interface AirSystemState {
   targetCockpitC: number;
   targetCabinFwdC: number;
   targetCabinAftC: number;
+  wingAntiIce: boolean;
+  engAntiIce1: boolean;
+  engAntiIce2: boolean;
+  bleedLeakA: boolean;
+  bleedLeakB: boolean;
+  ductOverheat: boolean;
 }
 
 export interface PressurizationState {
@@ -228,6 +246,8 @@ export interface EngineState {
   oilPressurePsi: number;
   oilTempC: number;
   vibration: number;
+  startFault: string | null;
+  oilQtyL: number;
 }
 
 export interface FcuState {
@@ -251,6 +271,10 @@ export interface PerfData {
   flexC: number;
   vapp: number;
   transAltFt: number;
+  costIndex: number;
+  paxCount: number;
+  cargoKg: number;
+  cgPct: number;
 }
 
 export interface FmaAlerts {
@@ -283,6 +307,7 @@ export interface RadioNavState {
   ilsRunway: string | null;
   ilsCourseTrue: number | null;
   ilsGsAngle: number | null;
+  ilsCat: string | null;
   locDots: number;
   gsDots: number;
   locValid: boolean;
@@ -297,6 +322,18 @@ export interface RadioNavState {
   runwayElevFt: number | null;
   runwayXtkNm: number;
   runwayTrackErrorDeg: number;
+}
+
+export interface TrafficIntruder {
+  ident: string;
+  lat: number;
+  lon: number;
+  altFt: number;
+  vsFpm: number;
+  distNm: number;
+  ta: boolean;
+  ra: boolean;
+  raCmd: 'CLIMB' | 'DESCEND' | null;
 }
 
 export interface SimState {
@@ -339,6 +376,13 @@ export interface SimState {
   qnhHpa: number;
   baroStd: boolean;
   magVarDeg: number;
+  weatherPreset: string;
+  metar: string;
+  atis: string;
+  tawsAlert: string | null;
+  tcasAlert: string | null;
+  tcasRaCmd: 'CLIMB' | 'DESCEND' | null;
+  traffic: TrafficIntruder[];
 
   // Engines and configuration
   n1: number;
@@ -385,10 +429,15 @@ export interface SimState {
 
   // FMGC
   flightPlan: FlightPlan;
+  secFlightPlan: FlightPlan | null;
+  holdIdent: string | null;
+  holdActive: boolean;
   perf: PerfData;
   nextWpIdent: string | null;
   nextWpDistNm: number;
   nextWpCourseTrue: number | null;
+  nextWpAltCstrFt: number | null;
+  nextWpSpdCstrKt: number | null;
   distToDestNm: number;
   eteMin: number;
   tdDistNm: number | null;
@@ -399,6 +448,8 @@ export interface SimState {
   targetSpeedKt: number;
   targetMach: number;
   targetIsMach: boolean;
+  efobKg: number;
+  efobTimeMin: number;
 
   // Voice callouts (the text is read by the UI)
   callout: { text: string; at: number; seq: number };
@@ -501,6 +552,8 @@ export function createInitialState(): SimState {
         oilPressurePsi: 45,
         oilTempC: 70,
         vibration: 0.2,
+        startFault: null,
+        oilQtyL: 18,
       },
       {
         n1: 20,
@@ -516,6 +569,8 @@ export function createInitialState(): SimState {
         oilPressurePsi: 45,
         oilTempC: 70,
         vibration: 0.2,
+        startFault: null,
+        oilQtyL: 18,
       },
     ],
     fuelKg: 6500,
@@ -543,6 +598,10 @@ export function createInitialState(): SimState {
         emergencyGenOnline: false,
         acEssPowered: true,
         dcEssPowered: true,
+        bat1Ah: 23,
+        bat2Ah: 23,
+        loadShedActive: false,
+        staticInverterOn: true,
       },
       apu: {
         masterOn: false,
@@ -576,6 +635,7 @@ export function createInitialState(): SimState {
         feedPressureLeft: true,
         feedPressureRight: true,
         lowPressure: false,
+        fuelTempC: 12,
       },
       air: {
         pack1: true,
@@ -594,6 +654,12 @@ export function createInitialState(): SimState {
         targetCockpitC: 22,
         targetCabinFwdC: 22,
         targetCabinAftC: 22,
+        wingAntiIce: false,
+        engAntiIce1: false,
+        engAntiIce2: false,
+        bleedLeakA: false,
+        bleedLeakB: false,
+        ductOverheat: false,
       },
       press: {
         mode: 'AUTO',
@@ -604,14 +670,15 @@ export function createInitialState(): SimState {
         warning: false,
       },
       hyd: {
-        green: { pumpOn: true, pressurePsi: 3000, reservoirPct: 100 },
-        blue: { pumpOn: true, pressurePsi: 3000, reservoirPct: 100 },
-        yellow: { pumpOn: true, pressurePsi: 3000, reservoirPct: 100 },
+        green: { pumpOn: true, pressurePsi: 3000, reservoirPct: 100, leak: false },
+        blue: { pumpOn: true, pressurePsi: 3000, reservoirPct: 100, leak: false },
+        yellow: { pumpOn: true, pressurePsi: 3000, reservoirPct: 100, leak: false },
         ptuOn: true,
         ptuActive: false,
         brakePressurePsi: 3000,
         brakeTempC: 20,
         brakeHot: false,
+        brakeAccuPsi: 3000,
       },
       lights: {
         nav: false,
@@ -652,6 +719,11 @@ export function createInitialState(): SimState {
         cautAck: false,
         fireTestUntil: 0,
         lastKey: '',
+        ecamClrUntil: 0,
+        ecamRecalled: false,
+        emerCancActive: false,
+        toConfigOk: null,
+        toConfigMsg: '',
       },
       engineMode: 'NORM',
     },
@@ -715,6 +787,7 @@ export function createInitialState(): SimState {
       ilsRunway: null,
       ilsCourseTrue: null,
       ilsGsAngle: null,
+      ilsCat: null,
       locDots: 0,
       gsDots: 0,
       locValid: false,
@@ -732,6 +805,9 @@ export function createInitialState(): SimState {
     },
 
     flightPlan,
+    secFlightPlan: null,
+    holdIdent: null,
+    holdActive: false,
     perf: {
       v1: 145,
       vr: 150,
@@ -739,10 +815,16 @@ export function createInitialState(): SimState {
       flexC: 55,
       vapp: 140,
       transAltFt: 5000,
+      costIndex: 30,
+      paxCount: 150,
+      cargoKg: 2000,
+      cgPct: 25,
     },
     nextWpIdent: null,
     nextWpDistNm: 0,
     nextWpCourseTrue: null,
+    nextWpAltCstrFt: null,
+    nextWpSpdCstrKt: null,
     distToDestNm: 0,
     eteMin: 0,
     tdDistNm: null,
@@ -753,6 +835,15 @@ export function createInitialState(): SimState {
     targetSpeedKt: 250,
     targetMach: 0.78,
     targetIsMach: false,
+    efobKg: 6500,
+    efobTimeMin: 0,
+    weatherPreset: 'CAVOK',
+    metar: '',
+    atis: '',
+    tawsAlert: null,
+    tcasAlert: null,
+    tcasRaCmd: null,
+    traffic: [],
 
     callout: { text: '', at: 0, seq: 0 },
 

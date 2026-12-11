@@ -32,6 +32,8 @@ export function createEngineState(n1 = 20, running = true): EngineState {
     oilPressurePsi: running ? 45 : 0,
     oilTempC: running ? 70 : 15,
     vibration: running ? 0.2 : 0,
+    startFault: null,
+    oilQtyL: 18,
   };
 }
 
@@ -134,16 +136,32 @@ function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: num
     eng.n2 = (t / 12) * 16;
     eng.ignition = false;
     eng.fuelFlowKgH = 0;
+    eng.startFault = null;
   } else if (t < 16) {
     eng.n2 = 16;
     eng.ignition = true;
     eng.fuelFlowKgH = 0;
+    eng.startFault = null;
   } else {
     eng.ignition = t < 38;
     eng.fuelFlowKgH = 280;
-    eng.n2 = clamp(16 + ((t - 16) / 30) * 43, 16, 59);
-    eng.egtC += ((t < 35 ? 540 : 450) - eng.egtC) * Math.min(1, dt / 4);
+    // Hung start: N2 stagnates if bleed is marginal (simulated by low N2 rise).
+    const bleedOk = s.systems.apu.available && s.systems.apu.bleedOn;
+    const n2Rate = bleedOk || !s.onGround ? 1 : 0.55;
+    eng.n2 = clamp(16 + ((t - 16) / 30) * 43 * n2Rate, 16, 59);
+    eng.egtC += ((t < 35 ? 540 + (bleedOk ? 0 : 120) : 450) - eng.egtC) * Math.min(1, dt / 4);
     consumeFuelFromTanks(s, (eng.fuelFlowKgH * dt) / 3600, index === 0 ? 'left' : 'right');
+    if (t > 30 && eng.n2 < 28) {
+      // Hung start: starter cannot accelerate the core.
+      eng.startFault = 'HUNG START';
+      eng.running = false;
+      eng.startValveOpen = false;
+      eng.ignition = false;
+      eng.fuelFlowKgH = 0;
+      s.alerts.message = `ENG ${index + 1} — HUNG START`;
+      s.alerts.messageAt = Date.now();
+      return true;
+    }
     if (t >= 46) {
       eng.running = true;
       eng.startValveOpen = false;
@@ -160,12 +178,13 @@ function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: num
   eng.thrustN = 0;
   eng.oilPressurePsi = clamp(eng.oilPressurePsi + 20 * dt, 0, 45);
   if (eng.egtC > 725) {
+    eng.startFault = 'HOT START';
     eng.running = false;
     eng.startTimer = 0;
     eng.startValveOpen = false;
     eng.ignition = false;
     eng.fuelFlowKgH = 0;
-    s.alerts.message = `ENG ${index + 1} — EGT OVERHEAT`;
+    s.alerts.message = `ENG ${index + 1} — HOT START (EGT)`;
     s.alerts.messageAt = Date.now();
   }
   return true;
@@ -202,10 +221,14 @@ function stepOneEngine(s: SimState, eng: EngineState, dt: number, targetN1: numb
   eng.n2 = clamp(eng.n2 + ((n2Target - eng.n2) / 2.0) * dt, 0, 101);
   const egtT = egtTarget(eng.n1);
   eng.egtC = clamp(eng.egtC + ((egtT - eng.egtC) / 3.5) * dt, 0, 950);
-  eng.fuelFlowKgH = fuelFlowForN1(eng.n1);
+  const antiIce = s.systems.air.wingAntiIce ? 1.03 : 1;
+  eng.fuelFlowKgH = fuelFlowForN1(eng.n1) * antiIce;
   eng.oilPressurePsi = clamp(20 + eng.n1 * 0.7, 0, 90);
   eng.oilTempC = clamp(eng.oilTempC + ((40 + eng.n1 * 0.7 - eng.oilTempC) / 20) * dt, -50, 160);
+  eng.oilQtyL = Math.max(8, eng.oilQtyL - eng.fuelFlowKgH * 0.0000008 * dt);
   eng.vibration = clamp(0.15 + eng.n1 * 0.004, 0, 1.2);
+  // N1 redline: sustained operation above the limit triggers an ECAM warning.
+  if (eng.running && eng.n1 > 101) eng.n1 = 101;
 
   const atmo = isaAtAltitude(s.altFt);
   eng.thrustN = MAX_THRUST_PER_ENGINE_N * (eng.n1 / 100) ** 2.9 * atmo.densityRatio ** 0.75;

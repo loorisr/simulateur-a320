@@ -139,3 +139,37 @@ export function todDistanceNm(currentAltFt: number, targetAltFt: number): number
 export function descentVsForGs(gsKt: number, angleDeg = 3): number {
   return -Math.abs(gsKt * 101.2686 * Math.tan((angleDeg * Math.PI) / 180));
 }
+
+/** Takeoff speeds from weight, flex and cost index (simplified A320 model). */
+export function takeoffSpeeds(weightKg: number, flexC: number, paxCount = 150): {
+  v1: number;
+  vr: number;
+  v2: number;
+  flexN1: number;
+} {
+  const wT = weightKg / 1000;
+  const base = 118 + (wT - 55) * 1.9;
+  const v1 = Math.round(Math.min(160, Math.max(115, base - (flexC - 30) * 0.25)));
+  const vr = v1 + 5 + Math.round(paxCount / 150);
+  const v2 = vr + 5;
+  const flexN1 = Math.max(82, Math.min(96, 97 - (flexC - 40) * 0.35 - (wT - 64) * 0.15));
+  return { v1, vr, v2, flexN1 };
+}
+
+/** Cost-index correction: higher CI flies faster in climb/cruise. */
+export function costIndexDelta(costIndex: number): number {
+  return Math.max(-20, Math.min(30, (costIndex - 30) * 0.4));
+}
+
+/** Zero-fuel weight from pax + cargo (simplified: 84 kg per pax). */
+export function zeroFuelWeightKg(paxCount: number, cargoKg: number): number {
+  const DOW_KG = 42500;
+  return Math.round(DOW_KG + paxCount * 84 + cargoKg);
+}
+
+/** Step climb recommendation: +2000 ft when light enough. */
+export function stepClimbTarget(weightKg: number, currentAltFt: number): number | null {
+  if (currentAltFt >= 39000) return null;
+  if (weightKg < 60000 && currentAltFt < 39000) return Math.min(39000, currentAltFt + 2000);
+  return null;
+}

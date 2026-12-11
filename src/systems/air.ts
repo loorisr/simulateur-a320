@@ -1,4 +1,4 @@
-/** Air conditioning: packs, cabin temperatures, hot air and X BLEED. */
+/** Air conditioning: packs, cabin temperatures, hot air, X BLEED and anti-ice. */
 
 import type { SimState } from '../core/bus';
 import { clamp } from '../core/units';
@@ -10,6 +10,11 @@ export type AirControl =
   | 'hotAir1'
   | 'hotAir2'
   | 'xBleed'
+  | 'wingAntiIce'
+  | 'engAntiIce1'
+  | 'engAntiIce2'
+  | 'bleedLeakA'
+  | 'bleedLeakB'
   | 'tempCockpitUp'
   | 'tempCockpitDown'
   | 'tempFwdUp'
@@ -26,8 +31,23 @@ export function updateAirSupply(s: SimState): boolean {
   const apuAir =
     s.systems.apu.available && s.systems.apu.bleedOn && air.xBleed;
   const engineAir = s.engines.some((eng) => eng.running);
-  air.supply = apuAir || engineAir;
+  // A bleed leak isolates its side; both leaks cut the supply.
+  const leakBoth = air.bleedLeakA && air.bleedLeakB;
+  const leakSingle = air.bleedLeakA || air.bleedLeakB;
+  air.supply = (apuAir || engineAir) && !leakBoth;
+  // Single leak: degraded pressure, duct overheat risk.
+  air.ductOverheat = leakSingle || air.ductTempC > 85;
   return air.supply;
+}
+
+/** Extra fuel penalty (fraction) when anti-ice bleeds engine air. */
+export function antiIceFuelFactor(s: SimState): number {
+  const air = s.systems.air;
+  let f = 1;
+  if (air.wingAntiIce) f += 0.03;
+  if (air.engAntiIce1) f += 0.012;
+  if (air.engAntiIce2) f += 0.012;
+  return f;
 }
 
 export function stepAir(s: SimState, dt: number): void {
@@ -55,12 +75,14 @@ export function stepAir(s: SimState, dt: number): void {
   const ductTarget = packs
     ? clamp(
         (air.targetCockpitC + air.targetCabinFwdC + air.targetCabinAftC) / 3 +
-          (air.hotAir1 || air.hotAir2 ? 8 : 0),
+          (air.hotAir1 || air.hotAir2 ? 8 : 0) +
+          (air.bleedLeakA || air.bleedLeakB ? 25 : 0),
         5,
-        40,
+        95,
       )
     : s.oatC;
   air.ductTempC = move(air.ductTempC, ductTarget, 14, dt);
+  air.ductOverheat = air.ductOverheat || air.ductTempC > 85;
 
   // Output of each pack: cold if the pack is supplied, otherwise outside
   // temperature. Hot air slightly raises the output target.
@@ -94,6 +116,21 @@ export function handleAirControl(s: SimState, control: AirControl): void {
       break;
     case 'xBleed':
       air.xBleed = !air.xBleed;
+      break;
+    case 'wingAntiIce':
+      air.wingAntiIce = !air.wingAntiIce;
+      break;
+    case 'engAntiIce1':
+      air.engAntiIce1 = !air.engAntiIce1;
+      break;
+    case 'engAntiIce2':
+      air.engAntiIce2 = !air.engAntiIce2;
+      break;
+    case 'bleedLeakA':
+      air.bleedLeakA = !air.bleedLeakA;
+      break;
+    case 'bleedLeakB':
+      air.bleedLeakB = !air.bleedLeakB;
       break;
     case 'tempCockpitUp':
       air.targetCockpitC = clamp(air.targetCockpitC + 1, 18, 30);

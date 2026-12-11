@@ -9,7 +9,7 @@ import { handleAirControl, stepAir, type AirControl } from './air';
 import { handlePressControl, stepPressurization, type PressControl } from './pressurization';
 import { handleHydraulicControl, stepHydraulic, type HydraulicControl } from './hydraulic';
 import { handleLightControl, type LightControl } from './lights';
-import { ackMasterCaution, ackMasterWarning, triggerFireTest, updateWarnings } from './warnings';
+import { ackMasterCaution, ackMasterWarning, ecamClear, ecamRecall, emerCanc, toConfigTest, triggerFireTest, updateWarnings } from './warnings';
 import {
   toggleDoor,
   toggleEvacuation,
@@ -64,12 +64,16 @@ export type SystemControl =
   | EmergencyControl
   | 'fireTest'
   | 'masterWarnAck'
-  | 'masterCautAck';
+  | 'masterCautAck'
+  | 'ecamClr'
+  | 'ecamRcl'
+  | 'emerCanc'
+  | 'toConfig';
 
 export function stepSystems(s: SimState, dt: number): void {
   stepFailures(s, dt);
   stepApu(s, dt);
-  updateElectrical(s);
+  updateElectrical(s, dt);
   stepFuelSystem(s, dt);
   stepAir(s, dt);
   stepPressurization(s, dt);
@@ -236,8 +240,20 @@ export function handleSystemControl(s: SimState, control: SystemControl): void {
     case 'masterCautAck':
       ackMasterCaution(s);
       break;
+    case 'ecamClr':
+      ecamClear(s);
+      break;
+    case 'ecamRcl':
+      ecamRecall(s);
+      break;
+    case 'emerCanc':
+      emerCanc(s);
+      break;
+    case 'toConfig':
+      toConfigTest(s);
+      break;
   }
-  if (control.startsWith('temp') || control === 'pack1' || control === 'pack2' || control === 'packFlow' || control === 'hotAir1' || control === 'hotAir2' || control === 'xBleed') {
+  if (control.startsWith('temp') || control === 'pack1' || control === 'pack2' || control === 'packFlow' || control === 'hotAir1' || control === 'hotAir2' || control === 'xBleed' || control === 'wingAntiIce' || control === 'engAntiIce1' || control === 'engAntiIce2' || control === 'bleedLeakA' || control === 'bleedLeakB') {
     handleAirControl(s, control as AirControl);
   }
   updateElectrical(s);

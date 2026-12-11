@@ -106,8 +106,8 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
       title: 'ELEC',
       sub: 'ELECTRICAL POWER',
       controls: [
-        { id: 'bat1', label: 'BAT 1', on: e.bat1, note: `${Math.round(e.batteryVoltage)} V` },
-        { id: 'bat2', label: 'BAT 2', on: e.bat2, note: `${Math.round(e.batteryVoltage)} V` },
+        { id: 'bat1', label: 'BAT 1', on: e.bat1, note: `${Math.round(e.batteryVoltage)} V ${e.bat1Ah.toFixed(1)} Ah` },
+        { id: 'bat2', label: 'BAT 2', on: e.bat2, note: `${Math.round(e.batteryVoltage)} V ${e.bat2Ah.toFixed(1)} Ah` },
         { id: 'extPwr', label: 'EXT PWR', on: e.extPwr, available: e.extPwrAvailable, note: e.extPwrAvailable ? 'AVAIL' : 'N/A' },
         { id: 'gen1', label: 'GEN 1', on: e.gen1, note: e.gen1Powered ? 'ONLINE' : 'OFF' },
         { id: 'gen2', label: 'GEN 2', on: e.gen2, note: e.gen2Powered ? 'ONLINE' : 'OFF' },
@@ -119,9 +119,12 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
       sub: 'HYDRAULIC POWER',
       controls: [
         { id: 'hydGreen', label: 'GREEN PUMP', on: hyd.green.pumpOn, note: `${Math.round(hyd.green.pressurePsi)} PSI` },
-        { id: 'hydBlue', label: 'BLUE PUMP', on: hyd.blue.pumpOn, note: `${Math.round(hyd.blue.pressurePsi)} PSI` },
+        { id: 'hydBlue', label: 'BLUE PUMP', on: hyd.blue.pumpOn, note: `${Math.round(hyd.blue.pressurePsi)} PSI${e.ratPowered ? ' RAT' : ''}` },
         { id: 'hydYellow', label: 'YELLOW PUMP', on: hyd.yellow.pumpOn, note: `${Math.round(hyd.yellow.pressurePsi)} PSI` },
         { id: 'ptu', label: 'PTU', on: hyd.ptuOn, note: hyd.ptuActive ? 'ACTIVE' : 'OFF', tone: 'amber' },
+        { id: 'hydLeakGreen', label: 'LEAK G', on: hyd.green.leak, note: hyd.green.leak ? `LEAK ${Math.round(hyd.green.reservoirPct)}%` : 'SEALED', tone: 'amber' },
+        { id: 'hydLeakBlue', label: 'LEAK B', on: hyd.blue.leak, note: hyd.blue.leak ? `LEAK ${Math.round(hyd.blue.reservoirPct)}%` : 'SEALED', tone: 'amber' },
+        { id: 'hydLeakYellow', label: 'LEAK Y', on: hyd.yellow.leak, note: hyd.yellow.leak ? `LEAK ${Math.round(hyd.yellow.reservoirPct)}%` : 'SEALED', tone: 'amber' },
       ],
     },
     {
@@ -132,6 +135,17 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
         { id: 'fuelRight', label: 'R TK PUMPS', on: fuel.pumpRight, note: fuel.feedPressureRight ? 'PRESS OK' : 'LO PR' },
         { id: 'fuelCenter', label: 'CTR TK PUMPS', on: fuel.pumpCenter, note: `${Math.round(fuel.centerKg)} KG` },
         { id: 'xFeed', label: 'X FEED', on: fuel.xFeed, note: fuel.xFeed ? 'OPEN' : 'CLOSED' },
+      ],
+    },
+    {
+      title: 'ANTI ICE',
+      sub: 'WING / ENGINE ANTI ICE',
+      controls: [
+        { id: 'wingAntiIce', label: 'WING A.ICE', on: air.wingAntiIce, note: air.wingAntiIce ? 'ON +3% FF' : 'OFF', tone: 'amber' },
+        { id: 'engAntiIce1', label: 'ENG 1 A.ICE', on: air.engAntiIce1, note: air.engAntiIce1 ? 'ON' : 'OFF' },
+        { id: 'engAntiIce2', label: 'ENG 2 A.ICE', on: air.engAntiIce2, note: air.engAntiIce2 ? 'ON' : 'OFF' },
+        { id: 'bleedLeakA', label: 'LEAK A', on: air.bleedLeakA, note: air.bleedLeakA ? 'LEAK' : 'SEALED', tone: 'amber' },
+        { id: 'bleedLeakB', label: 'LEAK B', on: air.bleedLeakB, note: air.bleedLeakB ? 'LEAK' : 'SEALED', tone: 'amber' },
       ],
     },
     {
