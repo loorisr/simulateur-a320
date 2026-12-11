@@ -1,0 +1,600 @@
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import type { SimState } from './core/bus';
+import { SCENARIOS } from './core/bus';
+import { phaseLabel } from './fmgc/flightPhase';
+import type { SimCommand } from './worker/protocol';
+import { useSimulation } from './ui/useSimulation';
+import { useAlarms } from './ui/useAlarms';
+import { useCallouts } from './ui/useCallouts';
+import { PFD } from './ui/PFD';
+import { ND, type NdMode } from './ui/ND';
+import { FMA } from './ui/FMA';
+import { FCU } from './ui/FCU';
+import { MCDU } from './ui/MCDU';
+const FlightMap = lazy(() =>
+  import('./ui/map/FlightMap').then((m) => ({ default: m.FlightMap })),
+);
+import { BottomBar } from './ui/BottomBar';
+import { HelpOverlay } from './ui/HelpOverlay';
+import { OverheadPanel } from './ui/OverheadPanel';
+import { ECAM } from './ui/ecam/ECAM';
+import { ScreenPower } from './ui/ScreenPower';
+import { MasterWarnings } from './ui/MasterWarnings';
+import { ChecklistPanel } from './ui/ChecklistPanel';
+import { QuickOverhead } from './ui/QuickOverhead';
+import { PedestalAux } from './ui/PedestalAux';
+
+function utcClock(state: SimState): string {
+  const total = 10 * 3600 + state.time;
+  const h = Math.floor(total / 3600) % 24;
+  const m = Math.floor((total % 3600) / 60);
+  const s = Math.floor(total % 60);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function Warnings({ state }: { state: SimState }) {
+  const items: Array<{ text: string; tone: string }> = [];
+  if (state.time - state.alerts.apOffAt < 6 && state.alerts.apOffAt > 0) {
+    items.push({ text: 'AP OFF', tone: 'danger' });
+  }
+  if (state.time - state.alerts.athrOffAt < 4 && state.alerts.athrOffAt > 0) {
+    items.push({ text: 'A/THR OFF', tone: 'warn' });
+  }
+  if (state.alerts.message && Date.now() - state.alerts.messageAt < 6000) {
+    items.push({ text: state.alerts.message, tone: 'warn' });
+  }
+  if (state.autolandWarning) items.push({ text: 'AUTOLAND', tone: 'danger' });
+  if (state.callout.text && state.time - state.callout.at < 2.5) {
+    items.push({ text: state.callout.text, tone: 'callout' });
+  }
+  if (state.alerts.stall) items.push({ text: 'STALL', tone: 'danger' });
+  else if (state.alerts.speedLow) items.push({ text: 'SPEED LOW', tone: 'warn' });
+  if (state.alerts.overspeed) items.push({ text: 'OVERSPEED', tone: 'warn' });
+  if (state.onGround && state.parkingBrake && state.phase === 'PREFLIGHT') {
+    items.push({ text: 'PARKING BRAKE — TOGA À L’ARRÊT', tone: 'warn' });
+  }
+  if (state.phase === 'DONE' && state.iasKt < 5) {
+    items.push({ text: 'ARRIVÉE — BRAKE POUR IMMOBILISER', tone: 'ok' });
+  }
+  if (!state.systems.electrical.dcBusPowered) {
+    items.push({ text: 'BATTERIES OFF', tone: 'warn' });
+  } else if (!state.systems.electrical.acBusPowered) {
+    items.push({ text: 'AC BUS OFF', tone: 'warn' });
+  }
+  if (state.systems.apu.fault) items.push({ text: 'APU FAULT', tone: 'danger' });
+  if (state.systems.adirs.some((u) => u.mode !== 'OFF' && !u.aligned)) {
+    items.push({ text: 'ADIRS ALIGN', tone: 'warn' });
+  }
+  const persistent =
+    items.length > 0
+      ? items
+      : [
+          {
+            text:
+              state.mcduMessage ||
+              `${phaseLabel(state.phase)} · ${state.flightPlan.origin} → ${state.flightPlan.destination} · ${state.tasKt.toFixed(0)} KT`,
+            tone: 'info',
+          },
+        ];
+
+  return (
+    <div className="warning-strip">
+      {persistent.map((w, i) => (
+        <span key={`${w.text}-${i}`} className={`warning-pill ${w.tone}`}>
+          {w.text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function FlightData({ state }: { state: SimState }) {
+  const tiles = [
+    { label: 'PHASE', value: phaseLabel(state.phase), sub: state.scenarioId.toUpperCase() },
+    { label: 'NEXT', value: state.nextWpIdent ?? '----', sub: `${Math.round(state.nextWpDistNm)} NM` },
+    { label: 'DEST', value: state.flightPlan.destination, sub: `${Math.round(state.distToDestNm)} NM · ${Math.round(state.eteMin)} MIN` },
+    { label: 'T/D', value: state.tdDistNm != null ? `${Math.round(state.tdDistNm)} NM` : '---', sub: 'DESCENTE 3°' },
+    { label: 'VENT', value: `${Math.round(state.windDirDeg)}°/${Math.round(state.windKt)}`, sub: `OAT ${Math.round(state.oatC)}°C` },
+    { label: 'MASSE', value: `${(state.grossWeightKg / 1000).toFixed(1)} T`, sub: `N1 ${Math.round(state.n1)}%` },
+  ];
+  return (
+    <div className="flight-data">
+      {tiles.map((t) => (
+        <div className="data-tile" key={t.label}>
+          <span className="data-label">{t.label}</span>
+          <span className="data-value">{t.value}</span>
+          <span className="data-sub">{t.sub}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function App() {
+  const { state, send, error } = useSimulation();
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [ndMode, setNdMode] = useState<NdMode>('ROSE');
+  const [ndRange, setNdRange] = useState(40);
+  const [lsVisible, setLsVisible] = useState(true);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [miniMapVisible, setMiniMapVisible] = useState(false);
+  const [overheadOpen, setOverheadOpen] = useState(false);
+  const [checklistOpen, setChecklistOpen] = useState(false);
+  const openHelp = useCallback(() => setHelpOpen(true), []);
+  useAlarms(state, muted);
+  useCallouts(state, muted);
+
+  const stateRef = useRef<SimState | null>(null);
+  const keys = useRef(new Set<string>());
+  const axesRef = useRef({ pitch: 0, roll: 0 });
+  const helpRef = useRef(helpOpen);
+  helpRef.current = helpOpen;
+  const mapRef = useRef(mapOpen);
+  mapRef.current = mapOpen;
+  const overheadRef = useRef(overheadOpen);
+  overheadRef.current = overheadOpen;
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  const flushAxes = useCallback(() => {
+    const k = keys.current;
+    const up = k.has('ArrowUp') || k.has('KeyW');
+    const down = k.has('ArrowDown') || k.has('KeyS');
+    const left = k.has('ArrowLeft') || k.has('KeyA');
+    const right = k.has('ArrowRight') || k.has('KeyD');
+    const pitch = (up ? 1 : 0) - (down ? 1 : 0);
+    const roll = (right ? 1 : 0) - (left ? 1 : 0);
+    if (pitch !== axesRef.current.pitch || roll !== axesRef.current.roll) {
+      axesRef.current = { pitch, roll };
+      send({ type: 'axis', pitch, roll });
+    }
+  }, [send]);
+
+  useEffect(() => {
+    // Gamepad API : manche + manette de gaz.
+    let raf = 0;
+    let lastAxes = { pitch: 0, roll: 0 };
+    let lastThrottle: number | null = null;
+    let lastButtons: boolean[] = [];
+    const dead = (v: number) => (Math.abs(v) < 0.09 ? 0 : v);
+    const poll = () => {
+      const pads = navigator.getGamepads?.() ?? [];
+      const gp = Array.from(pads).find((p): p is Gamepad => !!p && p.connected);
+      if (gp) {
+        const roll = dead(gp.axes[0] ?? 0);
+        const pitch = -dead(gp.axes[1] ?? 0);
+        if (Math.abs(pitch - lastAxes.pitch) > 0.03 || Math.abs(roll - lastAxes.roll) > 0.03) {
+          lastAxes = { pitch, roll };
+          send({ type: 'axis', pitch, roll });
+        }
+        const throttleAxis = gp.axes.length > 3 ? gp.axes[3] : gp.axes[2];
+        const throttleRaw = throttleAxis != null ? (throttleAxis + 1) / 2 : null;
+        if (throttleRaw != null) {
+          if (lastThrottle == null) lastThrottle = throttleRaw;
+          if (Math.abs(throttleRaw - lastThrottle) > 0.03) {
+            lastThrottle = throttleRaw;
+            send({ type: 'throttle', value: Math.max(0, Math.min(1, throttleRaw)) });
+          }
+        }
+        const buttons = gp.buttons.map((b) => b.pressed);
+        const pressed = (i: number) => buttons[i] && !lastButtons[i];
+        if (pressed(0)) send({ type: 'ap', button: 'toga' });
+        if (buttons[1] !== !!lastButtons[1]) send({ type: 'brake', value: buttons[1] ? 1 : 0 });
+        if (pressed(2)) send({ type: 'ap', button: 'athr' });
+        if (pressed(3)) send({ type: 'ap', button: 'disconnect' });
+        if (pressed(4)) send({ type: 'config', action: 'flapsDown' });
+        if (pressed(5)) send({ type: 'config', action: 'flapsUp' });
+        if (pressed(9)) send({ type: 'config', action: 'gear' });
+        lastButtons = buttons;
+      }
+      raf = requestAnimationFrame(poll);
+    };
+    raf = requestAnimationFrame(poll);
+    return () => cancelAnimationFrame(raf);
+  }, [send]);
+
+  useEffect(() => {
+    const isTyping = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+    };
+
+    const throttleStep = (delta: number) => {
+      const s = stateRef.current;
+      if (!s) return;
+      const next = Math.max(0, Math.min(1, Math.round((s.throttleLever + delta) * 100) / 100));
+      send({ type: 'throttle', value: next });
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTyping(e.target)) return;
+      if (helpRef.current) {
+        if (e.code === 'Escape' || e.code === 'KeyH') setHelpOpen(false);
+        return;
+      }
+      const code = e.code;
+      if (overheadRef.current) {
+        if (code === 'Escape' || code === 'KeyO') setOverheadOpen(false);
+        return;
+      }
+      if (checklistOpen && (code === 'Escape' || code === 'KeyK')) {
+        setChecklistOpen(false);
+        return;
+      }
+      if (mapRef.current) {
+        if (code === 'Escape' || code === 'KeyV') setMapOpen(false);
+        return;
+      }
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'PageUp', 'PageDown'].includes(code)) {
+        e.preventDefault();
+      }
+
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(code)) {
+        keys.current.add(code);
+        flushAxes();
+        return;
+      }
+
+      if (e.repeat) return;
+
+      switch (code) {
+        case 'Space':
+          send({ type: 'ap', button: 'toga' });
+          break;
+        case 'PageUp':
+        case 'Equal':
+        case 'NumpadAdd':
+          throttleStep(0.08);
+          break;
+        case 'PageDown':
+        case 'Minus':
+        case 'NumpadSubtract':
+          throttleStep(-0.08);
+          break;
+        case 'KeyF':
+          send({ type: 'config', action: e.shiftKey ? 'flapsUp' : 'flapsDown' });
+          break;
+        case 'KeyG':
+          send({ type: 'config', action: 'gear' });
+          break;
+        case 'KeyB':
+          send({ type: 'brake', value: 1 });
+          break;
+        case 'KeyX':
+          send({ type: 'config', action: 'spoilers' });
+          break;
+        case 'KeyR':
+          send({ type: 'config', action: 'reversers' });
+          break;
+        case 'KeyP': {
+          const s = stateRef.current;
+          if (s) send({ type: 'sim', action: s.paused ? 'resume' : 'pause' });
+          break;
+        }
+        case 'KeyZ':
+          send({ type: 'ap', button: 'disconnect' });
+          break;
+        case 'KeyT':
+          send({ type: 'ap', button: 'athr' });
+          break;
+        case 'KeyL':
+          setLsVisible((v) => !v);
+          break;
+        case 'KeyV':
+          setMapOpen(true);
+          break;
+        case 'KeyO':
+          setOverheadOpen(true);
+          setMapOpen(false);
+          break;
+        case 'KeyK':
+          setChecklistOpen((v) => !v);
+          break;
+        case 'KeyH':
+          setHelpOpen(true);
+          break;
+        case 'KeyM':
+          setMuted((m) => !m);
+          break;
+        case 'Digit1':
+          send({ type: 'sim', action: 'timeScale', value: 1 });
+          break;
+        case 'Digit2':
+          send({ type: 'sim', action: 'timeScale', value: 2 });
+          break;
+        case 'Digit4':
+          send({ type: 'sim', action: 'timeScale', value: 4 });
+          break;
+        case 'Digit8':
+          send({ type: 'sim', action: 'timeScale', value: 8 });
+          break;
+        default:
+          break;
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (isTyping(e.target)) return;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(e.code)) {
+        keys.current.delete(e.code);
+        flushAxes();
+      }
+      if (e.code === 'KeyB') send({ type: 'brake', value: 0 });
+    };
+
+    const onBlur = () => {
+      keys.current.clear();
+      axesRef.current = { pitch: 0, roll: 0 };
+      send({ type: 'axis', pitch: 0, roll: 0 });
+      send({ type: 'brake', value: 0 });
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [flushAxes, send, mapOpen, overheadOpen, checklistOpen]);
+
+  if (error) {
+    return (
+      <div className="boot-error">
+        <h1>Simulateur indisponible</h1>
+        <p>{error}</p>
+        <p>Vérifiez que le navigateur autorise les Web Workers et rechargez la page.</p>
+      </div>
+    );
+  }
+
+  if (!state) {
+    return (
+      <div className="boot-screen">
+        <div className="boot-logo">A320</div>
+        <div className="boot-text">Initialisation du FMGC et des ADIRS…</div>
+      </div>
+    );
+  }
+
+  const acPower = state.systems.electrical.acBusPowered;
+
+  const selectScenario = (scenarioId: string) => {
+    send({ type: 'sim', action: 'reset', scenarioId });
+    if (scenarioId === 'cold') setOverheadOpen(true);
+    if (scenarioId === 'full') {
+      setOverheadOpen(false);
+      setChecklistOpen(true);
+    }
+  };
+
+  return (
+    <div className={`app ${state.paused ? 'is-paused' : ''}`}>
+      <header className="topbar">
+        <div className="brand">
+          <div className="brand-mark">
+            <span>A320</span>
+            <small>IFR</small>
+          </div>
+          <div className="brand-text">
+            <strong>FLIGHT DECK</strong>
+            <span>simulateur procédural</span>
+          </div>
+        </div>
+
+        <div className="topflight">
+          <span className="callsign">SIM 320</span>
+          <span className="top-sep" />
+          <span>{phaseLabel(state.phase)}</span>
+          <span className="top-sep" />
+          <span>{utcClock(state)} UTC</span>
+          <span className="top-sep" />
+          <span>{state.flightPlan.origin} → {state.flightPlan.destination}</span>
+          <span className="top-sep" />
+          <span className="top-muted">{Math.round(state.altFt)} FT · {Math.round(state.gsKt)} KT</span>
+        </div>
+
+        <div className="top-actions">
+          <div className="scenario-switch">
+            {SCENARIOS.map((sc) => (
+              <button
+                key={sc.id}
+                type="button"
+                className={state.scenarioId === sc.id ? 'is-on' : ''}
+                onClick={() => selectScenario(sc.id)}
+                title={sc.description}
+              >
+                {sc.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className={`top-button ${state.paused ? 'is-on' : ''}`}
+            onClick={() => send({ type: 'sim', action: state.paused ? 'resume' : 'pause' })}
+            title="Pause (P)"
+          >
+            {state.paused ? 'REPRENDRE' : 'PAUSE'}
+          </button>
+          <div className="timescale">
+            {[1, 2, 4, 8].map((v) => (
+              <button
+                key={v}
+                type="button"
+                className={state.timeScale === v ? 'is-on' : ''}
+                onClick={() => send({ type: 'sim', action: 'timeScale', value: v })}
+              >
+                ×{v}
+              </button>
+            ))}
+          </div>
+          <button type="button" className={`top-button ${muted ? 'is-on' : ''}`} onClick={() => setMuted((m) => !m)} title="Alarmes (M)">
+            {muted ? 'MUET' : 'SON'}
+          </button>
+          <button
+            type="button"
+            className={`top-button ${overheadOpen ? 'is-on' : ''}`}
+            onClick={() => { setOverheadOpen(true); setMapOpen(false); }}
+            title="Panneau overhead (O)"
+          >
+            OVHD
+          </button>
+          <button
+            type="button"
+            className={`top-button ${checklistOpen ? 'is-on' : ''}`}
+            onClick={() => setChecklistOpen((v) => !v)}
+            title="Check-list du vol (K)"
+          >
+            CHK
+          </button>
+          <button type="button" className="top-button" onClick={() => setHelpOpen(true)} title="Aide (H)">
+            AIDE
+          </button>
+        </div>
+      </header>
+
+      <QuickOverhead
+        state={state}
+        send={send}
+        onOverhead={() => { setOverheadOpen(true); setMapOpen(false); }}
+      />
+
+      <div className="flight-deck">
+        <section className="glareshield">
+          <div className="glareshield-wing">
+            <span className="glareshield-engraving">MASTER WARNINGS · CAPT</span>
+            <MasterWarnings state={state} send={send} />
+          </div>
+
+          <div className="glareshield-center">
+            <span className="glareshield-engraving">GLA RESHIELD · FCU / EFIS</span>
+            <ScreenPower on={acPower} label="FCU — AC BUS OFF">
+              <FCU
+                state={state}
+                send={send}
+                ndMode={ndMode}
+                setNdMode={setNdMode}
+                ndRange={ndRange}
+                setNdRange={setNdRange}
+                lsVisible={lsVisible}
+                setLsVisible={setLsVisible}
+              />
+            </ScreenPower>
+          </div>
+
+          <div className="glareshield-wing right">
+            <span className="glareshield-engraving">AIRBUS A320 · SIM</span>
+            <div className="glareshield-plaque">
+              <strong>A320</strong>
+              <span>FLIGHT DECK</span>
+              <small>PROCEDURAL TRAINER</small>
+            </div>
+          </div>
+        </section>
+
+        <main className="cockpit">
+          <section className="pfd-column instrument-bay">
+            <div className="display-label">
+              <span>PFD 1</span>
+              <small>CAPT</small>
+            </div>
+            <ScreenPower on={acPower} label="AC BUS OFF">
+              <FMA state={state} />
+              <Warnings state={state} />
+              <PFD state={state} />
+            </ScreenPower>
+          </section>
+
+          <section className="nd-column instrument-bay">
+            <div className="display-label">
+              <span>ND 1</span>
+              <small>CAPT · {ndMode} {ndRange}</small>
+            </div>
+            <ScreenPower on={acPower} label="ND — AC BUS OFF">
+              <ND state={state} mode={ndMode} rangeNm={ndRange} lsVisible={lsVisible} />
+            </ScreenPower>
+            <div className="map-tools">
+              <button type="button" onClick={() => setMapOpen(true)}>CARTE (V)</button>
+              <button
+                type="button"
+                className={miniMapVisible ? 'is-on' : ''}
+                onClick={() => setMiniMapVisible((v) => !v)}
+              >
+                MINI-CARTE
+              </button>
+            </div>
+            {miniMapVisible && !mapOpen && (
+              <Suspense fallback={<div className="map-loading">CHARGEMENT CARTE…</div>}>
+                <FlightMap
+                  state={state}
+                  send={send}
+                  variant="mini"
+                  onExpand={() => setMapOpen(true)}
+                />
+              </Suspense>
+            )}
+            <FlightData state={state} />
+          </section>
+
+          <section className="ecam-column instrument-bay">
+            <div className="display-label">
+              <span>ECAM</span>
+              <small>E/WD · SD</small>
+            </div>
+            <ECAM state={state} send={send} />
+          </section>
+
+          <aside className="side-column instrument-bay">
+            {checklistOpen ? (
+              <ChecklistPanel
+                state={state}
+                onClose={() => setChecklistOpen(false)}
+                inline
+              />
+            ) : (
+              <>
+                <div className="display-label">
+                  <span>MCDU</span>
+                  <small>FMS 1</small>
+                </div>
+                <ScreenPower on={acPower} label="MCDU — AC BUS OFF">
+                  <MCDU state={state} send={send} />
+                </ScreenPower>
+                <PedestalAux state={state} />
+              </>
+            )}
+          </aside>
+        </main>
+
+        <div className="pedestal-console">
+          <span className="pedestal-mark">PEDESTAL · THRUST · FLAPS · SPEED BRAKE</span>
+          <BottomBar state={state} send={send} onHelp={openHelp} />
+        </div>
+      </div>
+      {mapOpen && (
+        <div className="map-overlay">
+          <Suspense fallback={<div className="map-loading">CHARGEMENT CARTE…</div>}>
+            <FlightMap
+              state={state}
+              send={send}
+              variant="full"
+              onClose={() => setMapOpen(false)}
+            />
+          </Suspense>
+        </div>
+      )}
+      {overheadOpen && (
+        <OverheadPanel
+          state={state}
+          send={send}
+          onClose={() => setOverheadOpen(false)}
+        />
+      )}
+      <HelpOverlay open={helpOpen} onClose={() => setHelpOpen(false)} />
+    </div>
+  );
+}

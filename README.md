@@ -1,0 +1,284 @@
+# A320 — Simulateur de cockpit IFR web
+
+Simulateur de vol procédural inspiré de l’A320, entièrement dans le navigateur. Cette version reprend la v1 et implémente le début du **plan v2** : corrections de la v1, **autoland LAND/FLARE/ROLL OUT**, **carte Leaflet** en ligne et hors ligne, deux moteurs et carburant évolutif.
+
+> Projet d’entraînement et de démonstration. **Ne pas utiliser pour la navigation réelle ou la préparation d’un vol.**
+
+---
+
+## Démarrage
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+```
+
+Autres commandes :
+
+```bash
+npm test             # tests unitaires + vols automatiques (Vitest)
+npm run build        # vérification TypeScript + build de production
+npm run navdata      # régénère la base depuis les CSV OurAirports
+```
+
+Navigateurs conseillés : Chrome, Firefox ou Edge récents (Web Worker, Web Audio, SVG, Leaflet).
+
+---
+
+## État du plan v2
+
+| Phase | Contenu | État |
+|---|---|---|
+| **0. Socle** | Corrections 1 à 9 et 11, moteurs ×2 et masse variable (10), worker découpé, banc de vols headless | ✅ |
+| **1. Autoland** | LAND, ALIGN, FLARE, RETARD, ROLL OUT, CAT 3 SINGLE/DUAL, autobrake, callouts, sécurité AUTOLAND | ✅ |
+| **2. Carte** | Leaflet plein écran + mini-carte, OSM/satellite/local, route, T/D, ILS, trace, mesure, DIRECT TO | ✅ |
+| **3. Cockpit** | Overhead A320, E/WD enrichi + 13 pages SD avec synoptiques, avion froid | ✅ |
+| **4. Carburant et moteurs** | Réservoirs, pompes, X FEED, démarrage APU, N2/EGT, huile, MCDU INIT B/FUEL PRED | ✅ |
+| **5. Air et cabine** | Packs, vannes/sorties pack, 3 zones, pressurisation, ECAM COND/PRESS | ✅ |
+| **6. Hydraulique et alertes** | Circuits green/blue/yellow, PTU, freins, feux, feu moteur/cargo smoke, MASTER WARN/CAUT | 🟡 exhaustivité des pannes encore partielle |
+| **7. Vol complet** | Scénario LFBO→LFPG, check-list 43 items, vol automatisé froid → arrêt moteurs | ✅ |
+
+Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion froid — parking LFBO** est ajouté : batteries coupées, APU arrêtée, écrans noirs. Ouvrir **OVHD (O)**, mettre BAT 1/2 et EXT PWR sous tension, démarrer l’APU, puis APU GEN ; les ADIRS s’alignent en 30 s.
+
+---
+
+## Corrections v1 → v2 vérifiées
+
+1. **Arrondi** : FLARE déclenché à 50 ft, profil adaptatif, toucher mesuré à **−180 ft/min**.
+2. **LOC jusqu’au seuil** : validité étendue au-delà du seuil et jusqu’au ROLL OUT.
+3. **Toucher** : AP, A/THR et modes ne sont plus coupés en autoland ; ROLL OUT, spoilers et freinage auto restent actifs.
+4. **Relief lissé** : altitude d’aéroport/piste interpolée, plus de saut de 390 ft en finale.
+5. **Vent au sol** : la vitesse sol, la trace et le roulage tiennent compte du vent.
+6. **Mach sélecté** : M 0.78 n’est plus interprété comme 3 kt.
+7. **F / S** : ordre corrigé.
+8. **QNH** : la météo n’est plus modifiée par le QNH ; l’AP suit l’altitude barométrique.
+9. **CAT 3** : affiché uniquement quand l’approche est réellement active et valide.
+10. **Deux moteurs** : N1/N2/EGT/débit/poussée indépendants, consommation carburant, masse = ZFW + carburant, panne sèche.
+11. **UI** : MCDU, FCU et barre de commandes mémorisés ; la carte Leaflet est chargée en différé.
+
+**Tests : 98 tests passent**, dont :
+- **20 ILS sans vent** : toucher entre −60 et −240 ft/min, écart < 5 m, 300–900 m après le seuil, arrêt sur piste.
+- **20 ILS × vent de face 30 kt, travers 20 kt, arrière 10 kt** : mêmes critères.
+- décollage, AP/NAV/ALT, moteurs/carburant, QNH, Mach, CAT 3, relief, vent au sol.
+- **vol complet LFBO → LFPG** : avion froid, APU, deux moteurs, décollage, croisière, descente, LOC/G/S, autoland, inverseurs, roulage et arrêt moteurs ;
+- **SID/STAR** : construction, insertion sans doublon, séquencement des branches, caps et sélection MCDU ;
+- banc headless mesuré à **> 1 400× le temps réel**.
+
+---
+
+## Phase 7 — cockpit vertical, check-list et vol complet
+
+- **Scénario « Vol complet LFBO → LFPG »** : démarrage avion froid, checklist ouverte.
+- **Check-list interactive 43 items** (K) : mise sous tension, APU, pompes, démarrage des deux moteurs, décollage, montée, croisière, approche, autoland, inverseurs, arrêt moteurs. Les lignes **AUTO** suivent l’état réel ; les lignes **MANUEL** sont cochables et persistées localement.
+- **Cockpit A320 retravaillé** : glareshield avec FCU/EFIS horizontal et MASTER WARN/CAUT, baies PFD 1 / ND 1 / ECAM / MCDU, piédestal bas, panneaux sérigraphiés et vis.
+- **13 onglets SD** : ENG, BLEED, PRESS, ELEC, HYD, FUEL, APU, COND, DOOR, WHEEL, F/CTL, CRUISE, STATUS. BLEED, WHEEL, F/CTL, CRUISE et DOOR affichent les données simulées.
+- **Inverseurs de poussée** : bouton REV (ou R) au sol, freinage supplémentaire, information sur la page WHEEL.
+- **Portes et cargo** : 4 portes passagers + 2 soutes, commandes overhead, verrouillage en vol, alerte DOOR OPEN, page SD DOOR, **glissières armables/déployables** et commande **EVAC**.
+- **Overhead A320** : panneau bleu-gris (ADIRS, APU/FIRE, ELEC, HYD, FUEL, AIR COND, EXT LT, PRESS/TEMP, DOOR/SIGNS, SLIDES/EVAC), boutons rectangulaires, voyants, sélecteurs rotatifs ADIRS, poignées feu et EVAC rouge.
+- **Synoptiques ECAM** : les 13 pages SD (ENG, BLEED, PRESS, ELEC, HYD, FUEL, APU, COND, DOOR, WHEEL, F/CTL, CRUISE, STATUS) ont un schéma SVG original avec valeurs simulées.
+- **E/WD enrichi** : TAT/SAT/ISA, N1 et N1 commandée, EGT, N2, débit, état AVAIL/IDLE, REV, flaps/slats, aérofreins, GW, FOB et mémos/alertes.
+- **Style cockpit** : CSS/SVG uniquement, sans photo ni graphisme Airbus/FlyByWire copié. Les docs FlyByWire servent de référence de disposition et de comportement.
+- **SID/STAR de démonstration** : `TOU2N`, `TOU2S` au départ LFBO 32L et `PTV26L` à l’arrivée LFPG 26L, sélectionnables dans la page MCDU `DEP/ARR`.
+- **Test automatisé bout-en-bout** : `tests/flights/fullFlight.test.ts` enchaîne les 43 items du scénario : mise sous tension, APU, moteurs, décollage, croisière, descente, interception LOC/G/S, autoland, inverseurs puis arrêt moteurs. Toucher mesuré à **−180 ft/min** à 673 m du seuil, axe à moins de 15 m, arrêt à **1 419 m** — avant la fin de piste.
+
+## SID/STAR
+
+- **MCDU `DEP/ARR`** : sélection/effacement des SID et STAR, affichage de la piste et de l’approche.
+- **SID LFBO 32L** : `TOU2N` et `TOU2S` (points de départ 3/5 NM puis TOU).
+- **STAR LFPG 26L** : `PTV26L` (IF26L puis F26L), insertion avant la destination sans doublon avec les points existants.
+- **Guidage** : les branches SID/STAR sont de vraies `FlightPlanLeg`, séquencées par le FMGC et utilisées par le mode NAV.
+- Tests : `tests/procedures.test.ts` couvre construction, absence de doublons, caps, séquencement et commandes MCDU.
+
+## Redémarrage moteur en vol
+
+- **Un moteur encore en marche** : `ENG MODE START`, pompes carburant ON, puis `ENG MASTER` du moteur arrêté sur ON. Au-dessus de **220 kt**, le moteur est relancé en **ventmillage** (environ 30 s).
+- **Les deux moteurs arrêtés** : démarrer l'APU (batteries/DC), `APU GEN` ON, pompes carburant ON, `APU BLEED` ON, `ENG MODE START`, puis les deux `ENG MASTER`. L'APU GEN rétablit l'AC nécessaire aux pompes et au bleed.
+- **Sous 220 kt sans APU** : le démarrage est refusé ; le MCDU affiche la cause (`APU BLEED REQUIS`, `ALIM CARBURANT INSUFFISANTE`, `METTRE ENG MODE START`).
+- Tests : `tests/engineRelight.test.ts` couvre la disponibilité ventmillage/APU, le relight du moteur 1 et les messages d'erreur.
+
+## Feu moteur et fumée cargo
+
+- **Injection** : panneau `SIM FAULTS` de l’overhead (`APU FIRE`, `ENG 1/2 FIRE`, `CARGO FWD/AFT SMOKE`).
+- **Feu moteur** : alerte rouge `ENG 1 FIRE` / `ENG 2 FIRE`, MASTER WARN, badge `FIRE` sur l’E/WD, ligne FEU sur STATUS. La poignée rouge `ENG 1/2 FIRE` décharge l’extincteur et coupe le moteur.
+- **Feu APU** : `APU FIRE`, MASTER WARN, poignée `APU FIRE` qui coupe l’APU et efface l’alerte ; page SD APU et STATUS mises à jour.
+- **Fumée cargo détaillée** : détection `CARGO FWD/AFT SMOKE`, décharge halon, **temporisation de 12 s** pendant laquelle l’alerte reste active, puis extinction automatique et message `FEU ÉTEINT`.
+- Tests : `tests/fireSmoke.test.ts` et `tests/emergency.test.ts` couvrent injection, MASTER WARN, décharge, temporisation, extinction moteur/APU et indépendance des côtés.
+
+## Glissières et évacuation
+
+- **Glissières 1L/1R/2L/2R** : armement/désarmement au sol, refus si la porte est ouverte ou en vol.
+- **Déploiement** : ouvrir une porte dont la glissière est armée déploie la glissière et l’affiche sur SD DOOR/STATUS.
+- **EVAC** : commande rouge dans le panneau `SLIDES/EVAC`, sirène/lumières simulées et ouverture automatique des portes dont la glissière est armée.
+- Tests : `tests/emergency.test.ts` couvre armement, déploiement, refus en vol/porte ouverte et commande EVAC.
+
+
+## Phase 6 — hydraulique, freins, feux et MASTER WARN/CAUT
+
+- **Circuits hydrauliques** green/blue/yellow : pompes, pression 3 000 PSI, réservoirs, PTU.
+- **Conséquences réelles** : sans pression, train/volets indisponibles et freinage très dégradé.
+- **Freins** : pression, température, alerte BRAKE HOT ; autobrake et frein de parc dépendent de la pression.
+- **Feux** : NAV, BEACON, STROBE, LAND, TAXI, WING (logique et état, sans vue extérieure).
+- **FIRE TEST** : déclenche réellement un warning temporaire.
+- **MASTER WARN / MASTER CAUT** : bandeau cliquable, alarmes sonores, acquittement ; réarmement sur nouvelle alerte.
+- **ECAM HYD** : pressions, pompes, PTU, freins, température.
+- **Alertes ECAM centralisées** : AC/DC, faisceau HYD, freins, cabine, APU, carburant, ADIRS, FIRE TEST, DOOR OPEN, pression d’huile moteur basse, **ENG FIRE**, **APU FIRE**, **CARGO SMOKE**, glissières/EVAC.
+
+## Phase 5 — air conditionné et pressurisation
+
+- **PACK 1/2**, **PACK FLOW** LO/NORM/HI, **HOT AIR 1/2**, **X BLEED** dans l’overhead.
+- **Trois zones** cockpit / cabine avant / cabine arrière : cibles réglables 18–30 °C par boutons, température lissée selon packs, débit, hot air et température extérieure.
+- **Sources d’air** : APU BLEED + X BLEED ou moteurs en marche ; sans AC ou sans air, les packs ne régulent plus.
+- **Pressurisation** : mode AUTO/MAN, altitude cabine, delta PSI, vanne de sortie ; cible automatique ≤ 8 000 ft en croisière, alerte au-dessus de 9 550 ft.
+- **ECAM COND** : packs, débit, supply, duct, vannes et sorties pack 1/2, trois zones (réelle → cible), hot air.
+- **ECAM PRESS** : mode, altitude cabine, cible, delta PSI, outflow, alerte.
+- **Overhead PRESS/TEMP** : PRESS MODE, OUTFLOW ±, CKPT/FWD/AFT ±.
+- Tests : zones à ±1 °C, cabine ≤ 8 000 ft à FL350, réchauffement APU/X BLEED, alerte manuelle, retour 0 ft au sol.
+
+## Phase 4 — carburant et démarrage moteur
+
+- **Réservoirs** : central, intérieurs G/D, extérieurs G/D (capacités A320), transfert central automatique, total recalculé et masse variable.
+- **Pompes** : L TK, R TK, CTR TK, X FEED, pression d'alimentation G/D. Sans pression, les moteurs s'éteignent.
+- **ENG MASTER 1/2** et **ENG MODE NORM/START** sur la barre inférieure.
+- **Démarrage moteur** : N2 monte à 16 %, allumage, carburant à 22 %, accélération jusqu'au ralenti ; conditions APU AVAIL + APU BLEED + pompes + AC. EGT/N2 visibles.
+- **ECAM FUEL** : centre/intérieurs/extérieurs, FOB, consommation, pompes, X FEED, pressions.
+- **ECAM ENG** : master, mode, N1/N2, EGT, débit, pression/température d’huile, vibration, start valve, timer.
+- **MCDU INIT B / FUEL PRED** : taxi, trip, réserves, alternat, final, min fuel, extra, FOB, GW/ZFW, distance et ETA destination, END estimé.
+- Test de critère : deux moteurs démarrés depuis l'APU, carburant restant + consommé = 6500 kg à moins de 1 kg près.
+
+## Phase 3 — électricité, APU, ECAM
+
+- **Scénario avion froid** : batteries off, EXT PWR disponible, moteurs et APU arrêtés, ADIRS off ; PFD/ND/FCU/MCDU et ECAM noirs.
+- **Overhead** (`O`) : panneau data-driven, boutons réellement connectés à la simulation.
+  - BAT 1/2, EXT PWR, GEN 1/2, APU MASTER/START/GEN.
+  - ADIRS 1/2/3 (OFF/NAV, alignement 30 s).
+  - Packs, hot air, pressurisation, hydraulique, pompes carburant, feux et portes/cargo.
+  - Les fonctions non simulées sont **grisées N/S**.
+- **Électricité** : AC bus alimenté par EXT PWR, APU GEN ou générateurs moteur ; DC bus par batteries/AC. Les écrans PFD/ND/FCU/MCDU s’éteignent réellement sans AC ; l’ECAM reste disponible sur batteries (DC).
+- **APU** : séquence de démarrage 50 s, N, EGT, débit carburant, générateur, prélèvement d’air (N/S pour l’air), panne si démarrage sans DC/carburant.
+- **ECAM** : E/WD (N1, EGT, débit, FOB, mémos/alarmes) + 13 pages SD ; page automatique sur APU pendant le démarrage.
+- **ADIRS** : alignement simulé, mémo `ADIRS ALIGN` sur l’ECAM.
+
+Le cockpit est fonctionnel : overhead, auvent, PFD/ND, ECAM et piédestal. Le rendu reste construit en CSS/SVG, sans graphismes Airbus propriétaires.
+
+## Autoland
+
+- **APPR** arme LOC, G/S et l’autoland si un AP est engagé.
+- À 400 ft : `LAND`; 150 ft : alignement `ALIGN`; 50 ft : `FLARE`; 10 ft : annonce `RETARD` et ralenti.
+- Au toucher : `ROLL OUT`, AP/A-THR maintenus, spoilers armés, freinage automatique LO/MED/MAX, direction d’axe pour rester centré.
+- **Capacités FMA** : `CAT 1`, `CAT 3 SINGLE` (1 AP + A/THR), `CAT 3 DUAL` (2 AP + A/THR).
+- **Sécurité** : voyant rouge `AUTOLAND` sous 200 ft en cas de perte d’AP ou de signal.
+- **Annonces** : 1000, 500, MINIMUM, 100, 50, 40, 30, 20, RETARD, via synthèse vocale (bip de secours).
+- **Autobrake** : boutons `OFF / LO / MED / MAX` dans la barre inférieure.
+
+---
+
+## Carte
+
+Touche **V** ou bouton **CARTE** :
+
+- plein écran, fond **PLAN OpenStreetMap**, **SAT Esri** ou **LOCAL** ;
+- mode **LOCAL** utilisable sans Internet : aéroports, pistes et navaids de la base OurAirports ;
+- avion orienté, route du plan de vol, axe ILS, T/D, trace colorée par altitude ;
+- **SUIVRE** l’avion, **MESURER** une distance en deux clics ;
+- clic sur la carte → **DIRECT TO** vers un point ad hoc inséré dans le F-PLN ;
+- mini-carte épinglable sous le ND ;
+- informations latitude/longitude, altitude, cap, GS, vent et aéroport le plus proche.
+
+---
+
+## Ce qui est déjà là (v1 + v2)
+
+- Boucle 60 Hz dans un Web Worker, bus d’état typé, snapshots ~30 Hz.
+- Modèle de vol simplifié, ISA, vent par couches, décollage/atterrissage, deux moteurs, carburant et masse variable.
+- PFD, FMA, ND ROSE/ARC/PLAN, FCU, MCDU (INIT A, INIT B, F-PLN, DIR, PERF, RAD NAV, PROG, FUEL PRED, DEP/ARR), EFIS.
+- AP : HDG, TRK, NAV, LOC, ALT/ALT*, V/S, OP CLB/DES, CLB/DES, G/S, SRS, LAND, FLARE, ROLL OUT.
+- A/THR : SPEED/MACH, THR CLB, THR IDLE, THR LVR, MAN TOGA/FLX.
+- Base OurAirports : 135 aéroports, 374 pistes, 182 navaids, 20 ILS (fréquences de démonstration).
+- Clavier, souris/tactile, Gamepad, alarmes AP OFF/A-THR OFF, callouts d’approche.
+
+---
+
+## Commandes
+
+| Touche | Action |
+|---|---|
+| ↑ / ↓ ou W / S | Tangage |
+| ← / → ou A / D | Roulis / braquage au sol |
+| Page ↑ / + | Poussée + |
+| Page ↓ / − | Poussée − |
+| F / Maj+F | Volets + / − |
+| G | Train |
+| X | Aérofreins |
+| B (maintenu) | Freins |
+| Espace | TOGA |
+| Z | AP disconnect |
+| T | A/THR on/off |
+| L | LS sur le ND |
+| **V** | **Carte plein écran** |
+| **O** | **Overhead (électricité, APU, ADIRS)** |
+| **K** | **Check-list interactive du vol complet** |
+| P | Pause |
+| 1 / 2 / 4 / 8 | Temps ×1/×2/×4/×8 |
+| H | Aide |
+| M | Muet |
+
+FCU : clic = pousser (managé), clic droit = tirer (sélecté), molette ou −/+ pour régler.  
+MCDU : scratchpad + LSK `‹` / `›` ; suggestions dès 2 caractères ; `DEL` + LSK gauche pour supprimer.
+
+---
+
+## Architecture
+
+```
+src/
+  core/        bus, unités, géodésie
+  sim/         atmosphère, modèle de vol, moteurs ×2, ADIRS, radionav, terrain, météo,
+               simulation.ts (moteur headless), scenarios.ts
+  fmgc/        plan de vol, guidage latéral, profil/T-D, phases, performances
+  autoflight/  modes latéraux/verticaux, A/THR, autoland.ts, FMA
+  systems/     électricité, APU, ADIRS, carburant, air, pressurisation, hydraulique, feux, alertes
+  navdata/     base OurAirports + recherche + ILS
+  worker/      cadencement + protocole de messages
+  ui/          PFD, ND, FMA, FCU, MCDU, barre de commandes, aide, callouts,
+               overhead, ECAM, ScreenPower
+  ui/map/      FlightMap Leaflet (plein écran + mini)
+tests/         tests unitaires + tests/flights (banc de vols)
+scripts/       générateur navdata
+```
+
+Le moteur de simulation est **indépendant du navigateur** (`src/sim/simulation.ts`) : le worker ne fait que le cadencement et les snapshots. C’est ce qui permet de tester des vols entiers en quelques secondes.
+
+---
+
+## Références
+
+- Documentation FlyByWire et A32NX (GPL-3.0) : référence comportementale.
+- **A320-family (legoboyvdlp)** : projet FlightGear GPL-2.0, très riche pour les systèmes, l’overhead, l’ECAM et les check-lists. S’en inspirer sans copier de code dans un projet non GPL.
+- OurAirports : données aéroports/pistes/navaids.
+- JSBSim/CesiumJS : pistes futures.
+
+## Base de navigation et limites
+
+`src/navdata/data.ts` est généré depuis **OurAirports** (domaine public) par `scripts/build-navdata.mjs`. Les **fréquences ILS sont fictives/démonstration**, sans effet sur la validité du guidage.
+
+Limites actuelles :
+- alertes ECAM : feux moteur/APU, fumée cargo et suppression halon simulés, mais pas de liste exhaustive des pannes multiples ;
+- pages SD complètes visuellement, mais certaines valeurs restent simplifiées (synoptiques non interactifs) ;
+- page DOOR et glissières/EVAC simulées, mais sans évacuation 3D ni animation des toboggans ;
+- cockpit en CSS/SVG : disposition et synoptiques améliorés, sans rendu 3D ni photos propriétaires ;
+- phase 4/5/7 terminées : démarrage, huile, INIT B/FUEL PRED, packs détaillés, vol complet automatisé ;
+- SID/STAR de démonstration construites sur la base locale ; pas de procédures AIRAC officielles ni d’import CSV à chaud/IndexedDB ;
+- fréquences ILS de démonstration ;
+- modèle de vol simplifié, non certifié ; une action franche sur le sidestick déconnecte l’AP ;
+- pas d’autoland LAND/FLARE au-delà de la logique implémentée (pas de FLARE manuel/check-list complète) ;
+- carte satellite dépendante du réseau (le mode LOCAL reste disponible).
+
+---
+
+## Avertissement
+
+- Données : OurAirports, domaine public.
+- Projet non affilié à Airbus ; « A320 » est utilisé à titre descriptif.
+- Ne pas copier de code GPL (FlyByWire A32NX) sans respecter sa licence.
+- Alarmes et annonces synthétisées, aucun son extrait de simulateur commercial.
+- **Simulateur d’entraînement uniquement — aucune utilisation réelle.**

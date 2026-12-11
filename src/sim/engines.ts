@@ -1,0 +1,242 @@
+/** Moteurs CFM56 simplifiés : deux moteurs indépendants, démarrage APU, N1/N2/EGT. */
+
+import { clamp } from '../core/units';
+import { isaAtAltitude } from './atmosphere';
+import type { EngineState, SimState } from '../core/bus';
+import { consumeFuelFromTanks, feedAvailable } from '../systems/fuel';
+
+export const ENGINE_COUNT = 2;
+export const MAX_THRUST_PER_ENGINE_N = 117900;
+
+export function idleN1(altFt: number): number {
+  return clamp(20 + altFt / 1500, 20, 32);
+}
+
+export function maxN1(altFt: number): number {
+  return clamp(100 - altFt / 550, 82, 100);
+}
+
+export function createEngineState(n1 = 20, running = true): EngineState {
+  const n2 = running ? 59 + Math.max(0, n1 - 20) * 0.5 : 0;
+  return {
+    n1: running ? n1 : 0,
+    n2,
+    egtC: running ? (n1 > 30 ? 450 + (n1 - 20) * 2.4 : 450) : 15,
+    fuelFlowKgH: running ? fuelFlowForN1(n1) : 0,
+    thrustN: 0,
+    running,
+    masterOn: running,
+    startValveOpen: false,
+    ignition: false,
+    startTimer: 0,
+    oilPressurePsi: running ? 45 : 0,
+    oilTempC: running ? 70 : 15,
+    vibration: running ? 0.2 : 0,
+  };
+}
+
+/** Débit carburant par moteur (kg/h). */
+export function fuelFlowForN1(n1: number): number {
+  if (n1 <= 82) return 300 + Math.max(0, n1 - 20) * (900 / 62);
+  return Math.min(4800, 1200 + (n1 - 82) * (3600 / 13));
+}
+
+function egtTarget(n1: number): number {
+  return 450 + Math.max(0, n1 - 20) * 2.74 + Math.max(0, n1 - 82) * 12.8;
+}
+
+export type EngineStartReadiness =
+  | 'RUNNING'
+  | 'MASTER_OFF'
+  | 'NO_FUEL'
+  | 'NO_MODE'
+  | 'NO_FEED'
+  | 'READY_WINDMILL'
+  | 'READY_APU'
+  | 'NO_BLEED';
+
+/** Pourquoi un moteur peut ou non être démarré, au sol comme en vol. */
+export function engineStartReadiness(s: SimState, index: number): EngineStartReadiness {
+  const eng = s.engines[index];
+  if (eng.running) return 'RUNNING';
+  if (!eng.masterOn) return 'MASTER_OFF';
+  if (s.fuelKg <= 1) return 'NO_FUEL';
+  if (s.systems.engineMode !== 'START') return 'NO_MODE';
+  if (!feedAvailable(s, index === 0 ? 'left' : 'right')) return 'NO_FEED';
+  // En vol, le ventmillage permet un relight sans APU au-dessus de 220 kt.
+  if (!s.onGround && s.iasKt > 220) return 'READY_WINDMILL';
+  if (s.systems.apu.available && s.systems.apu.bleedOn) return 'READY_APU';
+  return 'NO_BLEED';
+}
+
+function startConditions(s: SimState, index: number): boolean {
+  const readiness = engineStartReadiness(s, index);
+  return readiness === 'READY_APU' || readiness === 'READY_WINDMILL';
+}
+
+/**
+ * Séquence de démarrage : N2 monte à 16 %, allumage, carburant vers 22 %,
+ * accélération jusqu'au ralenti (≈50 s au total).
+ */
+function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: number): boolean {
+  if (!startConditions(s, index)) {
+    eng.startTimer = 0;
+    eng.startValveOpen = false;
+    eng.ignition = false;
+    eng.fuelFlowKgH = 0;
+    eng.n2 = Math.max(0, eng.n2 - 8 * dt);
+    eng.n1 = Math.max(0, eng.n1 - 8 * dt);
+    eng.egtC += (Math.max(15, s.oatC) - eng.egtC) * Math.min(1, dt / 10);
+    eng.thrustN = 0;
+    eng.oilPressurePsi = Math.max(0, eng.oilPressurePsi - 10 * dt);
+    return false;
+  }
+
+  const windmill = engineStartReadiness(s, index) === 'READY_WINDMILL';
+  const duration = windmill ? 30 : 50;
+  eng.startTimer = Math.min(duration, eng.startTimer + dt);
+  eng.startValveOpen = !windmill && eng.startTimer < 46;
+  const t = eng.startTimer;
+
+  // Ventmillage : pas de démarreur, allumage et carburant sur la rotation
+  // entretenue par la vitesse. Séquence plus courte qu'un démarrage APU.
+  if (windmill) {
+    if (t > 1.5) {
+      eng.ignition = true;
+      eng.fuelFlowKgH = 280;
+      consumeFuelFromTanks(s, (eng.fuelFlowKgH * dt) / 3600, index === 0 ? 'left' : 'right');
+    } else {
+      eng.ignition = false;
+      eng.fuelFlowKgH = 0;
+    }
+    eng.n2 = Math.max(eng.n2, clamp(20 + (t / duration) * 39, 0, 59));
+    eng.n1 = 0;
+    eng.thrustN = 0;
+    eng.egtC += ((t < 15 ? 540 : 450) - eng.egtC) * Math.min(1, dt / 4);
+    eng.oilPressurePsi = clamp(eng.oilPressurePsi + 20 * dt, 0, 45);
+    if (t >= duration) {
+      eng.running = true;
+      eng.startValveOpen = false;
+      eng.ignition = false;
+      eng.startTimer = 0;
+      eng.n1 = idleN1(s.altFt);
+      eng.n2 = 59;
+      eng.egtC = 450;
+      eng.fuelFlowKgH = fuelFlowForN1(eng.n1);
+      eng.oilPressurePsi = 45;
+      s.mcduMessage = `ENG ${index + 1} — VENTMILLAGE RÉUSSI`;
+      s.mcduMessageAt = Date.now();
+    }
+    return true;
+  }
+
+  if (t < 12) {
+    eng.n2 = (t / 12) * 16;
+    eng.ignition = false;
+    eng.fuelFlowKgH = 0;
+  } else if (t < 16) {
+    eng.n2 = 16;
+    eng.ignition = true;
+    eng.fuelFlowKgH = 0;
+  } else {
+    eng.ignition = t < 38;
+    eng.fuelFlowKgH = 280;
+    eng.n2 = clamp(16 + ((t - 16) / 30) * 43, 16, 59);
+    eng.egtC += ((t < 35 ? 540 : 450) - eng.egtC) * Math.min(1, dt / 4);
+    consumeFuelFromTanks(s, (eng.fuelFlowKgH * dt) / 3600, index === 0 ? 'left' : 'right');
+    if (t >= 46) {
+      eng.running = true;
+      eng.startValveOpen = false;
+      eng.ignition = false;
+      eng.startTimer = 0;
+      eng.n1 = idleN1(s.altFt);
+      eng.n2 = 59;
+      eng.egtC = 450;
+      eng.fuelFlowKgH = fuelFlowForN1(eng.n1);
+      eng.oilPressurePsi = 45;
+    }
+  }
+  eng.n1 = 0;
+  eng.thrustN = 0;
+  eng.oilPressurePsi = clamp(eng.oilPressurePsi + 20 * dt, 0, 45);
+  if (eng.egtC > 725) {
+    eng.running = false;
+    eng.startTimer = 0;
+    eng.startValveOpen = false;
+    eng.ignition = false;
+    eng.fuelFlowKgH = 0;
+    s.alerts.message = `ENG ${index + 1} — EGT SURCHAUFFE`;
+    s.alerts.messageAt = Date.now();
+  }
+  return true;
+}
+
+function stepOneEngine(s: SimState, eng: EngineState, dt: number, targetN1: number, index: number): void {
+  if (!eng.masterOn) {
+    if (eng.running) {
+      eng.running = false;
+    }
+    eng.startValveOpen = false;
+    eng.ignition = false;
+    eng.startTimer = 0;
+    eng.n1 = Math.max(0, eng.n1 - 7 * dt);
+    eng.n2 = Math.max(0, eng.n2 - 7 * dt);
+    eng.fuelFlowKgH = 0;
+    eng.thrustN = 0;
+    eng.oilPressurePsi = Math.max(0, eng.oilPressurePsi - 12 * dt);
+    eng.egtC += (Math.max(15, s.oatC) - eng.egtC) * Math.min(1, dt / 10);
+    return;
+  }
+
+  if (!eng.running) {
+    const starting = stepStartSequence(s, eng, index, dt);
+    if (starting || !startConditions(s, index)) return;
+  }
+
+  if (!eng.masterOn) return;
+
+  const target = clamp(targetN1, 18, 101);
+  const tau = target > eng.n1 ? 2.8 : 1.7;
+  eng.n1 = clamp(eng.n1 + ((target - eng.n1) / tau) * dt, 0, 101);
+  const n2Target = 59 + Math.max(0, eng.n1 - 20) * 0.5;
+  eng.n2 = clamp(eng.n2 + ((n2Target - eng.n2) / 2.0) * dt, 0, 101);
+  const egtT = egtTarget(eng.n1);
+  eng.egtC = clamp(eng.egtC + ((egtT - eng.egtC) / 3.5) * dt, 0, 950);
+  eng.fuelFlowKgH = fuelFlowForN1(eng.n1);
+  eng.oilPressurePsi = clamp(20 + eng.n1 * 0.7, 0, 90);
+  eng.oilTempC = clamp(eng.oilTempC + ((40 + eng.n1 * 0.7 - eng.oilTempC) / 20) * dt, -50, 160);
+  eng.vibration = clamp(0.15 + eng.n1 * 0.004, 0, 1.2);
+
+  const atmo = isaAtAltitude(s.altFt);
+  eng.thrustN = MAX_THRUST_PER_ENGINE_N * (eng.n1 / 100) ** 2.9 * atmo.densityRatio ** 0.75;
+  if (eng.fuelFlowKgH > 0) {
+    consumeFuelFromTanks(s, (eng.fuelFlowKgH * dt) / 3600, index === 0 ? 'left' : 'right');
+  }
+  if (s.fuelKg <= 0) {
+    eng.running = false;
+    eng.fuelFlowKgH = 0;
+    eng.thrustN = 0;
+  }
+}
+
+/** Fait évoluer les deux moteurs. */
+export function stepEngines(
+  s: SimState,
+  dt: number,
+  n1Target: number,
+  n1Target2 = n1Target,
+): void {
+  stepOneEngine(s, s.engines[0], dt, n1Target, 0);
+  stepOneEngine(s, s.engines[1], dt, n1Target2, 1);
+
+  s.n1Cmd = (clamp(n1Target, 18, 101) + clamp(n1Target2, 18, 101)) / 2;
+  s.n1 = (s.engines[0].n1 + s.engines[1].n1) / 2;
+  const thrustN = s.engines[0].thrustN + s.engines[1].thrustN;
+  s.thrustLb = thrustN / 4.4482216152605;
+  s.grossWeightKg = s.zeroFuelKg + s.fuelKg;
+}
+
+export function maxThrustLb(altFt: number): number {
+  const densityFactor = isaAtAltitude(altFt).densityRatio ** 0.75;
+  return (ENGINE_COUNT * MAX_THRUST_PER_ENGINE_N * densityFactor) / 4.4482216152605;
+}

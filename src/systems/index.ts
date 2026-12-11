@@ -1,0 +1,244 @@
+/** Orchestration des systèmes non moteurs. */
+
+import type { SimState } from '../core/bus';
+import { updateElectrical, handleElectricalControl } from './electrical';
+import { stepApu, startApu, toggleApuBleed, toggleApuGenerator, toggleApuMaster } from './apu';
+import { stepAdirs, toggleAdirsUnit } from './adirs';
+import { stepFuelSystem, toggleFuelControl } from './fuel';
+import { handleAirControl, stepAir, type AirControl } from './air';
+import { handlePressControl, stepPressurization, type PressControl } from './pressurization';
+import { handleHydraulicControl, stepHydraulic, type HydraulicControl } from './hydraulic';
+import { handleLightControl, type LightControl } from './lights';
+import { ackMasterCaution, ackMasterWarning, triggerFireTest, updateWarnings } from './warnings';
+import {
+  toggleDoor,
+  toggleEvacuation,
+  toggleSlide,
+  type DoorControl,
+  type EmergencyControl,
+} from './doors';
+import {
+  dischargeCargo,
+  pullApuFireHandle,
+  pullEngineFireHandle,
+  stepFailures,
+  toggleApuFire,
+  toggleCargoSmoke,
+  toggleEngineFire,
+  type FireControl,
+} from './fire';
+import { engineStartReadiness } from '../sim/engines';
+
+function notice(s: SimState, text: string): void {
+  s.mcduMessage = text;
+  s.mcduMessageAt = Date.now();
+}
+
+export type SystemControl =
+  | 'bat1'
+  | 'bat2'
+  | 'extPwr'
+  | 'gen1'
+  | 'gen2'
+  | 'apuMaster'
+  | 'apuStart'
+  | 'apuGen'
+  | 'apuBleed'
+  | 'adirs1'
+  | 'adirs2'
+  | 'adirs3'
+  | 'fuelLeft'
+  | 'fuelRight'
+  | 'fuelCenter'
+  | 'xFeed'
+  | 'engMode'
+  | 'engMaster1'
+  | 'engMaster2'
+  | AirControl
+  | PressControl
+  | HydraulicControl
+  | LightControl
+  | DoorControl
+  | FireControl
+  | EmergencyControl
+  | 'fireTest'
+  | 'masterWarnAck'
+  | 'masterCautAck';
+
+export function stepSystems(s: SimState, dt: number): void {
+  stepFailures(s, dt);
+  stepApu(s, dt);
+  updateElectrical(s);
+  stepFuelSystem(s, dt);
+  stepAir(s, dt);
+  stepPressurization(s, dt);
+  stepHydraulic(s, dt);
+  stepAdirs(s, dt);
+  updateWarnings(s);
+}
+
+export function handleSystemControl(s: SimState, control: SystemControl): void {
+  switch (control) {
+    case 'bat1':
+    case 'bat2':
+    case 'extPwr':
+    case 'gen1':
+    case 'gen2':
+      handleElectricalControl(s, control);
+      return;
+    case 'apuMaster':
+      toggleApuMaster(s);
+      break;
+    case 'apuStart':
+      if (!s.systems.apu.masterOn) {
+        notice(s, 'APU MASTER OFF');
+      } else {
+        startApu(s);
+      }
+      break;
+    case 'apuGen':
+      toggleApuGenerator(s);
+      break;
+    case 'apuBleed':
+      toggleApuBleed(s);
+      break;
+    case 'adirs1':
+      toggleAdirsUnit(s, 0);
+      break;
+    case 'adirs2':
+      toggleAdirsUnit(s, 1);
+      break;
+    case 'adirs3':
+      toggleAdirsUnit(s, 2);
+      break;
+    case 'fuelLeft':
+    case 'fuelRight':
+    case 'fuelCenter':
+    case 'xFeed':
+      toggleFuelControl(s, control);
+      break;
+    case 'engMode':
+      s.systems.engineMode = s.systems.engineMode === 'START' ? 'NORM' : 'START';
+      notice(
+        s,
+        s.systems.engineMode === 'START'
+          ? 'ENG MODE START — ALLUMAGE PRÊT'
+          : 'ENG MODE NORM',
+      );
+      break;
+    case 'engMaster1':
+    case 'engMaster2': {
+      const index = control === 'engMaster1' ? 0 : 1;
+      const eng = s.engines[index];
+      eng.masterOn = !eng.masterOn;
+      const label = `MOTEUR ${index + 1}`;
+      if (!eng.masterOn) {
+        notice(s, `${label} — COUPÉ`);
+        break;
+      }
+      if (eng.running) break;
+      const readiness = engineStartReadiness(s, index);
+      if (readiness === 'READY_WINDMILL') {
+        notice(s, `${label} — VENTMILLAGE, ALLUMAGE`);
+      } else if (readiness === 'READY_APU') {
+        notice(s, `${label} — DÉMARRAGE APU BLEED`);
+      } else if (readiness === 'NO_MODE') {
+        notice(s, `${label} — METTRE ENG MODE START`);
+      } else if (readiness === 'NO_FEED') {
+        notice(s, `${label} — ALIM CARBURANT INSUFFISANTE`);
+      } else if (readiness === 'NO_FUEL') {
+        notice(s, `${label} — CARBURANT ÉPUISÉ`);
+      } else if (readiness === 'NO_BLEED') {
+        notice(s, `${label} — APU BLEED REQUIS (OU > 220 KT)`);
+      }
+      break;
+    }
+    case 'pressMode':
+    case 'outflowUp':
+    case 'outflowDown':
+      handlePressControl(s, control);
+      break;
+    case 'hydGreen':
+    case 'hydBlue':
+    case 'hydYellow':
+    case 'ptu':
+      handleHydraulicControl(s, control);
+      break;
+    case 'navLight':
+    case 'beaconLight':
+    case 'strobeLight':
+    case 'landingLight':
+    case 'taxiLight':
+    case 'wingLight':
+      handleLightControl(s, control);
+      break;
+    case 'door1L':
+    case 'door1R':
+    case 'door2L':
+    case 'door2R':
+    case 'cargoFwd':
+    case 'cargoAft':
+      toggleDoor(s, control);
+      break;
+    case 'eng1Fire':
+      toggleEngineFire(s, 0);
+      break;
+    case 'eng2Fire':
+      toggleEngineFire(s, 1);
+      break;
+    case 'eng1FireHandle':
+      pullEngineFireHandle(s, 0);
+      break;
+    case 'eng2FireHandle':
+      pullEngineFireHandle(s, 1);
+      break;
+    case 'apuFire':
+      toggleApuFire(s);
+      break;
+    case 'apuFireHandle':
+      pullApuFireHandle(s);
+      break;
+    case 'cargoFwdSmoke':
+      toggleCargoSmoke(s, 'fwd');
+      break;
+    case 'cargoAftSmoke':
+      toggleCargoSmoke(s, 'aft');
+      break;
+    case 'cargoFwdDisch':
+      dischargeCargo(s, 'fwd');
+      break;
+    case 'cargoAftDisch':
+      dischargeCargo(s, 'aft');
+      break;
+    case 'slide1L':
+      toggleSlide(s, 0);
+      break;
+    case 'slide1R':
+      toggleSlide(s, 1);
+      break;
+    case 'slide2L':
+      toggleSlide(s, 2);
+      break;
+    case 'slide2R':
+      toggleSlide(s, 3);
+      break;
+    case 'evac':
+      toggleEvacuation(s);
+      break;
+    case 'fireTest':
+      triggerFireTest(s);
+      break;
+    case 'masterWarnAck':
+      ackMasterWarning(s);
+      break;
+    case 'masterCautAck':
+      ackMasterCaution(s);
+      break;
+  }
+  if (control.startsWith('temp') || control === 'pack1' || control === 'pack2' || control === 'packFlow' || control === 'hotAir1' || control === 'hotAir2' || control === 'xBleed') {
+    handleAirControl(s, control as AirControl);
+  }
+  updateElectrical(s);
+  stepFuelSystem(s, 0);
+  updateWarnings(s);
+}

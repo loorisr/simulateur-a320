@@ -1,0 +1,275 @@
+/**
+ * Modèle de vol simplifié « point matériel + attitude ».
+ * La trajectoire verticale suit une consigne de vitesse verticale (pilotage ou AP),
+ * la vitesse évolue avec poussée, traînée et pente. L'assiette affichée est déduite
+ * de la portance requise, ce qui donne un PFD crédible sans modèle aéro complet.
+ */
+
+import type { SimState } from '../core/bus';
+import {
+  FT_TO_M,
+  G0,
+  KT_TO_MS,
+  LB_TO_N,
+  MS_TO_KT,
+  clamp,
+  norm360,
+  toDeg,
+  toRad,
+} from '../core/units';
+import { clMax } from '../fmgc/performance';
+import { isaAtAltitude, tasToIas } from './atmosphere';
+import { windComponents } from './weather';
+import { groundInfoAt } from './terrain';
+
+export const A320 = {
+  wingAreaM2: 122.6,
+  aspectRatio: 9.5,
+  oswald: 0.8,
+  cd0: 0.021,
+  flapDrag: [0, 0.012, 0.024, 0.038, 0.055],
+  flapCl0: [0.2, 0.35, 0.55, 0.72, 0.88],
+  gearDrag: 0.017,
+  spoilerDrag: 0.055,
+  rollingFriction: 0.018,
+  brakeMax: 0.38,
+};
+
+export interface FlightModelCommand {
+  vsFpm: number;
+  bankDeg: number;
+  pitchInput: number;
+  rollInput: number;
+  /** Direction au sol imposée par l'AP (ROLL OUT) ; prioritaire sur rollInput. */
+  steerInput?: number;
+}
+
+export function stepFlightModel(s: SimState, dt: number, cmd: FlightModelCommand): void {
+  const ground = groundInfoAt(s.lat, s.lon);
+  s.groundElevFt = ground.elevationFt;
+
+  const atmo = isaAtAltitude(s.altFt);
+  const mass = s.grossWeightKg;
+  const weight = mass * G0;
+  const flaps = clamp(Math.round(s.flaps), 0, 4);
+
+  if (s.onGround) {
+    stepOnGround(s, dt, cmd, atmo.density, weight, flaps);
+  } else {
+    stepInAir(s, dt, cmd, atmo.density, weight, flaps, mass);
+  }
+
+  s.groundElevFt = groundInfoAt(s.lat, s.lon).elevationFt;
+  s.aglFt = Math.max(0, s.altFt - s.groundElevFt);
+  s.aoaDeg = Math.max(0, s.pitchDeg - toDeg(Math.asin(clamp(
+    (s.vsFpm * FT_TO_M) / 60 / Math.max(1, s.tasKt * KT_TO_MS),
+    -0.7,
+    0.7,
+  ))));
+  s.hdgMagDeg = norm360(s.hdgTrueDeg - s.magVarDeg);
+  s.trackMagDeg = norm360(s.trackTrueDeg - s.magVarDeg);
+}
+
+function stepOnGround(
+  s: SimState,
+  dt: number,
+  cmd: FlightModelCommand,
+  rho: number,
+  weight: number,
+  flaps: number,
+): void {
+  s.pitchDeg = 0;
+  s.bankDeg = 0;
+  s.vsFpm = 0;
+  s.altFt = s.groundElevFt;
+  s.aglFt = 0;
+  s.gLoad = 1;
+
+  const tasMs = Math.max(0, s.tasKt * KT_TO_MS);
+  const q = 0.5 * rho * tasMs * tasMs;
+  const cd0 = A320.cd0 + A320.flapDrag[flaps] + (s.gearDown ? A320.gearDrag : 0);
+  const drag = q * A320.wingAreaM2 * cd0;
+  const thrust = s.engines[0].thrustN + s.engines[1].thrustN;
+  const rolling = s.parkingBrake ? weight * 0.5 : weight * A320.rollingFriction;
+  const brakeFactor = s.systems.hyd.brakePressurePsi > 500 ? 1 : 0.05;
+  const brakes = (s.parkingBrake
+    ? weight * 0.55
+    : s.brake * weight * A320.brakeMax + s.spoilers * weight * 0.09) * brakeFactor;
+  const reverse =
+    s.reverserDeployed && s.tasKt > 1 && s.engines.some((eng) => eng.running)
+      ? weight * 0.16
+      : 0;
+  const net = thrust - drag - rolling - brakes - reverse;
+  const accel = net / s.grossWeightKg;
+
+  s.tasKt = Math.max(0, s.tasKt + accel * MS_TO_KT * dt);
+  s.iasKt = s.tasKt;
+  s.mach = 0;
+
+  // Le vent n'agit qu'une fois l'avion en mouvement.
+  const wind = windComponents({ directionDeg: s.windDirDeg, speedKt: s.windKt });
+  const windFactor = clamp(s.tasKt / 50, 0, 1);
+  const east = s.tasKt * Math.sin(toRad(s.hdgTrueDeg)) + wind.east * windFactor;
+  const north = s.tasKt * Math.cos(toRad(s.hdgTrueDeg)) + wind.north * windFactor;
+  s.gsKt = Math.hypot(east, north);
+  s.trackTrueDeg = norm360(toDeg(Math.atan2(east, north)));
+  s.trackMagDeg = norm360(s.trackTrueDeg - s.magVarDeg);
+
+  // Direction au sol (roue avant / palonnier simplifié).
+  const steerInput = cmd.steerInput ?? cmd.rollInput;
+  const steerRate =
+    s.autolandPhase === 'ROLL_OUT'
+      ? clamp(10 - s.tasKt * 0.03, 3, 10)
+      : clamp(7 - s.tasKt * 0.035, 1.4, 7);
+  if (Math.abs(steerInput) > 0.05) {
+    s.hdgTrueDeg = norm360(s.hdgTrueDeg + steerInput * steerRate * dt);
+  }
+
+  if (s.gsKt > 0.5) {
+    const distNm = (s.gsKt * dt) / 3600;
+    const p = destinationPointLocal(s.lat, s.lon, s.trackTrueDeg, distNm);
+    s.lat = p.lat;
+    s.lon = p.lon;
+  }
+
+  const vr = s.perf.vr;
+  if (s.tasKt >= vr - 1 && cmd.vsFpm > 120) {
+    s.onGround = false;
+    s.altFt = s.groundElevFt + 4;
+    s.vsFpm = clamp(cmd.vsFpm, 500, 2200);
+    s.pitchDeg = clamp(6 + cmd.pitchInput * 4, 4, 12);
+    s.aglFt = 4;
+    s.parkingBrake = false;
+    s.brake = 0;
+  }
+}
+
+function stepInAir(
+  s: SimState,
+  dt: number,
+  cmd: FlightModelCommand,
+  rho: number,
+  weight: number,
+  flaps: number,
+  mass: number,
+): void {
+  const tasMs = Math.max(25, s.tasKt * KT_TO_MS);
+  const prevIas = s.iasKt;
+
+  // Réponse en inclinaison et en vitesse verticale (premier ordre).
+  const bankTarget = clamp(cmd.bankDeg, -67, 67);
+  s.bankDeg += (bankTarget - s.bankDeg) * Math.min(1, dt / 0.9);
+  const prevVs = s.vsFpm;
+  const vsTau = s.autolandPhase === 'FLARE' ? 0.45 : s.autolandPhase === 'LAND' ? 0.9 : 1.35;
+  s.vsFpm += (clamp(cmd.vsFpm, -6500, 5500) - s.vsFpm) * Math.min(1, dt / vsTau);
+
+  const gamma = Math.asin(
+    clamp((s.vsFpm * FT_TO_M) / 60 / tasMs, -0.65, 0.65),
+  );
+  const gammaDeg = toDeg(gamma);
+  const cosBank = Math.max(0.25, Math.cos(toRad(s.bankDeg)));
+
+  const q = 0.5 * rho * tasMs * tasMs;
+  const clRequired = weight / Math.max(1, q * A320.wingAreaM2 * cosBank);
+  const clMaxCurrent = clMax(flaps);
+  const stalled = clRequired > clMaxCurrent * 1.015;
+
+  // Décrochage : la portance s'effondre, l'avion pique.
+  if (stalled) {
+    s.vsFpm -= (clRequired - clMaxCurrent) * 900 * dt;
+  }
+
+  const cl = Math.min(clRequired, clMaxCurrent * 1.12);
+  const induced = (cl * cl) / (Math.PI * A320.aspectRatio * A320.oswald);
+  const cd =
+    A320.cd0 +
+    A320.flapDrag[flaps] +
+    (s.gearDown ? A320.gearDrag : 0) +
+    s.spoilers * A320.spoilerDrag +
+    induced +
+    (stalled ? 0.06 : 0);
+
+  const drag = q * A320.wingAreaM2 * cd;
+  const thrust = s.engines[0].thrustN + s.engines[1].thrustN;
+  const gravity = mass * G0 * Math.sin(gamma);
+  const accel = (thrust - drag - gravity) / mass;
+  s.tasKt = clamp(s.tasKt + accel * MS_TO_KT * dt, 35, 520);
+
+  const ias = tasToIas(s.tasKt, s.altFt);
+  s.iasKt = Math.max(0, ias);
+  const atmo = isaAtAltitude(s.altFt);
+  s.mach = (s.tasKt * KT_TO_MS) / atmo.speedOfSoundMs;
+
+  // Alpha et assiette affichée, cohérents avec la portance requise.
+  const alphaRad = (cl - A320.flapCl0[flaps]) / 5.35;
+  s.pitchDeg = clamp(gammaDeg + toDeg(alphaRad) + 0.4, -15, 35);
+  s.gLoad = clamp(1 / cosBank, 1, 2.6);
+
+  // Virage : w = g tan(phi) / V.
+  const turnRateDeg = toDeg((G0 * Math.tan(toRad(s.bankDeg))) / tasMs);
+  const thrustDiff = s.engines[0].thrustN - s.engines[1].thrustN;
+  const asymYaw = clamp((thrustDiff / 150000) * 2.5, -2.5, 2.5);
+  s.hdgTrueDeg = norm360(
+    s.hdgTrueDeg + (clamp(turnRateDeg, -7, 7) + asymYaw) * dt,
+  );
+
+  const wind = windComponents({ directionDeg: s.windDirDeg, speedKt: s.windKt });
+  const east = s.tasKt * Math.sin(toRad(s.hdgTrueDeg)) + wind.east;
+  const north = s.tasKt * Math.cos(toRad(s.hdgTrueDeg)) + wind.north;
+  s.gsKt = Math.max(0, Math.hypot(east, north));
+  s.trackTrueDeg = norm360(toDeg(Math.atan2(east, north)));
+
+  s.altFt += (s.vsFpm * dt) / 60;
+  if (s.altFt < 0 && s.groundElevFt <= 0) s.altFt = 0;
+
+  if (s.gsKt > 0.2) {
+    const distNm = (s.gsKt * dt) / 3600;
+    const p = destinationPointLocal(s.lat, s.lon, s.trackTrueDeg, distNm);
+    s.lat = p.lat;
+    s.lon = p.lon;
+  }
+
+  // Contact avec le sol.
+  if (s.altFt <= s.groundElevFt + 1) {
+    const descentRate = Math.abs(prevVs);
+    s.altFt = s.groundElevFt;
+    s.onGround = true;
+    s.vsFpm = 0;
+    s.pitchDeg = 0;
+    s.bankDeg = 0;
+    s.aglFt = 0;
+    if (s.spoilerArmed) s.spoilers = 1;
+    if (descentRate > 1250) {
+      s.alerts.hardLandingAt = s.time;
+      s.alerts.message = 'ATTERRISSAGE FORT';
+      s.alerts.messageAt = s.time;
+    }
+  }
+
+  s.aoaDeg = Math.max(0, s.pitchDeg - gammaDeg);
+  const trend = ((s.iasKt - prevIas) / Math.max(dt, 0.001)) * 8;
+  s.speedTrendKt += (trend - s.speedTrendKt) * Math.min(1, dt / 1.2);
+}
+
+function destinationPointLocal(
+  lat: number,
+  lon: number,
+  bearing: number,
+  distNm: number,
+): { lat: number; lon: number } {
+  const R = 3440.065;
+  const d = distNm / R;
+  const b = toRad(bearing);
+  const p1 = toRad(lat);
+  const l1 = toRad(lon);
+  const p2 = Math.asin(
+    Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b),
+  );
+  const l2 =
+    l1 +
+    Math.atan2(
+      Math.sin(b) * Math.sin(d) * Math.cos(p1),
+      Math.cos(d) - Math.sin(p1) * Math.sin(p2),
+    );
+  return { lat: toDeg(p2), lon: ((toDeg(l2) + 540) % 360) - 180 };
+}
