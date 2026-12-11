@@ -3,6 +3,7 @@
 import { clamp } from '../core/units';
 import { RHO0, iasToTas, isaAtAltitude, machFromTas, tasFromMach } from '../sim/atmosphere';
 import type { FlightPhase, SimState } from '../core/bus';
+import { activeWaypoint } from './flightPlan';
 
 export const WING_AREA_M2 = 122.6;
 export const G0 = 9.80665;
@@ -114,7 +115,23 @@ export function managedSpeed(
 
 /** Effective target speed (managed or selected on the FCU). */
 export function targetSpeed(s: SimState, managed: ManagedTarget): ManagedTarget {
-  if (s.fcu.spdManaged) return managed;
+  if (s.fcu.spdManaged) {
+    // Managed speed respects the active waypoint speed constraint when close.
+    const wp = activeWaypoint(s.flightPlan);
+    if (
+      wp?.speedConstraintKt != null &&
+      s.nextWpDistNm < 12 &&
+      managed.iasKt > wp.speedConstraintKt
+    ) {
+      const iasKt = Math.max(vlsKt(s), wp.speedConstraintKt);
+      return {
+        iasKt,
+        mach: machFromTas(iasToTas(iasKt, s.altFt), s.altFt),
+        isMach: false,
+      };
+    }
+    return managed;
+  }
   if (s.fcu.spdIsMach) {
     return {
       iasKt: iasFromMach(s.fcu.spd, s.altFt),

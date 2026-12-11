@@ -981,6 +981,38 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
       updateFmsState();
       break;
     }
+    case 'secErase': {
+      if (!s.secFlightPlan) {
+        message('NO SEC F-PLN');
+        break;
+      }
+      s.secFlightPlan = null;
+      message('SEC F-PLN ERASED');
+      break;
+    }
+    case 'setConstraint': {
+      const idx = cmd.index ?? -1;
+      const leg = s.flightPlan.legs[idx];
+      if (!leg) {
+        message('CSTR NOT POSSIBLE');
+        break;
+      }
+      if (cmd.altFt !== undefined) {
+        leg.altConstraintFt =
+          cmd.altFt == null ? null : clamp(Math.round(cmd.altFt), 0, 45000);
+      }
+      if (cmd.spdKt !== undefined) {
+        leg.speedConstraintKt =
+          cmd.spdKt == null ? null : clamp(Math.round(cmd.spdKt), 100, 350);
+      }
+      message(
+        leg.altConstraintFt == null && leg.speedConstraintKt == null
+          ? `${leg.ident} CSTR CLEARED`
+          : `${leg.ident} CSTR ${leg.altConstraintFt != null ? `${leg.altConstraintFt} FT` : ''}${leg.altConstraintFt != null && leg.speedConstraintKt != null ? ' / ' : ''}${leg.speedConstraintKt != null ? `${leg.speedConstraintKt} KT` : ''}`,
+      );
+      updateFmsState();
+      break;
+    }
     case 'missedApproach': {
       const rwy = s.flightPlan.arrivalRunway;
       const dest = s.flightPlan.destination;

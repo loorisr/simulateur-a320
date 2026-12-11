@@ -4,6 +4,7 @@ import type { SimState, VertArmed, VertMode } from '../core/bus';
 import { clamp, fpaToFpm } from '../core/units';
 import { vsForAltitudeCapture } from './controlLaws';
 import { stepAutolandVertical } from './autoland';
+import { activeWaypoint } from '../fmgc/flightPlan';
 
 export interface VerticalGuidanceResult {
   mode: VertMode | null;
@@ -37,7 +38,18 @@ export function stepVerticalGuidance(s: SimState, targetIasKt: number): Vertical
   }
 
   const alt = s.baroAltFt;
-  const altTarget = s.fcu.alt;
+  let altTarget = s.fcu.alt;
+  // Managed DES respects the active waypoint altitude constraint: do not
+  // descend through a constraint that sits above the FCU altitude.
+  if (
+    s.fcu.altManaged &&
+    mode === 'DES' &&
+    (s.phase === 'DESCENT' || s.phase === 'APPROACH') &&
+    s.nextWpDistNm < 25
+  ) {
+    const cstr = activeWaypoint(s.flightPlan)?.altConstraintFt;
+    if (cstr != null && cstr > altTarget + 100) altTarget = cstr;
+  }
   const error = altTarget - alt;
   const closingVs = s.vsFpm;
 

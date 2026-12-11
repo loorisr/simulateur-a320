@@ -22,6 +22,7 @@ const KEYS = [
   ['K', 'Interactive full-flight checklist'],
   ['P', 'Pause'],
   ['1 / 2 / 4 / 8', 'Simulation speed ×1, ×2, ×4, ×8'],
+  ['Ctrl+S', 'Save progress to a file'],
   ['H', 'This help'],
 ];
 
@@ -61,6 +62,16 @@ export function HelpOverlay({ open, onClose }: HelpProps) {
               Type in the scratchpad (or use the on-screen keypad), then click an LSK ‹ / ›.
               F-PLN: type an ident then left LSK to insert it, or right LSK for a DIRECT TO.
               Type <b>DEL</b> then left LSK to delete a waypoint.
+              Type <b>FL180</b>, <b>220</b> or <b>FL180/220</b> then left LSK to set an altitude/speed
+              constraint on the waypoint (<b>-</b> clears it).
+              TAKEOFF computes V1/VR/V2 from weight and FLEX; HOLD, SEC, WX (METAR/ATIS + presets)
+              and APPR (ILS minima, missed approach) have their own pages.
+              DEP/ARR offers SID/STAR transition fixes to insert.
+            </p>
+            <h3>Progress file</h3>
+            <p>
+              <b>SAVE</b> downloads the whole flight as a JSON file (or press <b>Ctrl+S</b>).
+              <b> LOAD</b> reads it back and restores the simulation.
             </p>
             <h3>Scenarios</h3>
             <p>

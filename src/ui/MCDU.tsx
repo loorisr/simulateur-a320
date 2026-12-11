@@ -6,9 +6,24 @@ import { formatHdg } from '../core/units';
 import { formatFreqMhz, searchWaypoints } from '../navdata/database';
 import { routeDistanceNm } from '../fmgc/flightPlan';
 import { computeFuelPrediction } from '../fmgc/fuelPrediction';
-import { getProcedures } from '../fmgc/procedures';
+import { findProcedure, getProcedures } from '../fmgc/procedures';
+import { takeoffSpeeds } from '../fmgc/performance';
 
-type Page = 'INIT' | 'INITB' | 'FPLN' | 'DIR' | 'PERF' | 'RADNAV' | 'PROG' | 'FUELPRED' | 'DEPARR';
+type Page =
+  | 'INIT'
+  | 'INITB'
+  | 'FPLN'
+  | 'DIR'
+  | 'PERF'
+  | 'RADNAV'
+  | 'PROG'
+  | 'FUELPRED'
+  | 'DEPARR'
+  | 'TAKEOFF'
+  | 'HOLD'
+  | 'SEC'
+  | 'WX'
+  | 'APPR';
 
 interface McduProps {
   state: SimState;
@@ -21,10 +36,15 @@ const PAGES: Array<{ id: Page; label: string }> = [
   { id: 'FPLN', label: 'F-PLN' },
   { id: 'DIR', label: 'DIR' },
   { id: 'PERF', label: 'PERF' },
+  { id: 'TAKEOFF', label: 'TAKEOFF' },
   { id: 'RADNAV', label: 'RAD NAV' },
+  { id: 'APPR', label: 'APPR' },
   { id: 'PROG', label: 'PROG' },
   { id: 'FUELPRED', label: 'FUEL PRED' },
   { id: 'DEPARR', label: 'DEP/ARR' },
+  { id: 'HOLD', label: 'HOLD' },
+  { id: 'SEC', label: 'SEC' },
+  { id: 'WX', label: 'WX' },
 ];
 
 interface Cell {
@@ -44,6 +64,74 @@ function parseNumber(input: string): number | null {
   if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return null;
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : null;
+}
+
+/** Parses an MCDU constraint entry: `FL180`, `6000`, `220`, `6000/220`, `FL180/220`. */
+export function parseConstraintInput(input: string): {
+  altFt?: number | null;
+  spdKt?: number | null;
+} | null {
+  const t = input.trim().toUpperCase();
+  if (!t) return null;
+  if (t === '-' || t === 'CLEAR') return { altFt: null, spdKt: null };
+  const parseAlt = (s: string): number | null | undefined => {
+    if (s === '') return undefined;
+    if (s === '-') return null;
+    let m = s.match(/^FL?(\d{2,3})$/);
+    if (m) return Number(m[1]) * 100;
+    m = s.match(/^A(\d{3,5})$/);
+    if (m) return Number(m[1]);
+    if (/^\d{3,5}$/.test(s)) {
+      const n = Number(s);
+      return n >= 800 ? n : undefined;
+    }
+    return undefined;
+  };
+  const parseSpd = (s: string): number | null | undefined => {
+    if (s === '') return undefined;
+    if (s === '-') return null;
+    let m = s.match(/^S(\d{2,3})$/);
+    if (m) return Number(m[1]);
+    m = s.match(/^(\d{2,3})KT$/);
+    if (m) return Number(m[1]);
+    if (/^\d{2,3}$/.test(s)) return Number(s);
+    return undefined;
+  };
+  if (t.includes('/')) {
+    const [left, right] = t.split('/');
+    const altFt = parseAlt(left.trim());
+    const spdKt = parseSpd((right ?? '').trim());
+    if (altFt === undefined && spdKt === undefined) return null;
+    const out: { altFt?: number | null; spdKt?: number | null } = {};
+    if (altFt !== undefined) out.altFt = altFt;
+    if (spdKt !== undefined) out.spdKt = spdKt;
+    return out;
+  }
+  if (/^(FL?|A)/.test(t)) {
+    const altFt = parseAlt(t);
+    return altFt === undefined ? null : { altFt };
+  }
+  if (/^\d{3,5}$/.test(t)) {
+    const n = Number(t);
+    return n <= 400 ? { spdKt: n } : { altFt: n };
+  }
+  if (/^(S|\d{2,3}KT$)/.test(t)) {
+    const spdKt = parseSpd(t);
+    return spdKt === undefined ? null : { spdKt };
+  }
+  if (/^\d{2,3}$/.test(t)) return { spdKt: Number(t) };
+  return null;
+}
+
+/** Short constraint label for the F-PLN, e.g. `FL180/220`. */
+export function constraintLabel(
+  altFt: number | null | undefined,
+  spdKt: number | null | undefined,
+): string | undefined {
+  const parts: string[] = [];
+  if (altFt != null) parts.push(`FL${Math.round(altFt / 100)}`);
+  if (spdKt != null) parts.push(`${Math.round(spdKt)}KT`);
+  return parts.length ? parts.join('/') : undefined;
 }
 
 function McduComponent({ state, send }: McduProps) {
@@ -181,6 +269,14 @@ function McduComponent({ state, send }: McduProps) {
       infoCell('ZFW', `${fp.zeroFuelT.toFixed(1)} T`),
     ],
     [
+      { label: 'PAX', value: String(state.perf.paxCount), onLeft: () => setField('pax', state.perf.paxCount) },
+      { label: 'CARGO', value: `${state.perf.cargoKg} KG`, onRight: () => setField('cargo', state.perf.cargoKg) },
+    ],
+    [
+      { label: 'CG', value: `${state.perf.cgPct.toFixed(1)} %`, onLeft: () => setField('cg', state.perf.cgPct) },
+      { label: 'COST IDX', value: String(state.perf.costIndex), onRight: () => setField('costIndex', state.perf.costIndex) },
+    ],
+    [
       { label: 'STATUS', value: 'INIT B', small: true },
       {
         label: 'NEXT',
@@ -234,6 +330,20 @@ function McduComponent({ state, send }: McduProps) {
       send({ type: 'mcdu', action: 'setSid', ident: next?.id ?? '' });
     };
     const clearSid = () => send({ type: 'mcdu', action: 'setSid', ident: '' });
+    const cycleSidTrans = () => {
+      const proc = plan.sid ? findProcedure(plan.sid, 'SID') : null;
+      const trans = proc?.transitions ?? [];
+      if (!trans.length) {
+        setMsg('NO TRANS AVAILABLE');
+        return;
+      }
+      const missing = trans.find((t) => !plan.legs.some((l) => l.ident === t));
+      if (!missing) {
+        setMsg('TRANS IN PLAN');
+        return;
+      }
+      send({ type: 'mcdu', action: 'insertWaypoint', ident: missing, index: 1 });
+    };
     const cycleStar = () => {
       if (stars.length === 0) {
         setMsg('NO STAR AVAILABLE');
@@ -244,6 +354,20 @@ function McduComponent({ state, send }: McduProps) {
       send({ type: 'mcdu', action: 'setStar', ident: next?.id ?? '' });
     };
     const clearStar = () => send({ type: 'mcdu', action: 'setStar', ident: '' });
+    const cycleStarTrans = () => {
+      const proc = plan.star ? findProcedure(plan.star, 'STAR') : null;
+      const trans = proc?.transitions ?? [];
+      if (!trans.length) {
+        setMsg('NO TRANS AVAILABLE');
+        return;
+      }
+      const missing = trans.find((t) => !plan.legs.some((l) => l.ident === t));
+      if (!missing) {
+        setMsg('TRANS IN PLAN');
+        return;
+      }
+      send({ type: 'mcdu', action: 'insertWaypoint', ident: missing, index: Math.max(1, plan.legs.length - 1) });
+    };
 
     return [
       [
@@ -285,6 +409,20 @@ function McduComponent({ state, send }: McduProps) {
         { label: 'STAR RWY', value: stars[0]?.runway ?? plan.arrivalRunway ?? '----' },
       ],
       [
+        {
+          label: 'SID TRANS',
+          value: plan.sid ? (findProcedure(plan.sid, 'SID')?.transitions?.join(' ') ?? '----') : '----',
+          onLeft: cycleSidTrans,
+          leftTitle: 'Insert next SID transition fix',
+        },
+        {
+          label: 'STAR TRANS',
+          value: plan.star ? (findProcedure(plan.star, 'STAR')?.transitions?.join(' ') ?? '----') : '----',
+          onRight: cycleStarTrans,
+          rightTitle: 'Insert next STAR transition fix',
+        },
+      ],
+      [
         { label: 'ARR RWY', value: plan.arrivalRunway ?? '----' },
         { label: 'APP', value: plan.arrivalRunway ? 'ILS' : '---' },
       ],
@@ -309,9 +447,19 @@ function McduComponent({ state, send }: McduProps) {
       const active = index === plan.activeLeg;
       const passed = index < plan.activeLeg;
       const seg = next ? distanceNm(leg.lat, leg.lon, next.lat, next.lon) : 0;
+      const cstrParts: string[] = [];
+      const cstr = constraintLabel(leg.altConstraintFt, leg.speedConstraintKt);
+      if (cstr) cstrParts.push(cstr);
+      if (leg.hold) cstrParts.push('HOLD');
+      if (leg.missedApproach) cstrParts.push('MIS');
       const leftAction = () => {
         if (scratch.trim().toUpperCase() === 'DEL') {
           sendAndClear({ type: 'mcdu', action: 'deleteLeg', index });
+          return;
+        }
+        const c = parseConstraintInput(scratch.trim());
+        if (c) {
+          sendAndClear({ type: 'mcdu', action: 'setConstraint', index, ...c });
           return;
         }
         if (scratch.trim()) {
@@ -333,13 +481,14 @@ function McduComponent({ state, send }: McduProps) {
           value: `${leg.ident}${leg.kind === 'airport' ? ' ⬛' : ''}`,
           active,
           onLeft: leftAction,
-          leftTitle: 'Insert scratchpad before this waypoint / DEL to delete',
+          leftTitle: 'Constraint FL180 · 220 · FL180/220 · waypoint ident to insert · DEL to delete',
           onRight: rightAction,
           rightTitle: 'DIRECT TO this waypoint',
         },
         {
           label: next ? 'DIST' : 'DEST',
           value: next ? `${Math.round(seg)} NM` : '----',
+          hint: cstrParts.length ? cstrParts.join(' ') : undefined,
           active,
         },
       ]);
@@ -425,7 +574,200 @@ function McduComponent({ state, send }: McduProps) {
     ],
   ];
 
-  const setField = (field: 'v1' | 'vr' | 'v2' | 'flex' | 'vapp' | 'transAlt', current: number) => {
+  const pageTakeoff = (): Cell[][] => {
+    const to = takeoffSpeeds(state.grossWeightKg, state.perf.flexC, state.perf.paxCount);
+    return [
+      [
+        { label: 'V1', value: String(state.perf.v1), onLeft: () => setField('v1', state.perf.v1) },
+        { label: 'VR', value: String(state.perf.vr), onRight: () => setField('vr', state.perf.vr) },
+      ],
+      [
+        { label: 'V2', value: String(state.perf.v2), onLeft: () => setField('v2', state.perf.v2) },
+        { label: 'FLX', value: `${state.perf.flexC}°`, onRight: () => setField('flex', state.perf.flexC) },
+      ],
+      [
+        {
+          label: 'SPEEDS',
+          value: 'COMPUTE',
+          hint: `V1 ${to.v1} VR ${to.vr} V2 ${to.v2}`,
+          onLeft: () => send({ type: 'mcdu', action: 'takeoffCalc' }),
+          leftTitle: 'Compute V1/VR/V2 from weight and FLEX',
+        },
+        { label: 'FLEX N1', value: `${to.flexN1.toFixed(1)} %`, small: true },
+      ],
+      [
+        { label: 'CG', value: `${state.perf.cgPct.toFixed(1)} %`, onLeft: () => setField('cg', state.perf.cgPct) },
+        { label: 'GW', value: `${(state.grossWeightKg / 1000).toFixed(1)} T` },
+      ],
+      [
+        { label: 'PAX', value: String(state.perf.paxCount), onLeft: () => setField('pax', state.perf.paxCount) },
+        { label: 'FLAPS', value: state.flaps === 0 ? 'UP' : String(state.flaps) },
+      ],
+      [
+        { label: 'PERF', value: 'BACK', onLeft: () => setPage('PERF') },
+        { label: 'F-PLN', value: 'BACK', onRight: () => setPage('FPLN') },
+      ],
+    ];
+  };
+
+  const pageHold = (): Cell[][] => [
+    [
+      {
+        label: 'HOLD FIX',
+        value: scratch || state.holdIdent || plan.legs[plan.activeLeg]?.ident || '----',
+        active: true,
+        onLeft: () => {
+          const ident = scratch.trim().toUpperCase() || plan.legs[plan.activeLeg]?.ident || '';
+          if (!ident) {
+            setMsg('ENTER A FIX');
+            return;
+          }
+          sendAndClear({ type: 'mcdu', action: 'hold', ident });
+        },
+      },
+      { label: 'STATE', value: state.holdActive ? `ACTIVE ${state.holdIdent}` : 'OFF' },
+    ],
+    [
+      {
+        label: 'SET HOLD',
+        value: 'EXECUTE',
+        hint: 'LSK 1L',
+        onLeft: () => {
+          const ident = scratch.trim().toUpperCase() || plan.legs[plan.activeLeg]?.ident || '';
+          if (!ident) {
+            setMsg('ENTER A FIX');
+            return;
+          }
+          sendAndClear({ type: 'mcdu', action: 'hold', ident });
+        },
+      },
+      {
+        label: 'CLEAR',
+        value: 'EXIT HOLD',
+        onRight: () => send({ type: 'mcdu', action: 'holdClear' }),
+      },
+    ],
+    [
+      { label: 'F-PLN', value: 'BACK', onLeft: () => setPage('FPLN') },
+      { label: 'DIR', value: 'BACK', onRight: () => setPage('DIR') },
+    ],
+  ];
+
+  const pageSec = (): Cell[][] => {
+    const sec = state.secFlightPlan;
+    return [
+      [
+        { label: 'SEC RTE', value: sec ? `${sec.origin}/${sec.destination}` : '----', small: true },
+        { label: 'LEGS', value: sec ? String(sec.legs.length) : '----' },
+      ],
+      [
+        { label: 'SEC FIXES', value: sec ? sec.legs.map((l) => l.ident).slice(0, 4).join(' ') : 'NO SEC', small: true },
+        {
+          label: 'COPY ACTIVE',
+          value: 'COPY',
+          onRight: () => send({ type: 'mcdu', action: 'secCopy' }),
+          rightTitle: 'Copy active plan to SEC',
+        },
+      ],
+      [
+        {
+          label: 'SWAP',
+          value: 'ACTIVATE SEC',
+          onLeft: () => send({ type: 'mcdu', action: 'secSwap' }),
+          leftTitle: 'Swap active and SEC plans',
+        },
+        {
+          label: 'ERASE',
+          value: 'DELETE SEC',
+          onRight: () => send({ type: 'mcdu', action: 'secErase' }),
+          rightTitle: 'Erase the SEC plan',
+        },
+      ],
+      [
+        { label: 'F-PLN', value: 'BACK', onLeft: () => setPage('FPLN') },
+        { label: 'INIT', value: 'BACK', onRight: () => setPage('INIT') },
+      ],
+    ];
+  };
+
+  const pageWx = (): Cell[][] => {
+    const presets = ['CAVOK', 'RAIN', 'CROSSWIND', 'STORM', 'WINTER'];
+    const rows: Cell[][] = [
+      [
+        { label: 'METAR', value: state.metar || '----', small: true },
+        { label: 'WX', value: state.weatherPreset, small: true },
+      ],
+      [
+        { label: 'ATIS', value: state.atis || '----', small: true },
+        { label: 'QNH', value: String(state.qnhHpa) },
+      ],
+    ];
+    for (let i = 0; i < presets.length; i += 2) {
+      const left = presets[i];
+      const right = presets[i + 1];
+      rows.push([
+        {
+          label: 'PRESET',
+          value: left,
+          active: state.weatherPreset === left,
+          onLeft: () => send({ type: 'mcdu', action: 'setWeatherPreset', ident: left }),
+        },
+        right
+          ? {
+              label: 'PRESET',
+              value: right,
+              active: state.weatherPreset === right,
+              onRight: () => send({ type: 'mcdu', action: 'setWeatherPreset', ident: right }),
+            }
+          : { label: '', value: '' },
+      ]);
+    }
+    rows.push([
+      { label: 'PROG', value: 'BACK', onLeft: () => setPage('PROG') },
+      { label: 'INIT', value: 'BACK', onRight: () => setPage('INIT') },
+    ]);
+    return rows;
+  };
+
+  const pageAppr = (): Cell[][] => [
+    [
+      {
+        label: 'ILS',
+        value: formatFreqMhz(state.radio.ilsFreq),
+        hint: state.radio.ilsIdent ?? '----',
+        onLeft: () => setRadio('ils', state.radio.ilsFreq),
+      },
+      {
+        label: 'RWY',
+        value: state.radio.ilsRunway ?? plan.arrivalRunway ?? '----',
+        hint: state.radio.ilsCat ? `CAT ${state.radio.ilsCat}` : plan.destination,
+      },
+    ],
+    [
+      { label: 'CRS', value: state.radio.ilsCourseTrue != null ? formatHdg(state.radio.ilsCourseTrue - state.magVarDeg) : '---' },
+      { label: 'G/S', value: state.radio.ilsGsAngle != null ? `${state.radio.ilsGsAngle.toFixed(1)}°` : '---' },
+    ],
+    [
+      { label: 'DH', value: state.radio.ilsCat === 'III' ? 'DH 50 FT' : 'DH 200 FT', small: true },
+      { label: 'VOR RAW', value: `${state.radio.nav1Ident ?? '---'} ${state.radio.nav1DistNm != null ? state.radio.nav1DistNm.toFixed(1) : '--'} NM`, small: true },
+    ],
+    [
+      {
+        label: 'MISSED APPR',
+        value: 'LOAD',
+        hint: plan.arrivalRunway ?? 'NO RWY',
+        onLeft: () => send({ type: 'mcdu', action: 'missedApproach' }),
+        leftTitle: 'Load missed-approach legs',
+      },
+      { label: 'VOR2', value: `${state.radio.nav2Ident ?? '---'}`, small: true },
+    ],
+    [
+      { label: 'RAD NAV', value: 'BACK', onLeft: () => setPage('RADNAV') },
+      { label: 'F-PLN', value: 'BACK', onRight: () => setPage('FPLN') },
+    ],
+  ];
+
+  const setField = (field: 'v1' | 'vr' | 'v2' | 'flex' | 'vapp' | 'transAlt' | 'costIndex' | 'pax' | 'cargo' | 'cg', current: number) => {
     if (!scratch.trim()) {
       setScratch(String(current));
       return;
@@ -437,6 +779,7 @@ function McduComponent({ state, send }: McduProps) {
     }
     sendAndClear({ type: 'mcdu', action: 'setPerf', field, value: n });
   };
+
 
   const pageRadNav = (): Cell[][] => [
     [
@@ -544,6 +887,16 @@ function McduComponent({ state, send }: McduProps) {
         return pageFuelPred();
       case 'DEPARR':
         return pageDepArr();
+      case 'TAKEOFF':
+        return pageTakeoff();
+      case 'HOLD':
+        return pageHold();
+      case 'SEC':
+        return pageSec();
+      case 'WX':
+        return pageWx();
+      case 'APPR':
+        return pageAppr();
     }
   })();
 
@@ -557,8 +910,10 @@ function McduComponent({ state, send }: McduProps) {
           : page === 'DEPARR'
             ? 'DEP/ARR'
             : page === 'RADNAV'
-            ? 'RAD NAV'
-            : page;
+              ? 'RAD NAV'
+              : page === 'SEC'
+                ? 'SEC F-PLN'
+                : page;
 
   return (
     <section className="mcdu">
@@ -678,13 +1033,17 @@ const mcduSignature = (s: SimState): string =>
     s.flightPlan.arrivalRunway,
     s.flightPlan.cruiseAltFt,
     s.flightPlan.activeLeg,
-    s.flightPlan.legs.map((l) => `${l.ident}:${l.kind}`).join(','),
+    s.flightPlan.legs.map((l) => `${l.ident}:${l.kind}:${l.altConstraintFt ?? ''}:${l.speedConstraintKt ?? ''}:${l.hold ? 'H' : ''}:${l.missedApproach ? 'M' : ''}`).join(','),
     s.perf.v1,
     s.perf.vr,
     s.perf.v2,
     s.perf.flexC,
     s.perf.vapp,
     s.perf.transAltFt,
+    s.perf.costIndex,
+    s.perf.paxCount,
+    s.perf.cargoKg,
+    s.perf.cgPct,
     s.radio.ilsFreq,
     s.radio.nav1Freq,
     s.radio.nav2Freq,
@@ -696,6 +1055,15 @@ const mcduSignature = (s: SimState): string =>
     s.radio.nav1DistNm == null ? '' : s.radio.nav1DistNm.toFixed(0),
     s.radio.dmeNm == null ? '' : s.radio.dmeNm.toFixed(1),
     s.radio.ilsCourseTrue == null ? '' : Math.round(s.radio.ilsCourseTrue),
+    s.radio.ilsCat,
+    s.radio.ilsGsAngle == null ? '' : s.radio.ilsGsAngle.toFixed(1),
+    s.radio.ilsRunway,
+    s.holdIdent,
+    s.holdActive,
+    s.secFlightPlan ? s.secFlightPlan.legs.map((l) => l.ident).join(',') : '',
+    s.metar,
+    s.weatherPreset,
+    s.flaps,
     s.radio.locDots.toFixed(1),
     s.radio.gsDots.toFixed(1),
     s.radio.locValid,

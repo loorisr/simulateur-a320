@@ -56,6 +56,8 @@ export type SimCommand =
         | 'holdClear'
         | 'secCopy'
         | 'secSwap'
+        | 'secErase'
+        | 'setConstraint'
         | 'missedApproach'
         | 'takeoffCalc'
         | 'setCostIndex'
@@ -67,6 +69,8 @@ export type SimCommand =
       value?: number;
       ident?: string;
       index?: number;
+      altFt?: number | null;
+      spdKt?: number | null;
       runway?: string | null;
       field?: 'v1' | 'vr' | 'v2' | 'flex' | 'vapp' | 'transAlt' | 'costIndex' | 'pax' | 'cargo' | 'cg';
       radio?: 'nav1' | 'nav2' | 'ils';
