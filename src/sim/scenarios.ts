@@ -202,7 +202,9 @@ function setupCruise(s: SimState): void {
   s.systems.press.deltaPsi = 8.96;
   s.systems.press.outflow = 0.6;
   s.systems.press.warning = false;
+  s.systems.press.schedule = 'CRZ';
   s.phase = 'CRUISE';
+  s.systems.warnings.fwcPhase = 6;
   s.mcduMessage = 'CRUISE — AP1 / NAV / ALT';
   s.mcduMessageAt = s.startedAt;
 }
@@ -292,6 +294,7 @@ export function applyApproachSetup(
   s.autobrake = setup.autobrake ?? 'MED';
   s.autobrakeActive = false;
   s.phase = 'APPROACH';
+  s.systems.warnings.fwcPhase = 6;
   s.qnhHpa = 1013;
   s.baroAltFt = alt;
   s.isaDevC = 5;
@@ -355,6 +358,7 @@ function setupColdAndDark(s: SimState): void {
   s.latMode = null;
   s.vertMode = null;
   s.phase = 'PREFLIGHT';
+  s.systems.warnings.fwcPhase = 1;
   s.systems.electrical = {
     bat1: false,
     bat2: false,
@@ -378,7 +382,19 @@ function setupColdAndDark(s: SimState): void {
     bat1Ah: 23,
     bat2Ah: 23,
     loadShedActive: false,
-    staticInverterOn: true,
+    staticInverterOn: false,
+    ac1Powered: false,
+    ac2Powered: false,
+    dc1Powered: false,
+    dc2Powered: false,
+    dcBatPowered: false,
+    busTie: true,
+    busTieClosed: false,
+    essTrOn: false,
+    galyShed: false,
+    idgDisc: [false, false],
+    idgFault: [false, false],
+    idgOilC: [15, 15],
   };
   s.systems.apu = {
     masterOn: false,
@@ -403,16 +419,19 @@ function setupColdAndDark(s: SimState): void {
   s.systems.press.mode = 'AUTO';
   s.systems.press.cabinAltFt = 0;
   s.systems.press.deltaPsi = 0;
-  s.systems.hyd.green = { pumpOn: false, pressurePsi: 0, reservoirPct: 100, leak: false };
-  s.systems.hyd.blue = { pumpOn: false, pressurePsi: 0, reservoirPct: 100, leak: false };
-  s.systems.hyd.yellow = { pumpOn: false, pressurePsi: 0, reservoirPct: 100, leak: false };
+  s.systems.hyd.green = { pumpOn: false, pressurePsi: 0, reservoirPct: 100, leak: false, pumpRunning: false };
+  s.systems.hyd.blue = { pumpOn: false, pressurePsi: 0, reservoirPct: 100, leak: false, pumpRunning: false };
+  s.systems.hyd.yellow = { pumpOn: false, pressurePsi: 0, reservoirPct: 100, leak: false, pumpRunning: false };
   s.systems.hyd.ptuOn = true;
   s.systems.hyd.ptuActive = false;
   s.systems.hyd.brakePressurePsi = 0;
   s.systems.hyd.brakeTempC = 20;
+  s.systems.hyd.brakeTempsC = [20, 20, 20, 20];
+  s.systems.hyd.tirePsi = [200, 200, 200, 200];
   s.systems.hyd.brakeHot = false;
   s.systems.hyd.brakeAccuPsi = 3000;
-  s.systems.lights = { nav: false, beacon: false, strobe: false, landing: false, taxi: false, wing: false };
+  s.systems.lights = { nav: false, beacon: false, strobe: false, landing: false, taxi: false, wing: false, seatBelts: false, noSmoking: false };
+  s.thsDeg = 0;
   s.systems.warnings.fireTestUntil = 0;
   s.systems.warnings.items = [];
   s.systems.warnings.masterWarning = false;

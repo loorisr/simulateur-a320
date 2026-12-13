@@ -2,7 +2,8 @@
 
 import type { AthrMode, SimState } from '../core/bus';
 import { clamp } from '../core/units';
-import { idleN1, maxN1 } from '../sim/engines';
+import { detentN1, idleN1, maxN1 } from '../sim/engines';
+import { votedIasKt } from '../systems/airData';
 
 export interface AutothrustResult {
   mode: AthrMode;
@@ -42,7 +43,7 @@ export class AutothrustController {
       let mode: AthrMode = 'THR_LVR';
       if (s.thrustRating === 'TOGA' && !s.athr) mode = 'MAN_TOGA';
       else if (s.thrustRating === 'FLX' && !s.athr) mode = 'MAN_FLX';
-      return { mode, n1Target: s.onGround ? leverN1 : leverN1 };
+      return { mode, n1Target: detentN1(s) ?? leverN1 };
     }
 
     let mode: AthrMode;
@@ -60,7 +61,8 @@ export class AutothrustController {
     }
 
     mode = targetIsMach ? 'MACH' : 'SPEED';
-    const error = targetIasKt - s.iasKt;
+    // The A/THR flies the voted ADR airspeed (wrong with blocked pitots).
+    const error = targetIasKt - votedIasKt(s);
     if (!this.initialized) {
       this.integral = clamp(s.n1, 25, 95);
       this.initialized = true;

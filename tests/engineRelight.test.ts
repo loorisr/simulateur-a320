@@ -15,6 +15,8 @@ describe('in-flight engine relight', () => {
     s.engines[0].masterOn = true;
     s.engines[0].running = false;
 
+    expect(engineStartReadiness(s, 0)).toBe('OUT_OF_ENVELOPE'); // FL350
+    s.altFt = 25000;
     expect(engineStartReadiness(s, 0)).toBe('READY_WINDMILL');
 
     s.systems.engineMode = 'NORM';
@@ -22,6 +24,8 @@ describe('in-flight engine relight', () => {
 
     s.systems.engineMode = 'START';
     s.iasKt = 180;
+    expect(engineStartReadiness(s, 0)).toBe('OUT_OF_ENVELOPE'); // starter: FL200 max
+    s.altFt = 15000;
     expect(engineStartReadiness(s, 0)).toBe('NO_BLEED');
 
     s.systems.apu.available = true;
@@ -42,6 +46,9 @@ describe('in-flight engine relight', () => {
 
   it('relights engine 1 by windmilling with engine 2 running', () => {
     resetSimulation('cruise');
+    // Windmill relight envelope: below FL270.
+    getSimulationState().altFt = 25000;
+    getSimulationState().fcu.alt = 25000;
     runSimulation(1);
     applySimCommand({ type: 'system', control: 'engMode' });
     applySimCommand({ type: 'system', control: 'engMaster1' });

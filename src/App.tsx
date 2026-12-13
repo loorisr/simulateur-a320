@@ -25,6 +25,8 @@ import { QuickOverhead } from './ui/QuickOverhead';
 import { PedestalAux } from './ui/PedestalAux';
 import { EvacuationView } from './ui/evacuation/EvacuationView';
 import { EfbOverlay } from './ui/Efb';
+import { InstructorStation } from './ui/InstructorStation';
+import { Isis } from './ui/Isis';
 import { createSnapshot, describeProgress, downloadSnapshot, readSnapshotFile } from './ui/progressSave';
 
 function utcClock(state: SimState): string {
@@ -128,6 +130,8 @@ export default function App() {
   const [checklistOpen, setChecklistOpen] = useState(false);
   const [evacViewOpen, setEvacViewOpen] = useState(false);
   const [efbOpen, setEfbOpen] = useState(false);
+  const [iosOpen, setIosOpen] = useState(false);
+  const [side, setSide] = useState<'CAPT' | 'FO'>('CAPT');
   const [saveInfo, setSaveInfo] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const openHelp = useCallback(() => setHelpOpen(true), []);
@@ -147,6 +151,8 @@ export default function App() {
   evacRef.current = evacViewOpen;
   const efbRef = useRef(efbOpen);
   efbRef.current = efbOpen;
+  const iosRef = useRef(iosOpen);
+  iosRef.current = iosOpen;
 
   useEffect(() => {
     stateRef.current = state;
@@ -284,6 +290,10 @@ export default function App() {
         if (code === 'Escape' || code === 'KeyC') setEfbOpen(false);
         return;
       }
+      if (iosRef.current) {
+        if (code === 'Escape' || code === 'KeyI') setIosOpen(false);
+        return;
+      }
       if (evacRef.current) {
         if (code === 'Escape') setEvacViewOpen(false);
         return;
@@ -310,9 +320,21 @@ export default function App() {
         return;
       }
 
+      if (code === 'BracketLeft' || code === 'BracketRight') {
+        // Pitch trim wheel: [ nose down, ] nose up (held).
+        if (!e.repeat) send({ type: 'trim', direction: code === 'BracketRight' ? 1 : -1 });
+        return;
+      }
+
       if (e.repeat) return;
 
       switch (code) {
+        case 'KeyI':
+          setIosOpen(true);
+          break;
+        case 'KeyY':
+          setSide((v) => (v === 'CAPT' ? 'FO' : 'CAPT'));
+          break;
         case 'Space':
           send({ type: 'ap', button: 'toga' });
           break;
@@ -398,6 +420,7 @@ export default function App() {
         flushAxes();
       }
       if (e.code === 'KeyB') send({ type: 'brake', value: 0 });
+      if (e.code === 'BracketLeft' || e.code === 'BracketRight') send({ type: 'trim', direction: 0 });
     };
 
     const onBlur = () => {
@@ -405,6 +428,7 @@ export default function App() {
       axesRef.current = { pitch: 0, roll: 0, tiller: 0 };
       send({ type: 'axis', pitch: 0, roll: 0, tiller: 0 });
       send({ type: 'brake', value: 0 });
+      send({ type: 'trim', direction: 0 });
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -416,6 +440,7 @@ export default function App() {
       window.removeEventListener('blur', onBlur);
     };
   }, [flushAxes, send, mapOpen, overheadOpen, checklistOpen, evacViewOpen, handleSave]);
+
 
   if (error) {
     return (
@@ -549,6 +574,22 @@ export default function App() {
           >
             EFB
           </button>
+          <button
+            type="button"
+            className={`top-button ${iosOpen ? 'is-on' : ''}`}
+            onClick={() => setIosOpen((v) => !v)}
+            title="Instructor station: failures, log, debrief (I)"
+          >
+            IOS
+          </button>
+          <button
+            type="button"
+            className={`top-button ${side === 'FO' ? 'is-on' : ''}`}
+            onClick={() => setSide((v) => (v === 'CAPT' ? 'FO' : 'CAPT'))}
+            title="Captain / First officer displays (Y)"
+          >
+            {side === 'CAPT' ? 'CAPT' : 'F/O'}
+          </button>
           <button type="button" className="top-button" onClick={handleSave} title="Save progress to a file (Ctrl+S)">
             SAVE
           </button>
@@ -624,20 +665,21 @@ export default function App() {
         <main className="cockpit">
           <section className="pfd-column instrument-bay">
             <div className="display-label">
-              <span>PFD 1</span>
-              <small>CAPT</small>
+              <span>PFD {side === 'CAPT' ? 1 : 2}</span>
+              <small>{side === 'CAPT' ? 'CAPT' : 'F/O'}</small>
             </div>
             <ScreenPower on={acPower} label="AC BUS OFF">
               <FMA state={state} />
               <Warnings state={state} />
-              <PFD state={state} />
+              <PFD state={state} side={side} />
             </ScreenPower>
+            <Isis state={state} />
           </section>
 
           <section className="nd-column instrument-bay">
             <div className="display-label">
-              <span>ND 1</span>
-              <small>CAPT · {ndMode} {ndRange}</small>
+              <span>ND {side === 'CAPT' ? 1 : 2}</span>
+              <small>{side === 'CAPT' ? 'CAPT' : 'F/O'} · {ndMode} {ndRange}</small>
             </div>
             <ScreenPower on={acPower} label="ND — AC BUS OFF">
               <ND state={state} mode={ndMode} rangeNm={ndRange} lsVisible={lsVisible} />
@@ -733,6 +775,7 @@ export default function App() {
           onClose={() => setEfbOpen(false)}
         />
       )}
+      {iosOpen && <InstructorStation state={state} send={send} onClose={() => setIosOpen(false)} />}
       <HelpOverlay open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   );

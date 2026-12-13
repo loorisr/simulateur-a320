@@ -6,6 +6,7 @@ import { isaAtAltitude } from './atmosphere';
 import { windAt, type Weather } from './weather';
 import { vlsKt, vmoKt } from '../fmgc/performance';
 import { magneticVariationDeg } from '../core/geo';
+import { votedIasKt } from '../systems/airData';
 
 export function updateAdirs(s: SimState, weather: Weather): void {
   s.magVarDeg = magneticVariationDeg(s.lat, s.lon);
@@ -37,8 +38,11 @@ export function updateAdirs(s: SimState, weather: Weather): void {
       : s.aglFt;
 
   const vls = vlsKt(s);
-  s.alerts.speedLow = !s.onGround && s.iasKt < vls && s.iasKt > 20;
-  s.alerts.stall = !s.onGround && s.iasKt < vls * 0.85;
-  s.alerts.overspeed = !s.onGround && (s.iasKt > vmoKt(s.altFt) + 4 || s.mach > 0.82);
+  // Speed alerts from the ADRs; the stall warning from the AOA probes.
+  const adrIas = votedIasKt(s);
+  s.alerts.speedLow = !s.onGround && adrIas < vls && adrIas > 20;
+  // No aural stall warning in normal law (alpha protection).
+  s.alerts.stall = !s.onGround && s.systems.fctl.law !== 'NORMAL' && s.iasKt < vls * 0.85;
+  s.alerts.overspeed = !s.onGround && (adrIas > vmoKt(s.altFt) + 4 || s.mach > 0.82);
   clamp(s.vsFpm, -7000, 6000);
 }

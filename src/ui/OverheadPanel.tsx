@@ -37,6 +37,8 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
   const doors = state.systems.doors;
   const failures = state.systems.failures;
   const emergency = state.systems.emergency;
+  const fctl = state.systems.fctl;
+  const avncs = state.systems.avncs;
   const doorAvailable = state.onGround && state.systems.press.deltaPsi < 0.5;
 
   const groups: OhGroup[] = [
@@ -56,6 +58,29 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
         variant: 'knob',
         knobAngle: unit.mode === 'OFF' ? -55 : 0,
       })),
+    },
+    {
+      title: 'ADR / IR',
+      sub: 'PUSHBUTTONS · SWITCHING · PROBE HEAT',
+      controls: [
+        ...state.airData.adr.map((a, i) => ({
+          id: `adr${i + 1}` as SystemControl,
+          label: `ADR ${i + 1}`,
+          on: a.on,
+          note: !a.on ? 'OFF' : a.fault ? 'FAULT' : a.valid ? 'ON' : 'NO PWR',
+          tone: a.fault ? ('amber' as const) : undefined,
+        })),
+        ...state.airData.ir.map((r, i) => ({
+          id: `ir${i + 1}` as SystemControl,
+          label: `IR ${i + 1}`,
+          on: r.on,
+          note: !r.on ? 'OFF' : r.fault ? 'FAULT' : r.valid ? 'ON' : 'NOT ALIGNED',
+          tone: r.fault ? ('amber' as const) : undefined,
+        })),
+        { id: 'airDataSel', label: 'AIR DATA', on: state.airData.airDataSel !== 'NORM', note: state.airData.airDataSel.replace('_', ' ON '), variant: 'knob', knobAngle: state.airData.airDataSel === 'CAPT_3' ? -55 : state.airData.airDataSel === 'FO_3' ? 55 : 0 },
+        { id: 'attHdgSel', label: 'ATT HDG', on: state.airData.attHdgSel !== 'NORM', note: state.airData.attHdgSel.replace('_', ' ON '), variant: 'knob', knobAngle: state.airData.attHdgSel === 'CAPT_3' ? -55 : state.airData.attHdgSel === 'FO_3' ? 55 : 0 },
+        { id: 'probeHeat', label: 'PROBE/WINDOW HEAT', on: state.airData.probeHeatOn, note: state.airData.probeHeatOn ? 'ON' : state.airData.probeHeatActive ? 'AUTO · HEATING' : 'AUTO' },
+      ],
     },
     {
       title: 'APU / FIRE',
@@ -111,6 +136,9 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
         { id: 'extPwr', label: 'EXT PWR', on: e.extPwr, available: e.extPwrAvailable, note: e.extPwrAvailable ? 'AVAIL' : 'N/A' },
         { id: 'gen1', label: 'GEN 1', on: e.gen1, note: e.gen1Powered ? 'ONLINE' : 'OFF' },
         { id: 'gen2', label: 'GEN 2', on: e.gen2, note: e.gen2Powered ? 'ONLINE' : 'OFF' },
+        { id: 'busTie', label: 'BUS TIE', on: e.busTie, note: e.busTie ? (e.busTieClosed ? 'AUTO · CLOSED' : 'AUTO') : 'OFF', tone: e.busTie ? undefined : 'amber' },
+        { id: 'idg1', label: 'IDG 1', on: e.idgDisc[0], note: e.idgDisc[0] ? 'DISC' : `${Math.round(e.idgOilC[0])} °C`, variant: 'fire', tone: e.idgOilC[0] > 185 ? 'amber' : 'red' },
+        { id: 'idg2', label: 'IDG 2', on: e.idgDisc[1], note: e.idgDisc[1] ? 'DISC' : `${Math.round(e.idgOilC[1])} °C`, variant: 'fire', tone: e.idgOilC[1] > 185 ? 'amber' : 'red' },
         { id: 'rat', label: 'RAT', on: e.ratDeployed, note: e.ratPowered ? 'POWER' : e.ratDeployed ? 'DEPLOYED' : 'STOWED', tone: e.ratPowered ? 'green' : e.ratDeployed ? 'amber' : undefined },
       ],
     },
@@ -118,14 +146,37 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
       title: 'HYD',
       sub: 'HYDRAULIC POWER',
       controls: [
-        { id: 'hydGreen', label: 'GREEN PUMP', on: hyd.green.pumpOn, note: `${Math.round(hyd.green.pressurePsi)} PSI` },
-        { id: 'hydBlue', label: 'BLUE PUMP', on: hyd.blue.pumpOn, note: `${Math.round(hyd.blue.pressurePsi)} PSI${e.ratPowered ? ' RAT' : ''}` },
-        { id: 'hydYellow', label: 'YELLOW PUMP', on: hyd.yellow.pumpOn, note: `${Math.round(hyd.yellow.pressurePsi)} PSI` },
-        { id: 'ptu', label: 'PTU', on: hyd.ptuOn, note: hyd.ptuActive ? 'ACTIVE' : 'OFF', tone: 'amber' },
+        { id: 'hydGreen', label: 'ENG 1 PUMP', on: hyd.green.pumpOn, note: `G ${Math.round(hyd.green.pressurePsi)} PSI${hyd.green.pumpOn && !hyd.green.pumpRunning ? ' FAULT' : ''}` },
+        { id: 'hydBlue', label: 'BLUE ELEC PUMP', on: hyd.blue.pumpOn, note: `B ${Math.round(hyd.blue.pressurePsi)} PSI${e.ratPowered ? ' RAT' : ''}` },
+        { id: 'blueOvrd', label: 'BLUE PUMP OVRD', on: hyd.blueOvrd, note: hyd.blueOvrd ? 'ON' : 'OFF', tone: 'amber' },
+        { id: 'hydYellow', label: 'ENG 2 PUMP', on: hyd.yellow.pumpOn, note: `Y ${Math.round(hyd.yellow.pressurePsi)} PSI${hyd.yellow.pumpOn && !hyd.yellow.pumpRunning ? ' FAULT' : ''}` },
+        { id: 'yellowElecPump', label: 'Y ELEC PUMP', on: hyd.yellowElecPump, note: hyd.yellowElecPump ? 'ON' : 'OFF' },
+        { id: 'ptu', label: 'PTU', on: hyd.ptuOn, note: hyd.ptuActive ? 'ACTIVE' : !hyd.ptuOn ? 'OFF' : hyd.ptuInhibited ? 'INHIBITED' : 'AUTO', tone: 'amber' },
+        { id: 'brakeFans', label: 'BRK FAN', on: hyd.brakeFans, note: `${Math.round(hyd.brakeTempC)} °C` },
         { id: 'antiSkid', label: 'ANTI SKID', on: hyd.antiSkid, note: hyd.antiSkid ? 'ON' : 'OFF — DEGRADE', tone: hyd.antiSkid ? undefined : 'amber' },
         { id: 'hydLeakGreen', label: 'LEAK G', on: hyd.green.leak, note: hyd.green.leak ? `LEAK ${Math.round(hyd.green.reservoirPct)}%` : 'SEALED', tone: 'amber' },
         { id: 'hydLeakBlue', label: 'LEAK B', on: hyd.blue.leak, note: hyd.blue.leak ? `LEAK ${Math.round(hyd.blue.reservoirPct)}%` : 'SEALED', tone: 'amber' },
         { id: 'hydLeakYellow', label: 'LEAK Y', on: hyd.yellow.leak, note: hyd.yellow.leak ? `LEAK ${Math.round(hyd.yellow.reservoirPct)}%` : 'SEALED', tone: 'amber' },
+      ],
+    },
+    {
+      title: 'F/CTL',
+      sub: 'FLIGHT CONTROL COMPUTERS',
+      controls: [
+        ...([0, 1] as const).map((i) => ({ id: `elac${i + 1}` as SystemControl, label: `ELAC ${i + 1}`, on: fctl.elac[i], note: fctl.elacOk[i] ? 'ON' : 'FAULT', tone: fctl.elacOk[i] ? undefined : ('amber' as const) })),
+        ...([0, 1, 2] as const).map((i) => ({ id: `sec${i + 1}` as SystemControl, label: `SEC ${i + 1}`, on: fctl.sec[i], note: fctl.secOk[i] ? 'ON' : 'FAULT', tone: fctl.secOk[i] ? undefined : ('amber' as const) })),
+        ...([0, 1] as const).map((i) => ({ id: `fac${i + 1}` as SystemControl, label: `FAC ${i + 1}`, on: fctl.fac[i], note: fctl.facOk[i] ? 'ON' : 'FAULT', tone: fctl.facOk[i] ? undefined : ('amber' as const) })),
+      ],
+    },
+    {
+      title: 'VENT / FAULTS',
+      sub: 'AVIONICS VENTILATION · TRAINING FAILURES',
+      controls: [
+        { id: 'blowerOvrd', label: 'BLOWER', on: avncs.blowerOvrd, note: avncs.blowerOvrd ? 'OVRD' : 'AUTO', tone: 'amber' },
+        { id: 'extractOvrd', label: 'EXTRACT', on: avncs.extractOvrd, note: avncs.extractOvrd ? 'OVRD' : 'AUTO', tone: 'amber' },
+        { id: 'avionicsSmoke', label: 'AVNCS SMOKE', on: avncs.smoke, note: avncs.smoke ? 'SMOKE' : 'CLEAR', tone: 'amber' },
+        { id: 'idg1Fault', label: 'IDG 1 FAULT', on: e.idgFault[0], note: e.idgFault[0] ? 'INJECTED' : 'OFF', tone: 'amber' },
+        { id: 'idg2Fault', label: 'IDG 2 FAULT', on: e.idgFault[1], note: e.idgFault[1] ? 'INJECTED' : 'OFF', tone: 'amber' },
       ],
     },
     {
@@ -158,8 +209,10 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
         { id: 'packFlow', label: 'PACK FLOW', on: air.packFlow !== 'LO', note: air.packFlow },
         { id: 'hotAir1', label: 'HOT AIR 1', on: air.hotAir1 },
         { id: 'hotAir2', label: 'HOT AIR 2', on: air.hotAir2 },
-        { id: 'xBleed', label: 'X BLEED', on: air.xBleed, note: air.xBleed ? 'OPEN' : 'CLOSED' },
-        { label: 'RAM AIR', note: 'N/S', available: false },
+        { id: 'bleed1', label: 'ENG 1 BLEED', on: air.bleed1, note: air.bleed1Open ? 'OPEN' : air.bleed1 ? 'SHUT' : 'OFF' },
+        { id: 'bleed2', label: 'ENG 2 BLEED', on: air.bleed2, note: air.bleed2Open ? 'OPEN' : air.bleed2 ? 'SHUT' : 'OFF' },
+        { id: 'xBleed', label: 'X BLEED', on: air.xBleedSel !== 'SHUT', note: `${air.xBleedSel} · ${air.xBleed ? 'OPEN' : 'SHUT'}`, variant: 'knob', knobAngle: air.xBleedSel === 'SHUT' ? -55 : air.xBleedSel === 'OPEN' ? 55 : 0 },
+        { id: 'ramAir', label: 'RAM AIR', on: pressSys.ramAir, note: pressSys.ramAir ? 'ON' : 'OFF', tone: 'amber' },
       ],
     },
     {
@@ -172,6 +225,8 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
         { id: 'landingLight', label: 'LAND', on: lights.landing },
         { id: 'taxiLight', label: 'TAXI', on: lights.taxi },
         { id: 'wingLight', label: 'WING', on: lights.wing },
+        { id: 'signsBelts', label: 'SEAT BELTS', on: lights.seatBelts },
+        { id: 'signsNoSmoking', label: 'NO SMOKING', on: lights.noSmoking },
       ],
     },
     {
@@ -181,6 +236,9 @@ export function OverheadPanel({ state, send, onClose }: OverheadProps) {
         { id: 'pressMode', label: 'PRESS MODE', on: pressSys.mode === 'MAN', note: pressSys.mode },
         { id: 'outflowUp', label: 'OUTFLOW +', note: `${Math.round(pressSys.outflow * 100)} %`, variant: 'push' },
         { id: 'outflowDown', label: 'OUTFLOW −', variant: 'push' },
+        { id: 'ldgElevDown', label: 'LDG ELEV −', note: `${pressSys.ldgElevAuto ? 'AUTO' : 'MAN'} ${Math.round(pressSys.ldgElevFt)}`, variant: 'push' },
+        { id: 'ldgElevUp', label: 'LDG ELEV +', note: `${Math.round(pressSys.ldgElevFt)} FT`, variant: 'push' },
+        { id: 'ldgElevAuto', label: 'LDG ELEV AUTO', on: pressSys.ldgElevAuto, note: pressSys.ldgElevAuto ? 'AUTO' : 'MAN' },
         { id: 'tempCockpitDown', label: 'CKPT −', note: `${Math.round(air.targetCockpitC)}°`, variant: 'push' },
         { id: 'tempCockpitUp', label: 'CKPT +', note: `${Math.round(air.targetCockpitC)}°`, variant: 'push' },
         { id: 'tempFwdDown', label: 'FWD −', note: `${Math.round(air.targetCabinFwdC)}°`, variant: 'push' },

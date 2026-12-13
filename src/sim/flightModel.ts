@@ -21,6 +21,8 @@ import { clMax } from '../fmgc/performance';
 import { isaAtAltitude, tasToIas } from './atmosphere';
 import { windComponents } from './weather';
 import { groundInfoAt } from './terrain';
+import { thsForTakeoff } from './pitchTrim';
+import { addBrakeEnergy } from '../systems/hydraulic';
 
 export const A320 = {
   wingAreaM2: 122.6,
@@ -116,6 +118,12 @@ function stepOnGround(
     s.reverserDeployed && s.tasKt > 1 && s.engines.some((eng) => eng.running)
       ? weight * 0.16
       : 0;
+  // Wheel brakes turn kinetic energy into heat (spoiler drag excluded).
+  if (!s.parkingBrake && s.tasKt > 1) {
+    const wheelBrakes = s.brake * weight * A320.brakeMax * brakeFactor * grip;
+    const pedal = clamp(cmd.rollInput, -1, 1);
+    addBrakeEnergy(s, wheelBrakes * s.tasKt * KT_TO_MS * dt, 0.5 - pedal * 0.3);
+  }
   const net = thrust - drag - rolling - brakes - reverse;
   const accel = net / s.grossWeightKg;
 
@@ -162,8 +170,10 @@ function stepOnGround(
     s.lon = p.lon;
   }
 
+  // A nose-down mistrimmed THS needs a larger stick input to rotate.
   const vr = s.perf.vr;
-  if (s.tasKt >= vr - 1 && cmd.vsFpm > 120) {
+  const mistrim = Math.max(0, thsForTakeoff(s.perf.cgPct) - s.thsDeg);
+  if (s.tasKt >= vr - 1 && cmd.vsFpm > 120 + mistrim * 250) {
     s.onGround = false;
     s.altFt = s.groundElevFt + 4;
     s.vsFpm = clamp(cmd.vsFpm, 500, 2200);
@@ -192,6 +202,11 @@ function stepInAir(
   const prevVs = s.vsFpm;
   const vsTau = s.autolandPhase === 'FLARE' ? 0.45 : s.autolandPhase === 'LAND' ? 0.9 : 1.35;
   s.vsFpm += (clamp(cmd.vsFpm, -6500, 5500) - s.vsFpm) * Math.min(1, dt / vsTau);
+  // Ground cushion felt in manual flight only (the autoland flare law
+  // already compensates for it).
+  if (s.vsFpm < 0 && s.autolandPhase === 'OFF' && !s.ap1 && !s.ap2) {
+    s.vsFpm += clamp(1 - s.aglFt / 56, 0, 1) * 80 * Math.min(1, dt / vsTau);
+  }
 
   const gamma = Math.asin(
     clamp((s.vsFpm * FT_TO_M) / 60 / tasMs, -0.65, 0.65),
@@ -201,7 +216,8 @@ function stepInAir(
 
   const q = 0.5 * rho * tasMs * tasMs;
   const clRequired = weight / Math.max(1, q * A320.wingAreaM2 * cosBank);
-  const clMaxCurrent = clMax(flaps);
+  // Wing ice: CLmax -20 % (stall speed +10 %).
+  const clMaxCurrent = clMax(flaps) * (1 - 0.2 * s.iceAccretion);
   const stalled = clRequired > clMaxCurrent * 1.015;
 
   // Stall: lift collapses, the aircraft pitches down.
@@ -210,14 +226,18 @@ function stepInAir(
   }
 
   const cl = Math.min(clRequired, clMaxCurrent * 1.12);
-  const induced = (cl * cl) / (Math.PI * A320.aspectRatio * A320.oswald);
+  // Ground effect below half a wingspan (~56 ft): less induced drag, cushion.
+  const groundEffect = clamp(1 - s.aglFt / 56, 0, 1);
+  const induced =
+    ((cl * cl) / (Math.PI * A320.aspectRatio * A320.oswald)) * (1 - 0.3 * groundEffect);
   const cd =
     A320.cd0 +
     A320.flapDrag[flaps] +
     (s.gearDown ? A320.gearDrag : 0) +
     s.spoilers * A320.spoilerDrag +
     induced +
-    (stalled ? 0.06 : 0);
+    (stalled ? 0.06 : 0) +
+    s.iceAccretion * 0.008;
 
   const drag = q * A320.wingAreaM2 * cd;
   const thrust = s.engines[0].thrustN + s.engines[1].thrustN;

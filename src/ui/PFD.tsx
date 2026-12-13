@@ -1,6 +1,7 @@
 import type { SimState } from '../core/bus';
 import { clamp, formatHdg, norm360 } from '../core/units';
 import { fSpeedKt, sSpeedKt, vlsKt } from '../fmgc/performance';
+import { indicated, sideSources } from '../systems/airData';
 
 const C = {
   green: '#62ff7a',
@@ -387,6 +388,22 @@ function Horizon({ s }: { s: SimState }) {
             strokeWidth={2.2}
           />
         </g>
+        {/* Bank limits: green = in normal law, amber X when protections are lost */}
+        {[-67, 67].map((a) => {
+          const r = 246;
+          const x = CX + r * Math.sin((a * Math.PI) / 180);
+          const y = CY - r * Math.cos((a * Math.PI) / 180);
+          return s.systems.fctl.law === 'NORMAL' ? (
+            <text key={a} x={x} y={y + 4} textAnchor="middle" className="pfd-small" fill={C.green}>=</text>
+          ) : (
+            <text key={a} x={x} y={y + 4} textAnchor="middle" className="pfd-small" fill={C.amber}>X</text>
+          );
+        })}
+        {(s.systems.fctl.law === 'DIRECT' || s.systems.fctl.law === 'MECH') && (
+          <text x={CX} y={CY + 150} textAnchor="middle" className="pfd-small" fill={C.amber}>
+            {s.systems.fctl.law === 'MECH' ? 'MAN PITCH TRIM ONLY' : 'USE MAN PITCH TRIM'}
+          </text>
+        )}
 
         {/* Flight director bars */}
         {s.fd && (
@@ -478,13 +495,20 @@ function Horizon({ s }: { s: SimState }) {
   );
 }
 
-export function PFD({ state }: { state: SimState }) {
+export function PFD({ state: raw, side = 'CAPT' }: { state: SimState; side?: 'CAPT' | 'FO' }) {
+  // Each side shows its own ADR / IR (after the AIR DATA / ATT HDG switching).
+  const src = sideSources(raw, side);
+  const adr = raw.airData.adr[src.adr];
+  const adrOk = adr.valid;
+  const irOk = raw.airData.ir[src.ir].valid;
+  const state: SimState = adrOk ? { ...raw, iasKt: indicated(raw, adr) } : raw;
+  const ws = raw.windshear.alert;
   return (
     <div className="pfd-wrap">
       <svg className="pfd-svg" viewBox="0 0 720 780" role="img" aria-label="Primary Flight Display">
         <rect x={0} y={0} width={720} height={780} rx={14} fill="#05080b" />
         <text x={22} y={22} className="pfd-top-label">
-          PFD
+          PFD {side === 'CAPT' ? 1 : 2} · ADR {src.adr + 1} · IR {src.ir + 1}
         </text>
         <text x={698} y={22} textAnchor="end" className="pfd-top-label">
           {state.fd ? 'FD' : 'FD OFF'} · {state.apStatus === 'OFF' ? 'AP OFF' : state.apStatus}
@@ -494,6 +518,28 @@ export function PFD({ state }: { state: SimState }) {
         <AltTape s={state} />
         <Vsi s={state} />
         <HeadingTape s={state} />
+        {!adrOk && (
+          <g>
+            <rect x={10} y={60} width={92} height={530} rx={7} fill="#05080b" />
+            <text x={56} y={CY} textAnchor="middle" className="pfd-info" fill={C.red}>SPD</text>
+            <rect x={545} y={60} width={88} height={530} rx={7} fill="#05080b" />
+            <text x={589} y={CY} textAnchor="middle" className="pfd-info" fill={C.red}>ALT</text>
+          </g>
+        )}
+        {!irOk && (
+          <g>
+            <rect x={HORIZON.x} y={HORIZON.y} width={HORIZON.w} height={HORIZON.h} fill="#05080b" />
+            <text x={CX} y={CY} textAnchor="middle" className="pfd-info" fill={C.red}>ATT</text>
+          </g>
+        )}
+        {ws !== 'NONE' && (
+          <text x={CX} y={CY + 190} textAnchor="middle" className="pfd-info" fill={ws === 'WINDSHEAR' ? C.red : C.amber}>
+            {ws === 'WINDSHEAR' ? 'WINDSHEAR' : 'W/S AHEAD'}
+          </text>
+        )}
+        {raw.flareMode && raw.systems.fctl.law === 'NORMAL' && (
+          <text x={CX} y={HORIZON.y + 20} textAnchor="middle" className="pfd-small" fill={C.green}>FLARE</text>
+        )}
         <g>
           <text x={22} y={704} className="pfd-small" fill={C.dim}>
             PHASE

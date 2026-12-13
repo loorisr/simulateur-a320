@@ -27,7 +27,8 @@ export function iasFromMach(mach: number, altFt: number): number {
 }
 
 export function vlsKt(s: SimState): number {
-  return Math.max(105, vs1gKt(s.grossWeightKg, s.flaps, s.altFt) * 1.23);
+  // Airframe ice raises the stall speed (+10 % at full accretion).
+  return Math.max(105, vs1gKt(s.grossWeightKg, s.flaps, s.altFt) * 1.23 * (1 + 0.1 * (s.iceAccretion ?? 0)));
 }
 
 export function fSpeedKt(s: SimState): number {

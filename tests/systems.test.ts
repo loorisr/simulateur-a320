@@ -190,16 +190,34 @@ describe('phase 4 — completion criteria', () => {
     expect(s.systems.fuel.innerLeftKg + s.systems.fuel.innerRightKg).toBeGreaterThan(0);
   });
 
-  it('shuts down the engines when the fuel pumps are switched off', () => {
+  it('keeps the engines on gravity feed at low level when the pumps are off', () => {
     resetSimulation('takeoff');
     runSimulation(1);
-    expect(getSimulationState().engines[0].running).toBe(true);
     applySimCommand({ type: 'system', control: 'fuelLeft' });
     applySimCommand({ type: 'system', control: 'fuelRight' });
     applySimCommand({ type: 'system', control: 'fuelCenter' });
     runSimulation(2);
     const s = getSimulationState();
     expect(s.systems.fuel.feedPressureLeft).toBe(false);
+    expect(s.engines[0].running).toBe(true);
+    expect(s.systems.warnings.items.some((i) => i.text === 'FUEL LO PR')).toBe(true);
+  });
+
+  it('flames out the engines when the wing tanks are dry and the pumps off', () => {
+    resetSimulation('cruise');
+    runSimulation(1);
+    const st = getSimulationState();
+    st.systems.fuel.innerLeftKg = 0;
+    st.systems.fuel.innerRightKg = 0;
+    st.systems.fuel.outerLeftKg = 0;
+    st.systems.fuel.outerRightKg = 0;
+    applySimCommand({ type: 'system', control: 'fuelLeft' });
+    applySimCommand({ type: 'system', control: 'fuelRight' });
+    applySimCommand({ type: 'system', control: 'fuelCenter' });
+    runSimulation(2);
+    const s = getSimulationState();
+    // The center tank fuel is unusable without its pumps.
+    expect(s.systems.fuel.centerKg).toBeGreaterThan(0);
     expect(s.engines[0].running).toBe(false);
     expect(s.engines[1].running).toBe(false);
   });
@@ -241,11 +259,11 @@ describe('phase 5 — air, temperatures and pressurization', () => {
     expect(s.systems.air.cockpitC).toBeLessThan(25.5);
   });
 
-  it('triggers an alert when manual pressurization is closed', () => {
+  it('triggers an alert when the manual outflow valve is opened wide', () => {
     resetSimulation('cruise');
     const st = getSimulationState();
     st.systems.press.mode = 'MAN';
-    st.systems.press.outflow = 0;
+    st.systems.press.outflow = 1;
     runSimulation(90);
     const s = getSimulationState();
     expect(s.systems.press.cabinAltFt).toBeGreaterThan(9550);
@@ -267,14 +285,14 @@ describe('phase 5 — air, temperatures and pressurization', () => {
     expect(s.systems.air.pack1OutC).toBeLessThan(0);
   });
 
-  it('returns the cabin to 0 ft and 0 PSI on the ground', () => {
+  it('returns the cabin to field elevation and 0 PSI on the ground', () => {
     resetSimulation('takeoff');
     const st = getSimulationState();
     st.systems.press.cabinAltFt = 7000;
     st.systems.press.deltaPsi = 8;
     runSimulation(60);
     const s = getSimulationState();
-    expect(s.systems.press.cabinAltFt).toBeLessThan(10);
+    expect(Math.abs(s.systems.press.cabinAltFt - s.altFt)).toBeLessThan(10);
     expect(s.systems.press.deltaPsi).toBe(0);
     expect(s.systems.press.warning).toBe(false);
   });
@@ -289,7 +307,11 @@ describe('phase 6 — hydraulics, brakes, lights and alerts', () => {
     applySimCommand({ type: 'system', control: 'hydBlue' });
     applySimCommand({ type: 'system', control: 'bat1' });
     applySimCommand({ type: 'system', control: 'extPwr' });
-    runSimulation(1);
+    runSimulation(2);
+    // The blue electric pump needs an engine running, or BLUE PUMP OVRD.
+    expect(getSimulationState().systems.hyd.blue.pressurePsi).toBe(0);
+    applySimCommand({ type: 'system', control: 'blueOvrd' });
+    runSimulation(2);
     expect(getSimulationState().systems.hyd.blue.pressurePsi).toBe(3000);
   });
 
@@ -343,6 +365,11 @@ describe('phase 6 — hydraulics, brakes, lights and alerts', () => {
     applySimCommand({ type: 'system', control: 'landingLight' });
     expect(getSimulationState().systems.lights.beacon).toBe(true);
     expect(getSimulationState().systems.lights.landing).toBe(true);
+    // Brakes only heat while the wheels turn: roll first, then brake.
+    getSimulationState().parkingBrake = false;
+    getSimulationState().gsKt = 110;
+    getSimulationState().tasKt = 110;
+    getSimulationState().iasKt = 110;
     applySimCommand({ type: 'brake', value: 0.9 });
     runSimulation(25);
     expect(getSimulationState().systems.hyd.brakeTempC).toBeGreaterThan(100);

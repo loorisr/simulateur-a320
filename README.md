@@ -64,7 +64,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 10. **Deux moteurs** : N1/N2/EGT/débit/poussée indépendants, consommation carburant, masse = ZFW + carburant, panne sèche.
 11. **UI** : MCDU, FCU et barre de commandes mémorisés ; la carte Leaflet est chargée en différé.
 
-**Tests : 140 tests passent**, dont :
+**Tests : 175 tests passent**, dont :
 - **20 ILS sans vent** : toucher entre −60 et −240 ft/min, écart < 5 m, 300–900 m après le seuil, arrêt sur piste.
 - **20 ILS × vent de face 30 kt, travers 20 kt, arrière 10 kt** : mêmes critères.
 - décollage, AP/NAV/ALT, moteurs/carburant, QNH, Mach, CAT 3, relief, vent au sol.
@@ -164,6 +164,31 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 - **FADEC** : HOT START (EGT), HUNG START (N2 stagnée), limite N1 redline, huile (quantité qui baisse, LO PR, HOT), EGT HIGH, vibration.
 - **Carburant** : température carburant (cold soak en croisière, alerte FUEL TEMP LOW), EFOB calculée.
 - Tests : couverts dans `tests/systems.test.ts` et `tests/alerts.test.ts`.
+
+## Systèmes v4 — distribution, lois de vol, pressurisation
+
+- **Électrique** : AC BUS 1/2 séparés avec **BUS TIE** automatique (GEN opposé, EXT PWR ou APU via contacteurs), TR 1/2 → DC BUS 1/2 + DC BAT, **ESS TR**, transfert AC ESS sur AC 2, **IDG** (température d’huile, panne injectable, déconnexion irréversible en vol), délestage GALY & CAB sur un seul générateur, ELEC EMER CONFIG (RAT) avec loi ALTN.
+- **Hydraulique** : GREEN = pompe moteur 1 seule, YELLOW = pompe moteur 2 + pompe électrique (AC 2), BLUE = pompe électrique (AC 1, moteur tournant ou BLUE PUMP OVRD au sol) + RAT ; **PTU automatique** (Δ > 500 PSI, inhibé au premier démarrage frein de parc serré) ; freins **NORM (G) / ALTN (Y) / accumulateur** ; ventilateurs de freins ; volets G/Y, rentrée du train sur G (sortie par gravité sinon), direction au sol sur Y.
+- **Commandes de vol** : ELAC 1/2, SEC 1/2/3, FAC 1/2 (alimentations FCOM) ; lois **NORMAL / ALTN / DIRECT (train sorti) / MECH** selon calculateurs, ADR alimentés et doubles pannes hydrauliques ; protections en loi normale (inclinaison 33° manche relâché / 67°, assiette +30/−15°, haute vitesse, alpha prot/max, **A.FLOOR**) ; AP perdu hors loi normale ; X ambrés et USE MAN PITCH TRIM sur le PFD.
+- **Pressurisation** : 2 CPC alternés à chaque atterrissage, programme GND / TO (pré-pressurisation) / CLB / CRZ / DES vers **LDG ELEV** (auto = terrain de destination, ou manuel), ΔP max 8,06 PSI, **soupapes de sécurité** 8,6 / −0,5 PSI, vanne outflow manuelle physique, RAM AIR, fuites sans packs, **masques passagers** à 14 000 ft.
+- **Air** : vannes ENG BLEED 1/2 (fermées avec APU BLEED, fuite ou ENG BLEED OFF), X BLEED AUTO/OPEN/SHUT, vannes de pack fermées pendant le démarrage ; ventilation avionique BLOWER/EXTRACT et panne AVIONICS SMOKE.
+- **Carburant** : vannes de transfert des réservoirs extérieurs (ouvertes sous 750 kg), alimentation par gravité sans pompes (carburant central inutilisable), alertes WING TK LO LVL.
+- **ECAM** : lignes d’action cyan sous l’alerte prioritaire (warnings avant cautions), page SD appelée selon l’alerte, page **STATUS** avec LIMITATIONS et INOP SYS, synoptiques ELEC/HYD/PRESS/F/CTL/BLEED/WHEEL refaits et cliquables.
+- Les anciennes sauvegardes se rechargent (champs manquants complétés par les valeurs par défaut).
+- Tests : `tests/systemsRealism.test.ts`.
+
+## Réalisme v5 — vol, données air, instructeur
+
+- **Tangage** : THS (13,5° UP / 4° DN) avec **autotrim** en loi NORMAL/ALTN, trim manuel `[` / `]` en DIRECT/MECH, **stabilité en vitesse** sans autotrim, trim de décollage selon le CG (lu au pédestal, contrôlé par T.O CONFIG, rotation plus dure si mal trimé), **loi d'arrondi** (FLARE sous 50 ft, léger piqué à 30 ft), **effet de sol** sous 56 ft (traînée induite réduite, coussin en pilotage manuel).
+- **FWC** : phases 1-10, inhibition des cautions en phases 4-5 et 7-8, **T.O MEMO** / **LDG MEMO** (cyan à faire, vert fait), alertes CONFIG rouges à la poussée de décollage (volets, aérofreins, trim, frein de parc), consignes SEAT BELTS / NO SMOKING sur l'overhead.
+- **Aural** : CRC en continu tant que le MASTER WARN n'est pas acquitté, triple click à la dégradation de loi, cricket de décrochage, aboiement PTU au sol, « WINDSHEAR » et « WINDSHEAR AHEAD » en synthèse vocale.
+- **Données air** : 3 ADR + 3 IR (boutons, pannes, alimentations), **vote** des ADR (médiane, une ADR fausse rejetée, deux fausses l'emportent), commutation AIR DATA / ATT HDG, PROBE/WINDOW HEAT (AUTO/ON), **pitot givré** = pression totale piégée (l'IAS augmente en montée), NAV ADR DISAGREE → loi ALTN avec procédure vitesse non fiable, **ISIS** sur la sonde secours, côté **F/O** (touche Y) avec PFD 2 sur ADR 2 / IR 2 et drapeaux SPD/ALT/ATT.
+- **Moteurs** : pannes FLAMEOUT (rallumable) / SEIZURE (arrêt rapide, pas de rallumage) / DAMAGE (N1 limité, EGT et vibrations), ENG FAIL ; domaine de rallumage (moulinet FL270 > 220 kt, démarreur FL200) ; **FLEX** réel (N1 réduit selon FLEX − OAT) ; **ralenti d'approche** volets sortis ; vibrations de givrage moteur.
+- **Carburant** : réservoir central consommé en premier (CTR TK MODE AUTO, pompes arrêtées becs sortis), le transfert automatique central → ailes de type A321 est supprimé ; panne fuite + détection **FOB + FU** vs FOB initial (FUEL LEAK).
+- **Freins** : 4 roues, échauffement par **énergie** (≈ 58 kJ/°C par frein, réparti par le freinage différentiel), refroidissement lent, pression des pneus selon la température, **fusibles** au-delà de 800 °C (WHEEL TYRE LO PR).
+- **Météo** : turbulence selon le preset, **givrage** dans les nuages entre −20 et +5 °C (accrétion sans antigivre voilure : traînée, VLS +10 %), **microrafale** (vent de face, descendant, puis arrière) avec W/S AHEAD et WINDSHEAR sur le PFD.
+- **Poste instructeur** (touche I / bouton IOS) : pannes déclenchées maintenant, à V1, à une altitude, à une IAS ou après un délai ; conditions givrantes forcées ; journal des événements ; débriefing (V/S et g au toucher, g min/max, inclinaison max, dépassement VMO) et **export CSV** de la trajectoire (échantillon toutes les 5 s).
+- Tests : `tests/realismV5.test.ts`.
 
 ## ECAM procédural et surveillance
 
@@ -354,11 +379,12 @@ Le moteur de simulation est **indépendant du navigateur** (`src/sim/simulation.
 | LFBZ | 27 | 111.35 |
 
 Limites actuelles :
-- alertes ECAM : inventaire complet pour les systèmes simulés ; les pannes non modélisées (ELAC/SEC, anti-skid, etc.) restent hors périmètre ;
+- alertes ECAM : inventaire complet pour les systèmes simulés ; lois de vol simplifiées (modèle point-masse piloté en V/S : C*, THS et arrondi approchés, reconfiguration réduite aux cas principaux) ;
 - pages SD complètes visuellement, mais certaines valeurs restent simplifiées (synoptiques non interactifs) ;
 - page DOOR et glissières/EVAC simulées avec **vue d’évacuation animée 2D** ; pas de rendu 3D des toboggans ;
 - cockpit en CSS/SVG : disposition et synoptiques améliorés, sans rendu 3D ni photos propriétaires ;
-- électrique : batteries 23 Ah avec décharge/recharge, onduleur statique et délestage simulés ; pas de délestage par bus individuel ;
+- électrique : AC/DC 1-2, bus tie, TR, ESS TR, IDG et délestage simulés ; pas de panne TR individuelle ni de commutation ADIRS/AC ESS FEED ;
+- pressurisation : modèle ISA simplifié (pas d’ABORT ni de ditching) ; carburant supposé désaéré (pas d’extinction au-dessus du plafond gravité) ;
 - phase 4/5/7 terminées : démarrage, huile, INIT B/FUEL PRED, packs détaillés, vol complet automatisé ;
 - MCDU : HOLD, SEC F-PLN et missed approach gérés côté simulation **et** en pages dédiées ; contraintes ALT/SPD saisies en F-PLN et respectées en CLB/DES managés ; transitions SID/STAR insérables ; VOR/DME en brut (pas d’approche non-précision guidée) ;
 - TAWS/TCAS simplifiés d’entraînement (pas de base terrain ni de trafic réel) ;
@@ -366,6 +392,7 @@ Limites actuelles :
 - fréquences ILS publiées mais non maintenues NOTAM ;
 - modèle de vol simplifié, non certifié ; une action franche sur le sidestick déconnecte l’AP ;
 - pas d’autoland LAND/FLARE au-delà de la logique implémentée (pas de FLARE manuel/check-list complète) ;
+- ND 2 identique au ND 1 (seul le PFD change de sources côté F/O) ; T.O MEMO affiché dès les deux moteurs tournants (pas la tempo de 2 min) ; turbulence déterministe (somme de sinus) ;
 - carte satellite dépendante du réseau (le mode LOCAL reste disponible).
 
 ---

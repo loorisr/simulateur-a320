@@ -15,7 +15,7 @@ export interface FmaDisplay {
 }
 
 export function computeFma(s: SimState): FmaDisplay {
-  const athr = s.athr ? athrModeLabel(s.athrMode) : s.athrMode === 'MAN_TOGA'
+  const athr = s.athr || s.athrMode === 'A_FLOOR' ? athrModeLabel(s.athrMode) : s.athrMode === 'MAN_TOGA'
     ? 'MAN TOGA'
     : s.athrMode === 'MAN_FLX'
       ? 'MAN FLX'

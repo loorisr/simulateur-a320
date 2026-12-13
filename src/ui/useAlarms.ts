@@ -21,6 +21,7 @@ export function useAlarms(state: SimState | null, muted: boolean) {
   const lastTa = useRef<string | null>(null);
   const lastRa = useRef<string | null>(null);
   const lastAltDiff = useRef<number | null>(null);
+  const lastLaw = useRef<string | null>(null);
   const stateRef = useRef<SimState | null>(null);
   const tick = useRef(0);
   stateRef.current = state;
@@ -106,6 +107,13 @@ export function useAlarms(state: SimState | null, muted: boolean) {
     if (w.masterCaution && !lastMasterCaut.current) {
       chime(ctx.currentTime + 0.02, 0.05);
     }
+    // Triple click: flight control law degradation.
+    const law = state.systems.fctl.law;
+    if (lastLaw.current && law !== lastLaw.current && law !== 'NORMAL') {
+      const t = ctx.currentTime + 0.02;
+      for (let i = 0; i < 3; i += 1) beep(t + i * 0.12, 0.04, 2400, 'square', 0.06);
+    }
+    lastLaw.current = law;
     lastMasterWarn.current = w.masterWarning;
     lastMasterCaut.current = w.masterCaution;
 
@@ -169,6 +177,28 @@ export function useAlarms(state: SimState | null, muted: boolean) {
       const t = ctx.currentTime + 0.02;
       const n = tick.current;
       tick.current = n + 1;
+      const tone = (start: number, dur: number, freq: number, type: OscillatorType, vol: number) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0, start);
+        gain.gain.linearRampToValueAtTime(vol, start + 0.01);
+        gain.gain.linearRampToValueAtTime(0, start + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + dur + 0.02);
+      };
+      // Stall cricket (alternate / direct law stall warning).
+      if (s.alerts.stall) {
+        for (let i = 0; i < 4; i += 1) tone(t + i * 0.1, 0.05, 4200, 'square', 0.05);
+      }
+      // PTU "barking dog" while it runs on the ground.
+      if (s.systems.hyd.ptuActive && s.onGround && n % 2 === 0) {
+        tone(t, 0.12, 140, 'sawtooth', 0.08);
+        tone(t + 0.18, 0.12, 120, 'sawtooth', 0.08);
+      }
       if (shouldFireBell(s)) {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -182,6 +212,11 @@ export function useAlarms(state: SimState | null, muted: boolean) {
         osc.start(t);
         osc.stop(t + 0.26);
         return;
+      }
+      // Continuous repetitive chime while a red warning is not acknowledged.
+      if (s.systems.warnings.masterWarning) {
+        tone(t, 0.25, 1000, 'sine', 0.06);
+        tone(t + 0.5, 0.25, 1000, 'sine', 0.06);
       }
       if (s.autolandWarning && n % 4 === 0) {
         for (let i = 0; i < 3; i += 1) {

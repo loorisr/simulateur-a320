@@ -1,13 +1,19 @@
 /** Standalone simulation engine, usable in the Web Worker or without a browser. */
 
 
-import type { SimState } from '../core/bus';
+import { createInitialState, type SimState } from '../core/bus';
 import { clamp, norm360, roundTo } from '../core/units';
 import { createScenario } from './scenarios';
 import type { SimCommand } from '../worker/protocol';
-import { stepEngines } from '../sim/engines';
+import { maxN1, stepEngines } from '../sim/engines';
 import { handleSystemControl, stepSystems } from '../systems';
-import { hydraulicPressureOk } from '../systems/hydraulic';
+import { greenOk, yellowOk } from '../systems/hydraulic';
+import { ALPHA_MAX_RATIO, ALPHA_PROT_RATIO, autopilotAvailable } from '../systems/flightControls';
+import { votedIasKt } from '../systems/airData';
+import { setFuelTotal } from '../systems/fuel';
+import { stepWeatherEffects } from './wxEffects';
+import { cancelFailure, clearFailures, logEvent, recordTouchdown, scheduleFailure, stepInstructor } from './instructor';
+import { manualTrim, speedStabilityFpmPerS, stepPitchTrim, thsForTakeoff } from './pitchTrim';
 import { stepFlightModel, runwayFriction } from '../sim/flightModel';
 import { updateAdirs } from '../sim/adirs';
 import { updateRadioNav } from '../sim/radionav';
@@ -27,6 +33,8 @@ import {
   managedSpeed,
   targetSpeed as effectiveTargetSpeed,
   todDistanceNm,
+  vlsKt,
+  vmoKt,
 } from '../fmgc/performance';
 import { computeTod } from '../fmgc/verticalGuidance';
 import { updateFlightPhase } from '../fmgc/flightPhase';
@@ -58,9 +66,14 @@ let weather: Weather = {
 };
 let axes = { pitch: 0, roll: 0 };
 let tillerAxis = 0;
+/** Trim wheel held: +1 nose up, -1 nose down. */
+let trimAxis = 0;
 let brakeAxis = 0;
 let manual = { vsFpm: 0, bankDeg: 0 };
 let wasOnGround = state.onGround;
+/** Last airborne V/S and g, for the touchdown record. */
+let lastAirVsFpm = 0;
+let lastAirG = 1;
 let systemsAccumulator = 0;
 let lastRadioAltFt = 99999;
 const athr = new AutothrustController();
@@ -130,13 +143,52 @@ function updateManualTargets(dt: number): void {
     return;
   }
 
-  manual.bankDeg = clamp(manual.bankDeg + axes.roll * 52 * dt, -67, 67);
+  const fctl = state.systems.fctl;
+  const law = fctl.law;
+  // Roll / pitch rates per law, scaled by the hydraulic authority.
+  const rollRate = (law === 'NORMAL' || law === 'ALTN' ? 52 : law === 'DIRECT' ? 34 : 12) * fctl.rollAuthority;
+  const pitchRate = (law === 'DIRECT' ? 2800 : law === 'MECH' ? 700 : 2300) * fctl.pitchAuthority;
+  manual.bankDeg = clamp(manual.bankDeg + axes.roll * rollRate * dt, -67, 67);
   if (Math.abs(axes.pitch) > 0.01) {
-    manual.vsFpm = clamp(manual.vsFpm + axes.pitch * 2300 * dt, -6500, 5500);
+    manual.vsFpm = clamp(manual.vsFpm + axes.pitch * pitchRate * dt, -6500, 5500);
   }
   const maxUp = clamp(state.tasKt * 48, 1000, 6000);
   const maxDown = clamp(state.tasKt * 65, 1600, 6500);
   manual.vsFpm = clamp(manual.vsFpm, -maxDown, maxUp);
+
+  // Without autotrim (DIRECT / MECH) the aircraft is speed-stable.
+  manual.vsFpm += speedStabilityFpmPerS(state) * dt;
+
+  if (law !== 'NORMAL') {
+    state.flareMode = false;
+    return;
+  }
+  // Flare law: below 50 ft the attitude is memorized, then from 30 ft a
+  // slight nose-down is introduced: the pilot has to flare.
+  if (state.radioAltFt < 50 && state.vsFpm < 0) state.flareMode = true;
+  else if (state.radioAltFt > 100) state.flareMode = false;
+  if (state.flareMode && state.radioAltFt < 30) manual.vsFpm -= 100 * dt;
+  // Normal law protections.
+  const vls = vlsKt(state);
+  const highSpeed = votedIasKt(state) > vmoKt(state.altFt) + 6 || state.mach > 0.83;
+  // Bank: spiral stability back to 33° stick free, 45° in high speed.
+  const bankLimitFree = highSpeed ? 0 : 33;
+  if (Math.abs(axes.roll) < 0.05 && Math.abs(manual.bankDeg) > bankLimitFree) {
+    manual.bankDeg -= Math.sign(manual.bankDeg) * Math.min(Math.abs(manual.bankDeg) - bankLimitFree, 5 * dt);
+  }
+  manual.bankDeg = clamp(manual.bankDeg, highSpeed ? -45 : -67, highSpeed ? 45 : 67);
+  // Pitch attitude: +30° / -15°.
+  if (state.pitchDeg > 30) manual.vsFpm = Math.min(manual.vsFpm, state.vsFpm);
+  if (state.pitchDeg < -15) manual.vsFpm = Math.max(manual.vsFpm, state.vsFpm);
+  // High speed protection: automatic nose-up.
+  if (highSpeed) manual.vsFpm = Math.max(manual.vsFpm, state.vsFpm + 1200 * dt);
+  // High AOA: stick free holds alpha prot, full back stick stops at alpha max.
+  if (state.iasKt < vls * ALPHA_PROT_RATIO && axes.pitch > -0.05) {
+    manual.vsFpm = Math.min(manual.vsFpm, state.vsFpm - 600 * dt);
+  }
+  if (state.iasKt < vls * ALPHA_MAX_RATIO) {
+    manual.vsFpm = Math.min(manual.vsFpm, state.vsFpm - 1500 * dt);
+  }
 }
 
 function refreshTargets(): void {
@@ -216,9 +268,11 @@ function autoTransitions(): void {
       state.vertArmed = null;
     }
     message('TAKEOFF — POSITIVE RATE, CLIMB');
+    logEvent(state, `LIFTOFF ${Math.round(state.iasKt)} KT`);
   }
 
   if (!wasOnGround && state.onGround) {
+    recordTouchdown(state, lastAirVsFpm, Math.max(lastAirG, 1 + Math.abs(lastAirVsFpm) / 1200));
     const autolandTouchdown =
       state.autolandPhase === 'LAND' ||
       state.autolandPhase === 'ALIGN' ||
@@ -320,6 +374,9 @@ function step(dt: number): void {
     vertHasCommand = vert.hasCommand;
   }
 
+  // Loss of normal law (or of the FACs / ELACs) disconnects the autopilot.
+  if ((state.ap1 || state.ap2) && !autopilotAvailable(state)) disconnectAp('AP OFF — F/CTL');
+
   const apOn = state.ap1 || state.ap2;
   if (apOn) {
     if (!latHasCommand) latCmd = 0;
@@ -330,10 +387,20 @@ function step(dt: number): void {
     vsCmd = manual.vsFpm;
   }
 
+  if (trimAxis !== 0) manualTrim(state, trimAxis, dt);
+  stepPitchTrim(state, dt);
+  if (state.onGround) state.flareMode = false;
+
   state.thrustRating = thrustRatingFromLever(state.throttleLever);
   const athrResult = athr.step(state, state.targetSpeedKt, state.targetIsMach, dt);
   state.athrMode = athrResult.mode;
-  stepEngines(state, dt, athrResult.n1Target);
+  let n1Target = athrResult.n1Target;
+  if (state.systems.fctl.alphaFloor) {
+    // A.FLOOR: TOGA thrust whatever the A/THR state.
+    state.athrMode = 'A_FLOOR';
+    n1Target = maxN1(state.altFt);
+  }
+  stepEngines(state, dt, n1Target);
 
   systemsAccumulator += dt;
   while (systemsAccumulator >= 0.1) {
@@ -355,16 +422,23 @@ function step(dt: number): void {
     if (state.brake > 0.05) state.parkingBrake = false;
   }
 
+  if (!state.onGround) {
+    lastAirVsFpm = state.vsFpm;
+    lastAirG = state.gLoad;
+  }
   stepFlightModel(state, dt, {
     vsFpm: vsCmd,
     bankDeg: latCmd,
     pitchInput: axes.pitch,
     rollInput: axes.roll,
-    steerInput,
-    tillerInput: tillerAxis,
+    // Nose wheel steering is powered by the yellow circuit.
+    steerInput: yellowOk(state) ? steerInput : 0,
+    tillerInput: yellowOk(state) ? tillerAxis : 0,
   });
 
   updateAdirs(state, weather);
+  stepWeatherEffects(state, weather, dt);
+  stepInstructor(state);
   updateRadioNav(state);
   updateCallouts();
   stepTraffic(state, dt);
@@ -457,6 +531,10 @@ function syncIls(): void {
 function engageAp(which: 1 | 2): void {
   if (state.onGround) {
     message('AP AVAILABLE IN FLIGHT');
+    return;
+  }
+  if (!autopilotAvailable(state)) {
+    message('AP UNAVAILABLE — F/CTL');
     return;
   }
   state.fd = true;
@@ -708,11 +786,16 @@ function handleFcu(control: string, action: string): void {
   }
 }
 
+/** Slats on GREEN/BLUE, flaps on GREEN/YELLOW: one pair is enough to move. */
+function flapsHydOk(s: SimState): boolean {
+  return greenOk(s) || yellowOk(s) || s.systems.hyd.blue.pressurePsi > 1450;
+}
+
 function handleConfig(action: string, autobrake?: import('../core/bus').AutobrakeMode): void {
   const s = state;
   switch (action) {
     case 'flapsDown': {
-      if (!hydraulicPressureOk(s)) {
+      if (!flapsHydOk(s)) {
         message('HYD — FLAPS UNAVAILABLE');
         break;
       }
@@ -727,7 +810,7 @@ function handleConfig(action: string, autobrake?: import('../core/bus').Autobrak
       break;
     }
     case 'flapsUp': {
-      if (!hydraulicPressureOk(s)) {
+      if (!flapsHydOk(s)) {
         message('HYD — FLAPS UNAVAILABLE');
         break;
       }
@@ -737,10 +820,12 @@ function handleConfig(action: string, autobrake?: import('../core/bus').Autobrak
       break;
     }
     case 'gear': {
-      if (!hydraulicPressureOk(s)) {
-        message('HYD — GEAR UNAVAILABLE');
+      // Retraction needs GREEN; extension falls back on gravity.
+      if (s.gearDown && !greenOk(s)) {
+        message('HYD G LO — GEAR RETRACTION UNAVAILABLE');
         break;
       }
+      if (!s.gearDown && !greenOk(s)) message('GRAVITY GEAR EXTENSION');
       if (!s.gearDown && s.iasKt > 250) {
         message('TOO FAST TO EXTEND GEAR');
         break;
@@ -1100,15 +1185,7 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
     case 'setFuelTotal': {
       const total = cmd.value ?? s.fuelKg;
       const t = Math.max(0, Math.min(18730, total));
-      s.systems.fuel.centerKg = Math.min(1000, t);
-      let rem = t - s.systems.fuel.centerKg;
-      s.systems.fuel.innerLeftKg = Math.min(2750, rem / 2);
-      s.systems.fuel.innerRightKg = Math.min(2750, rem - s.systems.fuel.innerLeftKg);
-      rem -= s.systems.fuel.innerLeftKg + s.systems.fuel.innerRightKg;
-      s.systems.fuel.outerLeftKg = Math.min(690, rem / 2);
-      s.systems.fuel.outerRightKg = Math.min(690, rem - s.systems.fuel.outerLeftKg);
-      s.fuelKg = t;
-      s.grossWeightKg = s.zeroFuelKg + s.fuelKg;
+      setFuelTotal(s, t);
       message(`FUEL ${Math.round(t)} KG`);
       updateFmsState();
       break;
@@ -1240,6 +1317,15 @@ function handleCommand(cmd: SimCommand): void {
       }
       break;
     }
+    case 'instructor':
+      if (cmd.action === 'schedule' && cmd.failure) scheduleFailure(state, cmd.failure, cmd.trigger ?? 'NOW', cmd.value ?? 0);
+      else if (cmd.action === 'cancel' && cmd.id != null) cancelFailure(state, cmd.id);
+      else if (cmd.action === 'clear') clearFailures(state);
+      else if (cmd.action === 'icing') state.instructor.forceIcing = !state.instructor.forceIcing;
+      break;
+    case 'trim':
+      trimAxis = Math.sign(cmd.direction);
+      break;
     case 'brake':
       brakeAxis = clamp(cmd.value, 0, 1);
       if (state.onGround) state.brake = brakeAxis;
@@ -1323,6 +1409,7 @@ function handleCommand(cmd: SimCommand): void {
         state = createScenario(cmd.scenarioId ?? 'takeoff');
         axes = { pitch: 0, roll: 0 };
         tillerAxis = 0;
+        trimAxis = 0;
         brakeAxis = 0;
         manual = { vsFpm: 0, bankDeg: 0 };
         athr.reset(state.n1);
@@ -1384,8 +1471,29 @@ export function resetSimulation(scenarioId = 'takeoff'): void {
 }
 
 /** Loads a state built by a scenario or a test bench. */
+/** Fills fields missing from older save files with the current defaults. */
+function withDefaults<T>(defaults: T, value: unknown): T {
+  if (value === undefined) return defaults;
+  if (
+    defaults === null ||
+    typeof defaults !== 'object' ||
+    Array.isArray(defaults) ||
+    value === null ||
+    typeof value !== 'object' ||
+    Array.isArray(value)
+  ) {
+    return value as T;
+  }
+  const out: Record<string, unknown> = { ...(value as Record<string, unknown>) };
+  for (const [key, def] of Object.entries(defaults as Record<string, unknown>)) {
+    out[key] = withDefaults(def, (value as Record<string, unknown>)[key]);
+  }
+  return out as T;
+}
+
 export function loadSimulationState(next: SimState): void {
-  state = next;
+  // Older saves: every field added since is filled from the defaults.
+  state = withDefaults(createInitialState(), next);
   axes = { pitch: 0, roll: 0 };
   tillerAxis = 0;
   brakeAxis = 0;

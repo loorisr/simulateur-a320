@@ -34,6 +34,7 @@ export function createEngineState(n1 = 20, running = true): EngineState {
     vibration: running ? 0.2 : 0,
     startFault: null,
     oilQtyL: 18,
+    failure: null,
   };
 }
 
@@ -55,18 +56,43 @@ export type EngineStartReadiness =
   | 'NO_FEED'
   | 'READY_WINDMILL'
   | 'READY_APU'
-  | 'NO_BLEED';
+  | 'NO_BLEED'
+  | 'OUT_OF_ENVELOPE'
+  | 'FAILED';
+
+/** Relight envelope (FCOM): windmill below FL270 above 220 kt, starter below FL200. */
+export const WINDMILL_CEILING_FT = 27000;
+export const STARTER_RELIGHT_CEILING_FT = 20000;
+
+/** Approach idle: higher idle with slats/flaps out, for a quick go-around. */
+export function approachIdleN1(s: SimState): number {
+  const base = idleN1(s.altFt);
+  const antiIce = s.systems.air.engAntiIce1 || s.systems.air.engAntiIce2 || s.systems.air.wingAntiIce ? 3 : 0;
+  return !s.onGround && s.flaps >= 1 ? base + 6 + antiIce : base + antiIce;
+}
+
+/** Takeoff N1 for the thrust lever detent: TOGA, FLX (derated) or MCT in flight. */
+export function detentN1(s: SimState): number | null {
+  const max = maxN1(s.altFt);
+  if (s.thrustRating === 'TOGA') return max;
+  if (s.thrustRating !== 'FLX') return null;
+  if (!s.onGround) return max - 3; // MCT
+  // Flexible temperature: ~0.25 % N1 per °C above the OAT, at most 25 %.
+  return max - clamp(s.perf.flexC - s.oatC, 0, 60) * 0.25;
+}
 
 /** Why an engine can or cannot be started, both on the ground and in flight. */
 export function engineStartReadiness(s: SimState, index: number): EngineStartReadiness {
   const eng = s.engines[index];
   if (eng.running) return 'RUNNING';
+  if (eng.failure === 'SEIZURE' || eng.failure === 'DAMAGE') return 'FAILED';
   if (!eng.masterOn) return 'MASTER_OFF';
   if (s.fuelKg <= 1) return 'NO_FUEL';
   if (s.systems.engineMode !== 'START') return 'NO_MODE';
   if (!feedAvailable(s, index === 0 ? 'left' : 'right')) return 'NO_FEED';
   // In flight, windmilling allows a relight without the APU above 220 kt.
-  if (!s.onGround && s.iasKt > 220) return 'READY_WINDMILL';
+  if (!s.onGround && s.iasKt > 220 && s.altFt < WINDMILL_CEILING_FT) return 'READY_WINDMILL';
+  if (!s.onGround && s.altFt >= STARTER_RELIGHT_CEILING_FT) return 'OUT_OF_ENVELOPE';
   if (s.systems.apu.available && s.systems.apu.bleedOn) return 'READY_APU';
   return 'NO_BLEED';
 }
@@ -126,6 +152,7 @@ function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: num
       eng.egtC = 450;
       eng.fuelFlowKgH = fuelFlowForN1(eng.n1);
       eng.oilPressurePsi = 45;
+      eng.failure = null;
       s.mcduMessage = `ENG ${index + 1} — WINDMILL START SUCCESSFUL`;
       s.mcduMessageAt = Date.now();
     }
@@ -172,6 +199,7 @@ function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: num
       eng.egtC = 450;
       eng.fuelFlowKgH = fuelFlowForN1(eng.n1);
       eng.oilPressurePsi = 45;
+      eng.failure = null;
     }
   }
   eng.n1 = 0;
@@ -191,6 +219,18 @@ function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: num
 }
 
 function stepOneEngine(s: SimState, eng: EngineState, dt: number, targetN1: number, index: number): void {
+  if (eng.failure === 'SEIZURE') {
+    // Seized core: the rotors stop within seconds, no windmilling.
+    eng.running = false;
+    eng.n1 = Math.max(0, eng.n1 - 25 * dt);
+    eng.n2 = Math.max(0, eng.n2 - 25 * dt);
+    eng.fuelFlowKgH = 0;
+    eng.thrustN = 0;
+    eng.oilPressurePsi = Math.max(0, eng.oilPressurePsi - 20 * dt);
+    eng.vibration = eng.n1 > 1 ? 1.2 : 0;
+    eng.egtC += (Math.max(15, s.oatC) - eng.egtC) * Math.min(1, dt / 20);
+    return;
+  }
   if (!eng.masterOn) {
     if (eng.running) {
       eng.running = false;
@@ -214,19 +254,24 @@ function stepOneEngine(s: SimState, eng: EngineState, dt: number, targetN1: numb
 
   if (!eng.masterOn) return;
 
-  const target = clamp(targetN1, 18, 101);
+  // Damaged engine: N1 limited, EGT and vibration high.
+  const damaged = eng.failure === 'DAMAGE';
+  const target = clamp(Math.max(targetN1, approachIdleN1(s)), 18, damaged ? 70 : 101);
   const tau = target > eng.n1 ? 2.8 : 1.7;
   eng.n1 = clamp(eng.n1 + ((target - eng.n1) / tau) * dt, 0, 101);
   const n2Target = 59 + Math.max(0, eng.n1 - 20) * 0.5;
   eng.n2 = clamp(eng.n2 + ((n2Target - eng.n2) / 2.0) * dt, 0, 101);
-  const egtT = egtTarget(eng.n1);
+  const egtT = egtTarget(eng.n1) + (damaged ? 180 : 0);
   eng.egtC = clamp(eng.egtC + ((egtT - eng.egtC) / 3.5) * dt, 0, 950);
   const antiIce = s.systems.air.wingAntiIce ? 1.03 : 1;
   eng.fuelFlowKgH = fuelFlowForN1(eng.n1) * antiIce;
   eng.oilPressurePsi = clamp(20 + eng.n1 * 0.7, 0, 90);
   eng.oilTempC = clamp(eng.oilTempC + ((40 + eng.n1 * 0.7 - eng.oilTempC) / 20) * dt, -50, 160);
   eng.oilQtyL = Math.max(8, eng.oilQtyL - eng.fuelFlowKgH * 0.0000008 * dt);
-  eng.vibration = clamp(0.15 + eng.n1 * 0.004, 0, 1.2);
+  // Engine icing (no engine anti-ice) raises the fan vibration.
+  const iced = index === 0 ? !s.systems.air.engAntiIce1 : !s.systems.air.engAntiIce2;
+  const iceVib = s.icingConditions && iced && !s.onGround ? s.iceAccretion * 1.5 : 0;
+  eng.vibration = damaged ? 5.5 : clamp(0.15 + eng.n1 * 0.004 + iceVib, 0, 3);
   // N1 redline: sustained operation above the limit triggers an ECAM warning.
   if (eng.running && eng.n1 > 101) eng.n1 = 101;
 

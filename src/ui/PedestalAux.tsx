@@ -1,7 +1,8 @@
 import type { SimState } from '../core/bus';
 import { formatFreqMhz } from '../navdata/database';
+import { thsForTakeoff } from '../sim/pitchTrim';
 
-/** Pedestal radio panels, below the MCDU. */
+/** Pedestal radio panels and pitch trim, below the MCDU. */
 export function PedestalAux({ state }: { state: SimState }) {
   const units = [
     {
@@ -30,6 +31,16 @@ export function PedestalAux({ state }: { state: SimState }) {
           <div className="aux-sub">ACTIVE · {u.ident}</div>
         </div>
       ))}
+      <div className="aux-unit" title="Pitch trim wheel: [ nose down, ] nose up">
+        <div className="aux-head">
+          <span>PITCH TRIM</span>
+          <small>{state.systems.fctl.law === 'NORMAL' || state.systems.fctl.law === 'ALTN' ? 'AUTO' : 'MAN'}</small>
+        </div>
+        <div className="aux-display">
+          {Math.abs(state.thsDeg).toFixed(1)}° {state.thsDeg >= 0 ? 'UP' : 'DN'}
+        </div>
+        <div className="aux-sub">T.O {thsForTakeoff(state.perf.cgPct).toFixed(1)}° · CG {state.perf.cgPct.toFixed(1)} %</div>
+      </div>
     </div>
   );
 }

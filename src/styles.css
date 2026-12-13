@@ -5243,3 +5243,127 @@ body {
 .syn-tiny.syn-ok {
   fill: var(--green);
 }
+
+/* ECAM action lines (cyan) and STATUS page blocks */
+.ecam-alert .ecam-action,
+.ecam-status-block .ecam-action {
+  display: block;
+  font-style: normal;
+  color: #3fd8ff;
+  white-space: pre;
+}
+
+.ecam-status-block {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  grid-column: 1 / -1;
+  padding: 2px 4px;
+  font-size: 8px;
+}
+
+.ecam-status-block .ecam-status-head {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.ecam-status-block i {
+  font-style: normal;
+}
+
+.ecam-status-block .warn {
+  color: var(--amber);
+}
+
+.ecam-status-block .ok {
+  color: #8fd6a5;
+}
+
+.syn-warn,
+.syn-tiny.syn-warn,
+.syn-value.syn-warn,
+tspan.syn-warn {
+  fill: var(--amber);
+}
+
+.syn-value.syn-ok {
+  fill: var(--green);
+}
+
+.syn-line.warn {
+  stroke: var(--amber);
+  stroke-width: 2;
+}
+
+/* ISIS standby instrument */
+.isis {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border: 1px solid #2b3741;
+  border-radius: 6px;
+  background: #05080b;
+  color: #f2f6f7;
+  font: 12px/1 'B612 Mono', monospace;
+}
+.isis.is-off {
+  color: #6f7d86;
+}
+.isis b {
+  font-size: 15px;
+}
+.isis-att {
+  width: 60px;
+  height: 40px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+/* Instructor station */
+.ios-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  margin: 10px 0;
+}
+.ios-grid button,
+.efb-grid button {
+  padding: 6px;
+  border: 1px solid #2b3741;
+  border-radius: 4px;
+  background: #0d1216;
+  color: #f2f6f7;
+  font: 11px 'B612 Mono', monospace;
+  cursor: pointer;
+}
+.ios-grid button:hover {
+  border-color: #ffb020;
+}
+.ios-value input {
+  width: 80px;
+}
+.ios-log {
+  max-height: 50vh;
+  overflow: auto;
+  font: 12px 'B612 Mono', monospace;
+}
+.ios-log span {
+  color: #46d8ff;
+}
+.efb-grid b.warn {
+  color: #ffb020;
+}
+.ecam-memo-done {
+  display: block;
+  color: #62ff7a;
+  font-style: normal;
+}
+.ecam-memo i {
+  display: block;
+  font-style: normal;
+}
+.ecam-memo .ecam-action {
+  color: #3fd8ff;
+}

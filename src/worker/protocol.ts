@@ -1,6 +1,6 @@
 /** Message protocol between the UI and the Web Worker. */
 
-import type { AutobrakeMode, RunwayCond, SimState } from '../core/bus';
+import type { AutobrakeMode, FailureId, FailureTrigger, RunwayCond, SimState } from '../core/bus';
 import type { SystemControl } from '../systems';
 import type { Weather } from '../sim/weather';
 
@@ -19,6 +19,15 @@ export type ApButton =
 export type SimCommand =
   | { type: 'axis'; pitch: number; roll: number; tiller?: number }
   | { type: 'brake'; value: number }
+  | { type: 'trim'; direction: number }
+  | {
+      type: 'instructor';
+      action: 'schedule' | 'cancel' | 'clear' | 'icing';
+      failure?: FailureId;
+      trigger?: FailureTrigger;
+      value?: number;
+      id?: number;
+    }
   | { type: 'throttle'; value: number }
   | { type: 'fcu'; control: FcuControl; action: FcuAction; value?: number }
   | { type: 'toggle'; what: 'spdMach' | 'hdgTrk' | 'vsFpa' | 'fd' | 'ls' }

@@ -68,31 +68,34 @@ describe('ECAM alerts inventory', () => {
     expect(items().some((i) => i.text === 'HYD YELLOW RSVR LO')).toBe(false);
   });
 
-  it('distinguishes CABIN ALT HIGH from DELTA P HIGH', () => {
+  it('distinguishes EXCESS CAB ALT from SAFETY VALVE OPEN', () => {
     resetSimulation('cruise');
     const s = getSimulationState();
     s.systems.press.cabinAltFt = 10000;
     s.systems.press.deltaPsi = 5;
     updateWarnings(s);
-    expect(items().some((i) => i.text === 'CABIN ALT HIGH')).toBe(true);
-    expect(items().some((i) => i.text === 'DELTA P HIGH')).toBe(false);
+    expect(items().some((i) => i.text === 'CAB PR EXCESS CAB ALT')).toBe(true);
+    expect(items().some((i) => i.text === 'CAB PR SAFETY VALVE OPEN')).toBe(false);
 
     s.systems.press.cabinAltFt = 6000;
-    s.systems.press.deltaPsi = 10;
+    s.systems.press.deltaPsi = 8.6;
+    s.systems.press.safetyValve = true;
     updateWarnings(s);
-    expect(items().some((i) => i.text === 'CABIN ALT HIGH')).toBe(false);
-    expect(items().some((i) => i.text === 'DELTA P HIGH')).toBe(true);
+    expect(items().some((i) => i.text === 'CAB PR EXCESS CAB ALT')).toBe(false);
+    expect(items().some((i) => i.text === 'CAB PR SAFETY VALVE OPEN')).toBe(true);
   });
 
   it('reports air pack loss and a fuel imbalance', () => {
     resetSimulation('cruise');
     const s = getSimulationState();
-    s.systems.air.supply = false;
+    s.systems.air.pack1Open = false;
+    s.systems.air.pack2Open = false;
     updateWarnings(s);
     expect(items().some((i) => i.text === 'PACK 1 FAULT')).toBe(true);
     expect(items().some((i) => i.text === 'PACK 2 FAULT')).toBe(true);
 
-    s.systems.air.supply = true;
+    s.systems.air.pack1Open = true;
+    s.systems.air.pack2Open = true;
     s.systems.fuel.innerLeftKg = 5000;
     s.systems.fuel.innerRightKg = 2000;
     updateWarnings(s);

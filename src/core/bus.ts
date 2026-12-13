@@ -36,7 +36,8 @@ export type AthrMode =
   | 'THR_IDLE'
   | 'THR_LVR'
   | 'MAN_TOGA'
-  | 'MAN_FLX';
+  | 'MAN_FLX'
+  | 'A_FLOOR';
 
 export type ApStatus = 'OFF' | 'AP1' | 'AP2' | 'AP1+2';
 
@@ -67,6 +68,19 @@ export interface ElectricalSystem {
   bat2Ah: number;
   loadShedActive: boolean;
   staticInverterOn: boolean;
+  /** Split distribution: AC BUS 1/2, DC BUS 1/2, DC BAT, TRs, bus tie. */
+  ac1Powered: boolean;
+  ac2Powered: boolean;
+  dc1Powered: boolean;
+  dc2Powered: boolean;
+  dcBatPowered: boolean;
+  busTie: boolean;
+  busTieClosed: boolean;
+  essTrOn: boolean;
+  galyShed: boolean;
+  idgDisc: [boolean, boolean];
+  idgFault: [boolean, boolean];
+  idgOilC: [number, number];
 }
 
 export interface ApuSystem {
@@ -104,13 +118,22 @@ export interface FuelSystemState {
   feedPressureRight: boolean;
   lowPressure: boolean;
   fuelTempC: number;
+  /** Training failure: leak downstream of the inner tank, per side. */
+  leak: [boolean, boolean];
+  /** FOB at the first engine start, for the FOB + FU leak check. */
+  initFobKg: number;
+  /** Outer-to-inner transfer valves (open when inner tank < 750 kg). */
+  outerXfer: [boolean, boolean];
 }
 
 export interface HydraulicCircuit {
+  /** Pushbutton: ENG 1 PUMP (green), ELEC PUMP (blue), ENG 2 PUMP (yellow). */
   pumpOn: boolean;
   pressurePsi: number;
   reservoirPct: number;
   leak: boolean;
+  /** True when the main pump of the circuit actually delivers pressure. */
+  pumpRunning: boolean;
 }
 
 export type RunwayCond = 'DRY' | 'WET' | 'CONTAMINATED';
@@ -126,6 +149,16 @@ export interface HydraulicSystemState {
   brakeHot: boolean;
   brakeAccuPsi: number;
   antiSkid: boolean;
+  /** Yellow electric pump (AC BUS 2). */
+  yellowElecPump: boolean;
+  /** BLUE PUMP OVRD: runs the blue pump on ground without engine. */
+  blueOvrd: boolean;
+  ptuInhibited: boolean;
+  brakeMode: 'NORM' | 'ALTN' | 'ALTN_NO_ASKID' | 'ACCU' | 'NONE';
+  brakeFans: boolean;
+  /** Main wheels 1-4 (1-2 left, 3-4 right). */
+  brakeTempsC: [number, number, number, number];
+  tirePsi: [number, number, number, number];
 }
 
 export interface LightsState {
@@ -135,6 +168,8 @@ export interface LightsState {
   landing: boolean;
   taxi: boolean;
   wing: boolean;
+  seatBelts: boolean;
+  noSmoking: boolean;
 }
 
 export interface DoorsState {
@@ -168,6 +203,8 @@ export interface EcamWarning {
   text: string;
   severity: WarningSeverity;
   system: string;
+  /** Cyan ECAM action lines still to perform. */
+  actions?: string[];
 }
 
 export interface WarningsState {
@@ -183,6 +220,8 @@ export interface WarningsState {
   emerCancActive: boolean;
   toConfigOk: boolean | null;
   toConfigMsg: string;
+  /** FWC flight phase 1-10 (drives T.O / LDG inhibition and memos). */
+  fwcPhase: number;
 }
 
 export interface AirSystemState {
@@ -208,6 +247,44 @@ export interface AirSystemState {
   bleedLeakA: boolean;
   bleedLeakB: boolean;
   ductOverheat: boolean;
+  /** ENG BLEED pushbuttons and actual valve positions. */
+  bleed1: boolean;
+  bleed2: boolean;
+  bleed1Open: boolean;
+  bleed2Open: boolean;
+  bleed1Psi: number;
+  bleed2Psi: number;
+  bleed1TempC: number;
+  bleed2TempC: number;
+  xBleedSel: 'AUTO' | 'OPEN' | 'SHUT';
+  pack1Open: boolean;
+  pack2Open: boolean;
+}
+
+export interface AvionicsVentState {
+  blowerOvrd: boolean;
+  extractOvrd: boolean;
+  smoke: boolean;
+  smokeTimer: number;
+  skinValve: 'OPEN' | 'INTERM' | 'CLOSED';
+}
+
+export type ControlLaw = 'NORMAL' | 'ALTN' | 'DIRECT' | 'MECH';
+
+export interface FlightControlsState {
+  /** Overhead pushbuttons (true = ON). */
+  elac: [boolean, boolean];
+  sec: [boolean, boolean, boolean];
+  fac: [boolean, boolean];
+  /** Computers actually operating (pushbutton + power). */
+  elacOk: [boolean, boolean];
+  secOk: [boolean, boolean, boolean];
+  facOk: [boolean, boolean];
+  law: ControlLaw;
+  alphaFloor: boolean;
+  /** 0..1 authority of roll / pitch surfaces from the hydraulics. */
+  rollAuthority: number;
+  pitchAuthority: number;
 }
 
 export interface PressurizationState {
@@ -217,6 +294,17 @@ export interface PressurizationState {
   outflow: number;
   targetCabinAltFt: number;
   warning: boolean;
+  cabinVsFpm: number;
+  /** Active cabin pressure controller (alternates at each landing). */
+  activeSys: 1 | 2;
+  ldgElevFt: number;
+  ldgElevAuto: boolean;
+  safetyValve: boolean;
+  ramAir: boolean;
+  paxOxy: boolean;
+  schedule: 'GND' | 'TO' | 'CLB' | 'CRZ' | 'DES';
+  /** Elevation of the departure field, used as the climb floor. */
+  depElevFt: number;
 }
 
 export interface SystemsState {
@@ -227,6 +315,8 @@ export interface SystemsState {
   air: AirSystemState;
   press: PressurizationState;
   hyd: HydraulicSystemState;
+  fctl: FlightControlsState;
+  avncs: AvionicsVentState;
   lights: LightsState;
   doors: DoorsState;
   failures: FailuresState;
@@ -251,6 +341,125 @@ export interface EngineState {
   vibration: number;
   startFault: string | null;
   oilQtyL: number;
+  failure: EngineFailure;
+}
+
+export type EngineFailure = 'FLAMEOUT' | 'SEIZURE' | 'DAMAGE' | null;
+
+export interface AdrState {
+  on: boolean;
+  fault: boolean;
+  valid: boolean;
+  iasKt: number;
+  altFt: number;
+  /** Iced pitot: the total pressure is trapped. */
+  pitotBlocked: boolean;
+  ptFrozenPa: number;
+  heatFault: boolean;
+}
+
+export interface IrState {
+  on: boolean;
+  fault: boolean;
+  valid: boolean;
+}
+
+export interface AirDataState {
+  adr: [AdrState, AdrState, AdrState];
+  ir: [IrState, IrState, IrState];
+  airDataSel: 'NORM' | 'CAPT_3' | 'FO_3';
+  attHdgSel: 'NORM' | 'CAPT_3' | 'FO_3';
+  /** PROBE/WINDOW HEAT pushbutton ON (otherwise AUTO: engine running or airborne). */
+  probeHeatOn: boolean;
+  probeHeatActive: boolean;
+  isisIasKt: number;
+  isisAltFt: number;
+  /** ADR airspeeds disagree by more than 16 kt. */
+  disagree: boolean;
+}
+
+export type FailureId =
+  | 'ENG1_FLAMEOUT'
+  | 'ENG2_FLAMEOUT'
+  | 'ENG1_SEIZURE'
+  | 'ENG2_SEIZURE'
+  | 'ENG1_DAMAGE'
+  | 'ENG2_DAMAGE'
+  | 'ENG1_FIRE'
+  | 'ENG2_FIRE'
+  | 'PITOT1'
+  | 'PITOT2'
+  | 'PITOT3'
+  | 'PITOT_ALL'
+  | 'PROBE_HEAT'
+  | 'ADR1'
+  | 'ADR2'
+  | 'ADR3'
+  | 'IR1'
+  | 'IR2'
+  | 'IR3'
+  | 'FUEL_LEAK_L'
+  | 'FUEL_LEAK_R'
+  | 'HYD_G_LEAK'
+  | 'HYD_B_LEAK'
+  | 'HYD_Y_LEAK'
+  | 'IDG1'
+  | 'IDG2'
+  | 'ELAC1'
+  | 'ELAC2'
+  | 'AVNCS_SMOKE'
+  | 'CARGO_SMOKE'
+  | 'WINDSHEAR';
+
+export type FailureTrigger = 'NOW' | 'ALT' | 'IAS' | 'TIME' | 'V1';
+
+export interface PendingFailure {
+  id: number;
+  failure: FailureId;
+  trigger: FailureTrigger;
+  value: number;
+}
+
+export interface InstructorState {
+  pending: PendingFailure[];
+  nextId: number;
+  log: Array<{ t: number; text: string }>;
+  forceIcing: boolean;
+}
+
+export interface FlightSample {
+  t: number;
+  phase: string;
+  lat: number;
+  lon: number;
+  alt: number;
+  ias: number;
+  vs: number;
+  n1: number;
+  g: number;
+  bank: number;
+}
+
+export interface DebriefState {
+  samples: FlightSample[];
+  lastSampleT: number;
+  maxG: number;
+  minG: number;
+  maxBankDeg: number;
+  maxOverspeedKt: number;
+  touchdownVsFpm: number | null;
+  touchdownG: number | null;
+  stallWarnings: number;
+}
+
+export interface WindshearState {
+  /** Microburst ahead on the path (instructor or STORM approach). */
+  active: boolean;
+  /** Distance flown into the cell (NM); negative = ahead. */
+  progressNm: number;
+  headwindKt: number;
+  downdraftFpm: number;
+  alert: 'NONE' | 'AHEAD' | 'WINDSHEAR';
 }
 
 export interface FcuState {
@@ -409,6 +618,18 @@ export interface SimState {
   parkingBrake: boolean;
   tiller: number; // nosewheel tiller -1..1 (Q/E keys)
   runwayCond: RunwayCond;
+  /** Trimmable horizontal stabilizer (deg, + = nose up), 13.5 UP / 4 DN. */
+  thsDeg: number;
+  /** Normal law flare mode (below 50 ft RA, manual). */
+  flareMode: boolean;
+  turbulence: number;
+  icingConditions: boolean;
+  /** Airframe ice accretion 0..1 (wing anti-ice off in icing). */
+  iceAccretion: number;
+  windshear: WindshearState;
+  airData: AirDataState;
+  instructor: InstructorState;
+  debrief: DebriefState;
 
   // Autopilot / flight director
   fd: boolean;
@@ -559,6 +780,7 @@ export function createInitialState(): SimState {
         vibration: 0.2,
         startFault: null,
         oilQtyL: 18,
+        failure: null,
       },
       {
         n1: 20,
@@ -576,6 +798,7 @@ export function createInitialState(): SimState {
         vibration: 0.2,
         startFault: null,
         oilQtyL: 18,
+        failure: null,
       },
     ],
     fuelKg: 6500,
@@ -606,7 +829,19 @@ export function createInitialState(): SimState {
         bat1Ah: 23,
         bat2Ah: 23,
         loadShedActive: false,
-        staticInverterOn: true,
+        staticInverterOn: false,
+        ac1Powered: true,
+        ac2Powered: true,
+        dc1Powered: true,
+        dc2Powered: true,
+        dcBatPowered: true,
+        busTie: true,
+        busTieClosed: false,
+        essTrOn: false,
+        galyShed: false,
+        idgDisc: [false, false],
+        idgFault: [false, false],
+        idgOilC: [70, 70],
       },
       apu: {
         masterOn: false,
@@ -641,6 +876,9 @@ export function createInitialState(): SimState {
         feedPressureRight: true,
         lowPressure: false,
         fuelTempC: 12,
+        leak: [false, false],
+        initFobKg: 6500,
+        outerXfer: [false, false],
       },
       air: {
         pack1: true,
@@ -665,19 +903,39 @@ export function createInitialState(): SimState {
         bleedLeakA: false,
         bleedLeakB: false,
         ductOverheat: false,
+        bleed1: true,
+        bleed2: true,
+        bleed1Open: true,
+        bleed2Open: true,
+        bleed1Psi: 40,
+        bleed2Psi: 40,
+        bleed1TempC: 160,
+        bleed2TempC: 160,
+        xBleedSel: 'AUTO',
+        pack1Open: true,
+        pack2Open: true,
       },
       press: {
         mode: 'AUTO',
         cabinAltFt: 0,
         deltaPsi: 0,
-        outflow: 0.2,
-        targetCabinAltFt: 0,
+        outflow: 1,
+        targetCabinAltFt: 497,
         warning: false,
+        cabinVsFpm: 0,
+        activeSys: 1,
+        ldgElevFt: 392,
+        ldgElevAuto: true,
+        safetyValve: false,
+        ramAir: false,
+        paxOxy: false,
+        schedule: 'GND',
+        depElevFt: 497,
       },
       hyd: {
-        green: { pumpOn: true, pressurePsi: 3000, reservoirPct: 100, leak: false },
-        blue: { pumpOn: true, pressurePsi: 3000, reservoirPct: 100, leak: false },
-        yellow: { pumpOn: true, pressurePsi: 3000, reservoirPct: 100, leak: false },
+        green: { pumpOn: true, pressurePsi: 3000, reservoirPct: 100, leak: false, pumpRunning: true },
+        blue: { pumpOn: true, pressurePsi: 3000, reservoirPct: 100, leak: false, pumpRunning: true },
+        yellow: { pumpOn: true, pressurePsi: 3000, reservoirPct: 100, leak: false, pumpRunning: true },
         ptuOn: true,
         ptuActive: false,
         brakePressurePsi: 3000,
@@ -685,6 +943,32 @@ export function createInitialState(): SimState {
         brakeHot: false,
         brakeAccuPsi: 3000,
         antiSkid: true,
+        yellowElecPump: false,
+        blueOvrd: false,
+        ptuInhibited: false,
+        brakeMode: 'NORM',
+        brakeFans: false,
+        brakeTempsC: [20, 20, 20, 20],
+        tirePsi: [200, 200, 200, 200],
+      },
+      fctl: {
+        elac: [true, true],
+        sec: [true, true, true],
+        fac: [true, true],
+        elacOk: [true, true],
+        secOk: [true, true, true],
+        facOk: [true, true],
+        law: 'NORMAL',
+        alphaFloor: false,
+        rollAuthority: 1,
+        pitchAuthority: 1,
+      },
+      avncs: {
+        blowerOvrd: false,
+        extractOvrd: false,
+        smoke: false,
+        smokeTimer: 0,
+        skinValve: 'OPEN',
       },
       lights: {
         nav: false,
@@ -693,6 +977,8 @@ export function createInitialState(): SimState {
         landing: false,
         taxi: false,
         wing: false,
+        seatBelts: false,
+        noSmoking: true,
       },
       doors: {
         door1L: false,
@@ -730,6 +1016,7 @@ export function createInitialState(): SimState {
         emerCancActive: false,
         toConfigOk: null,
         toConfigMsg: '',
+        fwcPhase: 2,
       },
       engineMode: 'NORM',
     },
@@ -745,6 +1032,44 @@ export function createInitialState(): SimState {
     parkingBrake: true,
     tiller: 0,
     runwayCond: 'DRY',
+    thsDeg: 1.2,
+    flareMode: false,
+    turbulence: 0,
+    icingConditions: false,
+    iceAccretion: 0,
+    windshear: { active: false, progressNm: -10, headwindKt: 0, downdraftFpm: 0, alert: 'NONE' },
+    airData: {
+      adr: [0, 1, 2].map(() => ({
+        on: true,
+        fault: false,
+        valid: true,
+        iasKt: 0,
+        altFt: 497,
+        pitotBlocked: false,
+        ptFrozenPa: 0,
+        heatFault: false,
+      })) as AirDataState['adr'],
+      ir: [0, 1, 2].map(() => ({ on: true, fault: false, valid: true })) as AirDataState['ir'],
+      airDataSel: 'NORM',
+      attHdgSel: 'NORM',
+      probeHeatOn: false,
+      probeHeatActive: true,
+      isisIasKt: 0,
+      isisAltFt: 497,
+      disagree: false,
+    },
+    instructor: { pending: [], nextId: 1, log: [], forceIcing: false },
+    debrief: {
+      samples: [],
+      lastSampleT: -999,
+      maxG: 1,
+      minG: 1,
+      maxBankDeg: 0,
+      maxOverspeedKt: 0,
+      touchdownVsFpm: null,
+      touchdownG: null,
+      stallWarnings: 0,
+    },
 
     fd: true,
     ap1: false,
@@ -892,5 +1217,7 @@ export function athrModeLabel(mode: AthrMode): string {
       return 'MAN TOGA';
     case 'MAN_FLX':
       return 'MAN FLX';
+    case 'A_FLOOR':
+      return 'A.FLOOR';
   }
 }

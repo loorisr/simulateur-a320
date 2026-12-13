@@ -1,11 +1,13 @@
 /** Orchestration of the non-engine systems. */
 
 import type { SimState } from '../core/bus';
-import { updateElectrical, handleElectricalControl } from './electrical';
+import { updateElectrical, handleElectricalControl, type ElectricalControl } from './electrical';
+import { handleFctlControl, updateFlightControls, type FctlControl } from './flightControls';
+import { handleAirDataControl, stepAirData, type AirDataControl } from './airData';
 import { stepApu, startApu, toggleApuBleed, toggleApuGenerator, toggleApuMaster } from './apu';
 import { stepAdirs, toggleAdirsUnit } from './adirs';
 import { stepFuelSystem, toggleFuelControl } from './fuel';
-import { handleAirControl, stepAir, type AirControl } from './air';
+import { handleAirControl, stepAir, stepAvionicsVent, type AirControl } from './air';
 import { handlePressControl, stepPressurization, type PressControl } from './pressurization';
 import { handleHydraulicControl, stepHydraulic, type HydraulicControl } from './hydraulic';
 import { handleLightControl, type LightControl } from './lights';
@@ -35,12 +37,11 @@ function notice(s: SimState, text: string): void {
 }
 
 export type SystemControl =
-  | 'bat1'
-  | 'bat2'
-  | 'extPwr'
-  | 'gen1'
-  | 'gen2'
-  | 'rat'
+  | ElectricalControl
+  | FctlControl
+  | AirDataControl
+  | 'signsBelts'
+  | 'signsNoSmoking'
   | 'apuMaster'
   | 'apuStart'
   | 'apuGen'
@@ -71,14 +72,23 @@ export type SystemControl =
   | 'emerCanc'
   | 'toConfig';
 
+const AIR_CONTROLS = new Set<string>([
+  'pack1', 'pack2', 'packFlow', 'hotAir1', 'hotAir2', 'xBleed', 'wingAntiIce', 'engAntiIce1', 'engAntiIce2',
+  'bleedLeakA', 'bleedLeakB', 'tempCockpitUp', 'tempCockpitDown', 'tempFwdUp', 'tempFwdDown', 'tempAftUp',
+  'tempAftDown', 'bleed1', 'bleed2', 'blowerOvrd', 'extractOvrd', 'avionicsSmoke',
+]);
+
 export function stepSystems(s: SimState, dt: number): void {
   stepFailures(s, dt);
   stepApu(s, dt);
   updateElectrical(s, dt);
   stepFuelSystem(s, dt);
   stepAir(s, dt);
+  stepAvionicsVent(s, dt);
   stepPressurization(s, dt);
   stepHydraulic(s, dt);
+  stepAirData(s);
+  updateFlightControls(s);
   stepAdirs(s, dt);
   updateWarnings(s);
 }
@@ -91,8 +101,39 @@ export function handleSystemControl(s: SimState, control: SystemControl): void {
     case 'gen1':
     case 'gen2':
     case 'rat':
+    case 'busTie':
+    case 'idg1':
+    case 'idg2':
+    case 'idg1Fault':
+    case 'idg2Fault':
       handleElectricalControl(s, control);
-      return;
+      break;
+    case 'adr1':
+    case 'adr2':
+    case 'adr3':
+    case 'ir1':
+    case 'ir2':
+    case 'ir3':
+    case 'airDataSel':
+    case 'attHdgSel':
+    case 'probeHeat':
+      handleAirDataControl(s, control);
+      break;
+    case 'signsBelts':
+      s.systems.lights.seatBelts = !s.systems.lights.seatBelts;
+      break;
+    case 'signsNoSmoking':
+      s.systems.lights.noSmoking = !s.systems.lights.noSmoking;
+      break;
+    case 'elac1':
+    case 'elac2':
+    case 'sec1':
+    case 'sec2':
+    case 'sec3':
+    case 'fac1':
+    case 'fac2':
+      handleFctlControl(s, control);
+      break;
     case 'apuMaster':
       toggleApuMaster(s);
       break;
@@ -157,18 +198,32 @@ export function handleSystemControl(s: SimState, control: SystemControl): void {
         notice(s, `${label} — FUEL EXHAUSTED`);
       } else if (readiness === 'NO_BLEED') {
         notice(s, `${label} — APU BLEED REQUIRED (OR > 220 KT)`);
+      } else if (readiness === 'OUT_OF_ENVELOPE') {
+        notice(s, `${label} — OUT OF RELIGHT ENVELOPE (FL270 WINDMILL / FL200 STARTER)`);
+      } else if (readiness === 'FAILED') {
+        notice(s, `${label} — ENGINE DAMAGED, NO RELIGHT`);
       }
       break;
     }
     case 'pressMode':
     case 'outflowUp':
     case 'outflowDown':
+    case 'ldgElevUp':
+    case 'ldgElevDown':
+    case 'ldgElevAuto':
+    case 'ramAir':
       handlePressControl(s, control);
       break;
     case 'hydGreen':
     case 'hydBlue':
     case 'hydYellow':
     case 'ptu':
+    case 'hydLeakGreen':
+    case 'hydLeakBlue':
+    case 'hydLeakYellow':
+    case 'yellowElecPump':
+    case 'blueOvrd':
+    case 'brakeFans':
       handleHydraulicControl(s, control);
       break;
     case 'antiSkid': {
@@ -260,10 +315,10 @@ export function handleSystemControl(s: SimState, control: SystemControl): void {
       toConfigTest(s);
       break;
   }
-  if (control.startsWith('temp') || control === 'pack1' || control === 'pack2' || control === 'packFlow' || control === 'hotAir1' || control === 'hotAir2' || control === 'xBleed' || control === 'wingAntiIce' || control === 'engAntiIce1' || control === 'engAntiIce2' || control === 'bleedLeakA' || control === 'bleedLeakB') {
-    handleAirControl(s, control as AirControl);
-  }
-  updateElectrical(s);
+  if (AIR_CONTROLS.has(control)) handleAirControl(s, control as AirControl);
+  updateElectrical(s, 0);
   stepFuelSystem(s, 0);
+  stepAirData(s);
+  updateFlightControls(s);
   updateWarnings(s);
 }

@@ -13,8 +13,20 @@ export function syncFuelTotals(s: SimState): void {
   s.grossWeightKg = s.zeroFuelKg + s.fuelKg;
 }
 
+/**
+ * CTR TK MODE AUTO: the center pumps run (and, with their higher pressure,
+ * feed the engines first) while the slats are retracted.
+ * shortcut: the 2 min run after engine start is ignored, add it if the
+ * takeoff center fuel burn matters.
+ */
+export function centerPumpsRunning(s: SimState): boolean {
+  const f = s.systems.fuel;
+  return f.pumpCenter && s.systems.electrical.acBusPowered && f.centerKg > 0 && s.flaps === 0;
+}
+
 function take(s: SimState, kg: number, side: 'left' | 'right' | 'apu' | 'both'): number {
   const f = s.systems.fuel;
+  const centerFirst = side !== 'apu' && centerPumpsRunning(s);
   let remaining = Math.max(0, kg);
   const takeFrom = (tank: 'innerLeftKg' | 'innerRightKg' | 'centerKg' | 'outerLeftKg' | 'outerRightKg') => {
     if (remaining <= 0) return;
@@ -24,6 +36,7 @@ function take(s: SimState, kg: number, side: 'left' | 'right' | 'apu' | 'both'):
     remaining -= used;
   };
 
+  if (centerFirst) takeFrom('centerKg');
   if (side === 'both') {
     takeFrom('innerLeftKg');
     takeFrom('innerRightKg');
@@ -62,18 +75,29 @@ export function feedAvailable(s: SimState, side: 'left' | 'right'): boolean {
   if (side === 'left') {
     const own = f.pumpLeft && f.innerLeftKg > 0;
     const cross = f.xFeed && f.pumpRight && f.innerRightKg > 0;
-    const center = f.pumpCenter && f.centerKg > 0;
+    const center = centerPumpsRunning(s);
     return own || cross || center;
   }
   const own = f.pumpRight && f.innerRightKg > 0;
   const cross = f.xFeed && f.pumpLeft && f.innerLeftKg > 0;
-  const center = f.pumpCenter && f.centerKg > 0;
+  const center = centerPumpsRunning(s);
   return own || cross || center;
+}
+
+/** Inner tank level that opens the outer-to-inner transfer valves. */
+export const OUTER_XFER_KG = 750;
+/**
+ * Engine supplied by suction (no pump pressure) from its own inner tank.
+ * shortcut: fuel assumed deaerated, so no flameout at the current FL; the
+ * FL300 gravity ceiling is only shown as an ECAM limitation.
+ */
+export function gravityFeed(s: SimState, side: 'left' | 'right'): boolean {
+  const f = s.systems.fuel;
+  return (side === 'left' ? f.innerLeftKg : f.innerRightKg) > 0;
 }
 
 export function stepFuelSystem(s: SimState, dt: number): void {
   const f = s.systems.fuel;
-  const ac = s.systems.electrical.acBusPowered;
   f.feedPressureLeft = feedAvailable(s, 'left');
   f.feedPressureRight = feedAvailable(s, 'right');
   f.lowPressure = f.feedPressureLeft === false || f.feedPressureRight === false;
@@ -82,30 +106,38 @@ export function stepFuelSystem(s: SimState, dt: number): void {
   const tempTarget = Math.min(s.oatC, 15 - Math.max(0, s.altFt - 20000) / 2500);
   f.fuelTempC += (tempTarget - f.fuelTempC) * Math.min(1, dt / 600);
 
-  // Automatic center-to-wing transfer.
-  if (ac && f.pumpCenter && f.centerKg > 0) {
-    const rate = 6000 / 3600;
-    const amount = Math.min(f.centerKg, rate * dt);
-    const target = f.innerLeftKg <= f.innerRightKg ? 'innerLeftKg' : 'innerRightKg';
-    const capacityLeft = 5435 - f.innerLeftKg;
-    if (target === 'innerLeftKg' && capacityLeft > 0) {
-      const moved = Math.min(amount, capacityLeft);
-      f.centerKg -= moved;
-      f.innerLeftKg += moved;
-    } else {
-      const capacityRight = 5435 - f.innerRightKg;
-      if (capacityRight > 0) {
-        const moved = Math.min(amount, capacityRight);
-        f.centerKg -= moved;
-        f.innerRightKg += moved;
-      }
+  // FOB at engine start: reference for the FOB + FU leak check.
+  if (!s.engines.some((e) => e.running)) f.initFobKg = fuelTotal(s) + s.fuelUsedKg;
+
+  // Training failure: leak of 3000 kg/h from an inner tank.
+  for (const [i, inner] of [
+    [0, 'innerLeftKg'],
+    [1, 'innerRightKg'],
+  ] as const) {
+    if (f.leak[i]) f[inner] = Math.max(0, f[inner] - (3000 / 3600) * dt);
+  }
+
+  // Outer tanks drain by gravity into the inner tanks once these reach 750 kg;
+  // the valves stay open until the next refuel.
+  const xferRate = (1800 / 3600) * dt;
+  for (const [i, inner, outer] of [
+    [0, 'innerLeftKg', 'outerLeftKg'],
+    [1, 'innerRightKg', 'outerRightKg'],
+  ] as const) {
+    if (f[inner] < OUTER_XFER_KG && f[outer] > 0) f.outerXfer[i] = true;
+    if (f.outerXfer[i] && f[outer] > 0) {
+      const moved = Math.min(f[outer], xferRate, 5435 - f[inner]);
+      f[outer] -= moved;
+      f[inner] += moved;
     }
   }
 
-  // Running engines without fuel pressure shut down.
+  // Running engines without pump pressure keep running on gravity feed from
+  // their inner tank; the center tank is unusable without its pumps.
   for (let i = 0; i < 2; i += 1) {
     const eng = s.engines[i];
-    const feed = i === 0 ? f.feedPressureLeft : f.feedPressureRight;
+    const side = i === 0 ? 'left' : 'right';
+    const feed = (i === 0 ? f.feedPressureLeft : f.feedPressureRight) || gravityFeed(s, side);
     if (eng.running && !feed) {
       eng.running = false;
       s.alerts.message = `ENG ${i + 1} — FUEL PRESSURE`;
@@ -144,6 +176,11 @@ export function toggleFuelControl(
   f.feedPressureRight = feedAvailable(s, 'right');
 }
 
+/** FOB + fuel used below the FOB at engine start: a leak. */
+export function fuelLeakDiscrepancyKg(s: SimState): number {
+  return s.systems.fuel.initFobKg - (fuelTotal(s) + s.fuelUsedKg);
+}
+
 export function clampFuelTanks(s: SimState): void {
   const f = s.systems.fuel;
   f.centerKg = clamp(f.centerKg, 0, 6480);
@@ -165,6 +202,8 @@ export function setFuelTotal(s: SimState, totalKg: number): void {
   remaining -= f.innerLeftKg + f.innerRightKg;
   f.outerLeftKg = Math.min(690, remaining / 2);
   f.outerRightKg = Math.min(690, remaining - f.outerLeftKg);
+  f.outerXfer = [false, false];
+  f.initFobKg = total + s.fuelUsedKg;
   f.feedPressureLeft = feedAvailable(s, 'left');
   f.feedPressureRight = feedAvailable(s, 'right');
   syncFuelTotals(s);
