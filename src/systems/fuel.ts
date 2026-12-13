@@ -59,13 +59,13 @@ function take(s: SimState, kg: number, side: 'left' | 'right' | 'apu' | 'both'):
   return used;
 }
 
-/** Consumption to distribute across tanks. */
+/** Consumption to distribute across tanks; returns the fuel actually burnt. */
 export function consumeFuelFromTanks(
   s: SimState,
   kg: number,
   side: 'left' | 'right' | 'apu' | 'both' = 'both',
-): void {
-  take(s, kg, side);
+): number {
+  return take(s, kg, side);
 }
 
 export function feedAvailable(s: SimState, side: 'left' | 'right'): boolean {

@@ -246,3 +246,13 @@ describe('instructor station', () => {
     expect(csv.length).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe('ENG SD fuel used', () => {
+  it('splits the fuel burnt between the two engines', () => {
+    resetSimulation('cruise');
+    runSimulation(60);
+    const [e1, e2] = s().engines;
+    expect(e1.fuelUsedKg).toBeGreaterThan(0);
+    expect(e1.fuelUsedKg + e2.fuelUsedKg).toBeCloseTo(s().fuelUsedKg, 3);
+  });
+});

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { flapLabel, type SimState } from '../../core/bus';
+import { flapLabel, utcClock, type SimState } from '../../core/bus';
 import type { SimCommand } from '../../worker/protocol';
 import { adirsAligning } from '../../systems/adirs';
 import { memoLines, statusInfo } from '../../systems/warnings';
@@ -50,6 +50,75 @@ function Row({ label, value, tone }: { label: string; value: string; tone?: 'ok'
       <span>{label}</span>
       <b className={tone ?? ''}>{value}</b>
     </div>
+  );
+}
+
+/** Round E/WD gauge: arc, red line, needle, digital readout. Angles in degrees clockwise from 12 o'clock. */
+function Dial({
+  label, value, max, from, to, ticks, tickLabel = String, red, amber, limit, lever, cmd, text, tone,
+}: {
+  label: string;
+  value: number;
+  max: number;
+  from: number;
+  to: number;
+  ticks: number[];
+  tickLabel?: (v: number) => string;
+  red: number;
+  amber?: number;
+  limit?: number;
+  lever?: number;
+  cmd?: number;
+  text: string;
+  tone: string;
+}) {
+  const cx = 50;
+  const cy = 44;
+  const r = 34;
+  const angle = (v: number) => from + (Math.max(0, Math.min(max, v)) / max) * (to - from);
+  const pt = (v: number, rr: number) => {
+    const a = (angle(v) * Math.PI) / 180;
+    return [cx + rr * Math.sin(a), cy - rr * Math.cos(a)] as const;
+  };
+  const arc = (a: number, b: number) => {
+    const [x1, y1] = pt(a, r);
+    const [x2, y2] = pt(b, r);
+    return `M${x1} ${y1}A${r} ${r} 0 ${angle(b) - angle(a) > 180 ? 1 : 0} 1 ${x2} ${y2}`;
+  };
+  const tick = (v: number, r1: number, r2: number, cls: string) => {
+    const [x1, y1] = pt(v, r1);
+    const [x2, y2] = pt(v, r2);
+    return <line className={cls} x1={x1} y1={y1} x2={x2} y2={y2} />;
+  };
+  const [nx, ny] = pt(value, r - 2);
+  const [dot, frac] = text.split('.');
+  return (
+    <svg className="ecam-dial" viewBox="0 0 100 78" role="img" aria-label={`${label} ${text}`}>
+      <path className="dial-arc" d={arc(0, red)} />
+      <path className="dial-red" d={arc(red, max)} />
+      {ticks.map((t) => {
+        const [tx, ty] = pt(t, r - 9);
+        return (
+          <g key={t}>
+            {tick(t, r - 4, r, 'dial-tick')}
+            <text className="dial-num" x={tx} y={ty + 2.5} textAnchor="middle">{tickLabel(t)}</text>
+          </g>
+        );
+      })}
+      {amber != null && tick(amber, r - 4, r + 3, 'dial-amber')}
+      {limit != null && tick(limit, r, r + 5, 'dial-amber')}
+      {cmd != null && <path className="dial-cmd" d={arc(Math.min(value, cmd), Math.max(value, cmd))} />}
+      {lever != null && (() => {
+        const [lx, ly] = pt(lever, r + 5);
+        return <circle className="dial-lever" cx={lx} cy={ly} r={2.4} />;
+      })()}
+      <line className={`dial-needle ${tone}`} x1={cx} y1={cy} x2={nx} y2={ny} />
+      <rect className="dial-box" x={cx + 2} y={cy + 6} width={36} height={13} rx={1} />
+      <text className={`dial-value ${tone}`} x={cx + 36} y={cy + 16.5} textAnchor="end">
+        {dot}{frac != null && <tspan className="dial-frac">.{frac}</tspan>}
+      </text>
+      <text className="dial-label" x={2} y={76}>{label}</text>
+    </svg>
   );
 }
 
@@ -182,8 +251,8 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
     state.flaps === 1 && (state.onGround || state.iasKt < 210) ? '1+F' : state.flaps === 0 ? '0' : flapLabel(state.flaps);
   const egt = (i: number) => Math.round(state.engines[i].egtC);
   const ff = (i: number) => Math.round(state.engines[i].fuelFlowKgH);
-  const gwT = (state.grossWeightKg / 1000).toFixed(1);
-  const tatC = Math.round(state.oatC * (1 + 0.2 * state.mach * state.mach));
+  const tatC = Math.round((state.oatC + 273.15) * (1 + 0.2 * state.mach * state.mach) - 273.15);
+  const signed = (v: number) => `${v >= 0 ? '+' : ''}${v}`;
 
   const sd = () => {
     switch (page) {
@@ -235,25 +304,6 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
           <>
             <Row label="MODE" value={state.systems.engineMode} tone={state.systems.engineMode === 'START' ? 'warn' : 'ok'} />
             <Row label="MASTER 1 / 2" value={`${state.engines[0].masterOn ? 'ON' : 'OFF'} / ${state.engines[1].masterOn ? 'ON' : 'OFF'}`} />
-            <Row label="ENG 1 N1 / N2" value={`${n1(0)} / ${Math.round(state.engines[0].n2)} %`} tone={state.engines[0].running ? 'ok' : 'off'} />
-            <Row label="ENG 1 EGT / FF" value={`${egt(0)}°C / ${ff(0)}`} />
-            <Row label="ENG 2 N1 / N2" value={`${n1(1)} / ${Math.round(state.engines[1].n2)} %`} tone={state.engines[1].running ? 'ok' : 'off'} />
-            <Row label="ENG 2 EGT / FF" value={`${egt(1)}°C / ${ff(1)}`} />
-            <Row
-              label="OIL 1 PRESS / TEMP"
-              value={`${Math.round(state.engines[0].oilPressurePsi)} PSI / ${Math.round(state.engines[0].oilTempC)} °C`}
-              tone={state.engines[0].running && state.engines[0].oilPressurePsi < 20 ? 'warn' : 'ok'}
-            />
-            <Row
-              label="OIL 2 PRESS / TEMP"
-              value={`${Math.round(state.engines[1].oilPressurePsi)} PSI / ${Math.round(state.engines[1].oilTempC)} °C`}
-              tone={state.engines[1].running && state.engines[1].oilPressurePsi < 20 ? 'warn' : 'ok'}
-            />
-            <Row
-              label="VIBRATION 1 / 2"
-              value={`${state.engines[0].vibration.toFixed(2)} / ${state.engines[1].vibration.toFixed(2)}`}
-              tone={Math.max(state.engines[0].vibration, state.engines[1].vibration) > 0.8 ? 'warn' : 'ok'}
-            />
             <Row
               label="ENG 1 / 2 FIRE"
               value={`${failures.engineFire[0] ? 'FIRE' : 'CLEAR'} / ${failures.engineFire[1] ? 'FIRE' : 'CLEAR'}`}
@@ -575,9 +625,6 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
       <div className="ecam-head">
         <span>ECAM</span>
         <span className="ecam-page">E/WD</span>
-        <span className="ecam-tat">
-          TAT {tatC}°C · SAT {Math.round(state.oatC)}°C · ISA {state.isaDevC >= 0 ? '+' : ''}{state.isaDevC}°
-        </span>
         <span className="ecam-fob">FOB {Math.round(state.fuelKg)} kg</span>
       </div>
 
@@ -596,25 +643,47 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
               {failures.engineFire[i] && <em className="ecam-fire">FIRE</em>}
               {state.reverserDeployed && <em className="ecam-rev">REV</em>}
             </div>
-            <div className="ecam-n1">
-              <span>N1</span>
-              <div className="ecam-bar">
-                {/* Scale 0-110 %: red line at 104 %, A/THR command, thrust lever (blue). */}
-                <i style={{ width: `${(Math.min(110, n1Raw(i)) / 110) * 100}%` }} className={n1Raw(i) > N1_REDLINE ? 'over' : ''} />
-                <s style={{ left: `${(N1_REDLINE / 110) * 100}%` }} />
-                {state.athr && <u style={{ left: `${(Math.min(110, state.n1Cmd) / 110) * 100}%` }} title={`A/THR N1 command ${state.n1Cmd.toFixed(1)} %`} />}
-                <em style={{ left: `${(leverN1 / 110) * 100}%` }} title="Thrust lever position" />
-              </div>
-              <b className={n1Raw(i) > N1_REDLINE ? 'warn' : ''}>{n1Raw(i).toFixed(1)}</b>
+            <div className="ecam-dials">
+              <Dial
+                label="N1 %"
+                value={n1Raw(i)}
+                max={110}
+                from={-120}
+                to={90}
+                ticks={[50, 100]}
+                tickLabel={(v) => String(v / 10)}
+                red={N1_REDLINE}
+                limit={limit.n1}
+                lever={leverN1}
+                cmd={state.athr ? state.n1Cmd : undefined}
+                text={n1Raw(i).toFixed(1)}
+                tone={n1Raw(i) > N1_REDLINE ? 'danger' : ''}
+              />
+              <Dial
+                label="EGT °C"
+                value={egt(i)}
+                max={1000}
+                from={-90}
+                to={90}
+                ticks={[0, 500]}
+                red={EGT_REDLINE_C}
+                amber={EGT_AMBER_C}
+                text={String(egt(i))}
+                tone={egtTone(i)}
+              />
             </div>
             <div className="ecam-eng-meta">
-              <span className={egtTone(i)}>EGT {egt(i)}°C</span>
               <span>N2 {state.engines[i].n2.toFixed(1)}</span>
               <span>FF {ff(i)} KG/H</span>
             </div>
           </div>
         ))}
         <div className="ecam-memos">
+          <div className="ecam-thr-limit">
+            <i>{limit.mode}</i>
+            <b>{limit.n1.toFixed(1)}</b> %
+            {limit.mode === 'FLX' && <i>+{Math.round(state.perf.flexC)}°C</i>}
+          </div>
           {toLdgMemo && (
             <span className="ecam-memo ok">
               {toLdgMemo.title} MEMO
@@ -646,7 +715,6 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             <i>S F</i>{confLabel}
           </span>
           <span>SPD BRK <b>{state.spoilerArmed ? 'ARM' : `${Math.round(state.spoilers * 100)} %`}</b></span>
-          <span>GW <b>{gwT} T</b></span>
         </div>
       </div>
 
@@ -682,11 +750,6 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
         )}
       </div>
       <div className="ecam-limits">
-        <span className="ecam-thr-limit">
-          {limit.mode} <b>{limit.n1.toFixed(1)} %</b>
-          {limit.mode === 'FLX' && <b> +{Math.round(state.perf.flexC)}°C</b>}
-        </span>
-        <span className="ecam-limits-sep">·</span>
         <span>ILS {state.radio.ilsIdent ?? '--'}{state.radio.ilsCat ? ` CAT ${state.radio.ilsCat}` : ''}{state.radio.ilsGsAngle ? ` ${state.radio.ilsGsAngle.toFixed(1)}°` : ''}</span>
       </div>
       <div className="ecam-sd">
@@ -696,6 +759,13 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
         </div>
         <EcamSynoptic page={page} state={state} onAction={handleSynoptic} />
         <div className={`ecam-sd-grid ${page === 'STATUS' || page === 'FUEL' || page === 'ENG' || page === 'COND' || page === 'PRESS' || page === 'HYD' || page === 'BLEED' || page === 'DOOR' || page === 'WHEEL' || page === 'FCTL' || page === 'CRUISE' ? 'is-status' : ''}`}>{sd()}</div>
+        {/* SD permanent data: TAT, SAT, UTC, GW. */}
+        <div className="ecam-sd-foot">
+          <span>TAT <b>{signed(tatC)}</b> °C</span>
+          <span>SAT <b>{signed(Math.round(state.oatC))}</b> °C</span>
+          <span><b>{utcClock(state).slice(0, 2)}</b>H<b>{utcClock(state).slice(3, 5)}</b></span>
+          <span>GW <b>{Math.round(state.grossWeightKg / 100) * 100}</b> KG</span>
+        </div>
       </div>
     </section>
   );

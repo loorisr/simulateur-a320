@@ -344,6 +344,8 @@ export interface EngineState {
   failure: EngineFailure;
   /** Sim time the start completed (AVAIL shown for 10 s). */
   availAt: number;
+  /** Fuel burnt by this engine (ENG SD F.USED). */
+  fuelUsedKg: number;
 }
 
 export type EngineFailure = 'FLAMEOUT' | 'SEIZURE' | 'DAMAGE' | null;
@@ -786,6 +788,7 @@ export function createInitialState(): SimState {
         oilQtyL: 18,
         failure: null,
         availAt: -999,
+        fuelUsedKg: 0,
       },
       {
         n1: 20,
@@ -805,6 +808,7 @@ export function createInitialState(): SimState {
         oilQtyL: 18,
         failure: null,
         availAt: -999,
+        fuelUsedKg: 0,
       },
     ],
     fuelKg: 6500,
@@ -1203,6 +1207,15 @@ export function createInitialState(): SimState {
 }
 
 export const FLAPS_LABELS = ['UP', '1', '2', '3', 'FULL'] as const;
+
+/** Sim clock as UTC hh:mm:ss (the session starts at 10:00 UTC). */
+export function utcClock(state: SimState): string {
+  const total = 10 * 3600 + state.time;
+  const h = Math.floor(total / 3600) % 24;
+  const m = Math.floor((total % 3600) / 60);
+  const s = Math.floor(total % 60);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
 
 export function flapLabel(flaps: number): string {
   return FLAPS_LABELS[Math.max(0, Math.min(FLAPS_LABELS.length - 1, flaps))];

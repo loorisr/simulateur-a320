@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import type { SimState } from './core/bus';
+import { utcClock, type SimState } from './core/bus';
 import { SCENARIOS } from './core/bus';
 import { phaseLabel } from './fmgc/flightPhase';
 import type { SimCommand } from './worker/protocol';
@@ -28,14 +28,6 @@ import { EfbOverlay } from './ui/Efb';
 import { InstructorStation } from './ui/InstructorStation';
 import { Isis } from './ui/Isis';
 import { createSnapshot, describeProgress, downloadSnapshot, readSnapshotFile } from './ui/progressSave';
-
-function utcClock(state: SimState): string {
-  const total = 10 * 3600 + state.time;
-  const h = Math.floor(total / 3600) % 24;
-  const m = Math.floor((total % 3600) / 60);
-  const s = Math.floor(total % 60);
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
 
 function Warnings({ state }: { state: SimState }) {
   const items: Array<{ text: string; tone: string }> = [];

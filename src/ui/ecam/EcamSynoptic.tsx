@@ -364,36 +364,67 @@ function Fctl({ s }: { s: SimState }) {
   );
 }
 
+/** Small oil gauge arc (oil quantity, oil pressure) with needle and digital value. */
+function OilGauge({ x, y, value, max, low, text }: { x: number; y: number; value: number; max: number; low: number; text: string }) {
+  const r = 18;
+  const pt = (v: number, rr: number) => {
+    const a = ((-120 + (Math.max(0, Math.min(max, v)) / max) * 240) * Math.PI) / 180;
+    return [x + rr * Math.sin(a), y - rr * Math.cos(a)] as const;
+  };
+  const [x1, y1] = pt(0, r);
+  const [x2, y2] = pt(max, r);
+  const [lx, ly] = pt(low, r);
+  const [nx, ny] = pt(value, r - 2);
+  const tone = value < low ? 'warn' : 'ok';
+  return (
+    <g>
+      <path className="syn-line off" d={`M${lx} ${ly}A${r} ${r} 0 1 1 ${x2} ${y2}`} fill="none" />
+      <path className="syn-line warn" d={`M${x1} ${y1}A${r} ${r} 0 0 1 ${lx} ${ly}`} fill="none" />
+      <line className={`syn-line ${tone === 'ok' ? 'on' : 'warn'}`} x1={x} y1={y} x2={nx} y2={ny} />
+      <text className={`syn-value ${tone}`} x={x} y={y + 16} textAnchor="middle">{text}</text>
+    </g>
+  );
+}
+
+/** ENG SD page (CFM56): F.USED, oil quantity / pressure / temperature, vibrations, start and ignition. */
 function Eng({ s }: { s: SimState }) {
+  const L_PER_QT = 0.946;
   return (
     <svg className="ecam-syn-svg" viewBox="0 0 400 200" role="img" aria-label="Engines synoptic">
+      <text className="syn-label" x={200} y={20} textAnchor="middle">F.USED</text>
+      <text className="syn-tiny" x={200} y={30} textAnchor="middle">KG</text>
+      <text className="syn-label" x={200} y={50} textAnchor="middle">OIL</text>
+      <text className="syn-tiny" x={200} y={60} textAnchor="middle">QT</text>
+      <text className="syn-tiny" x={200} y={102} textAnchor="middle">PSI</text>
+      <text className="syn-tiny" x={200} y={140} textAnchor="middle">°C</text>
+      <text className="syn-label" x={200} y={158} textAnchor="middle">VIB N1</text>
+      <text className="syn-label" x={200} y={172} textAnchor="middle">N2</text>
       {[0, 1].map((i) => {
         const eng = s.engines[i];
-        const x = i === 0 ? 10 : 210;
-        const tone = eng.running ? 'ok' : 'off';
+        const x = i === 0 ? 110 : 290;
+        // shortcut: the sim models one vibration value; N2 shown as 60 % of it until N1/N2 vib are modelled separately.
+        const vibN2 = eng.vibration * 0.6;
+        const vibTone = (v: number) => (v > 6 ? 'warn' : 'ok');
+        const bleedPsi = i === 0 ? s.systems.air.bleed1Psi : s.systems.air.bleed2Psi;
         return (
           <g key={i}>
-            <rect className={`syn-box ${tone}`} x={x} y={8} width={180} height={180} rx={5} />
-            <text className="syn-label syn-clickable-text" data-syn-action={`engMaster${i + 1}`} role="button" tabIndex={0} x={x + 8} y={24}>ENG {i + 1} · MASTER</text>
-            <text className={`syn-value ${tone}`} x={x + 172} y={24} textAnchor="end">
-              {eng.running ? 'RUN' : eng.startValveOpen ? 'START' : 'OFF'}
+            <text className="syn-label syn-clickable-text" data-syn-action={`engMaster${i + 1}`} role="button" tabIndex={0} x={x} y={12} textAnchor="middle">
+              ENG {i + 1}
             </text>
-            <text className="syn-tiny" x={x + 8} y={44}>N1</text>
-            <text className="syn-value" x={x + 172} y={44} textAnchor="end">{Math.round(eng.n1)} %</text>
-            <rect className="syn-gauge" x={x + 8} y={50} width={164} height={10} rx={2} />
-            <rect className="syn-gauge-fill ok" x={x + 10} y={52} width={Math.max(2, Math.min(160, eng.n1 * 1.6))} height={6} rx={1} />
-            <text className="syn-tiny" x={x + 8} y={78}>EGT</text>
-            <text className="syn-value" x={x + 172} y={78} textAnchor="end">{Math.round(eng.egtC)} °C</text>
-            <text className="syn-tiny" x={x + 8} y={98}>N2</text>
-            <text className="syn-value" x={x + 172} y={98} textAnchor="end">{Math.round(eng.n2)} %</text>
-            <text className="syn-tiny" x={x + 8} y={118}>FF</text>
-            <text className="syn-value" x={x + 172} y={118} textAnchor="end">{Math.round(eng.fuelFlowKgH)} kg/h</text>
-            <text className="syn-tiny" x={x + 8} y={138}>OIL</text>
-            <text className="syn-value" x={x + 172} y={138} textAnchor="end">{Math.round(eng.oilPressurePsi)} PSI · {Math.round(eng.oilTempC)} °C</text>
-            <text className="syn-tiny" x={x + 8} y={158}>VIB</text>
-            <text className="syn-value" x={x + 172} y={158} textAnchor="end">{eng.vibration.toFixed(2)}</text>
-            <text className="syn-tiny" x={x + 8} y={178}>START VALVE</text>
-            <text className="syn-value" x={x + 172} y={178} textAnchor="end">{eng.startValveOpen ? 'OPEN' : 'CLOSED'}</text>
+            <text className="syn-value ok" x={x} y={28} textAnchor="middle">{Math.round((eng.fuelUsedKg || 0) / 10) * 10}</text>
+            <OilGauge x={x} y={60} value={eng.oilQtyL / L_PER_QT} max={25} low={4} text={(eng.oilQtyL / L_PER_QT).toFixed(1)} />
+            <OilGauge x={x} y={102} value={eng.oilPressurePsi} max={100} low={13} text={String(Math.round(eng.oilPressurePsi))} />
+            <text className={`syn-value ${eng.oilTempC > 140 ? 'warn' : 'ok'}`} x={x} y={140} textAnchor="middle">{Math.round(eng.oilTempC)}</text>
+            <text className={`syn-value ${vibTone(eng.vibration)}`} x={x} y={158} textAnchor="middle">{eng.vibration.toFixed(1)}</text>
+            <text className={`syn-value ${vibTone(vibN2)}`} x={x} y={172} textAnchor="middle">{vibN2.toFixed(1)}</text>
+            {/* Start valve, bleed pressure and igniters only during a start. */}
+            {(eng.startValveOpen || eng.ignition) && (
+              <g>
+                <circle className={`syn-dot ${eng.startValveOpen ? 'on' : 'off'}`} cx={x - 20} cy={188} r={4} />
+                <text className="syn-value ok" x={x - 10} y={191}>{Math.round(bleedPsi)} PSI</text>
+                {eng.ignition && <text className="syn-value ok" x={x + 42} y={191} textAnchor="end">IGN</text>}
+              </g>
+            )}
           </g>
         );
       })}

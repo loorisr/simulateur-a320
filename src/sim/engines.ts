@@ -36,6 +36,7 @@ export function createEngineState(n1 = 20, running = true): EngineState {
     oilQtyL: 18,
     failure: null,
     availAt: -999,
+    fuelUsedKg: 0,
   };
 }
 
@@ -155,7 +156,7 @@ function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: num
     if (t > 1.5) {
       eng.ignition = true;
       eng.fuelFlowKgH = 280;
-      consumeFuelFromTanks(s, (eng.fuelFlowKgH * dt) / 3600, index === 0 ? 'left' : 'right');
+      eng.fuelUsedKg = (eng.fuelUsedKg || 0) + consumeFuelFromTanks(s, (eng.fuelFlowKgH * dt) / 3600, index === 0 ? 'left' : 'right');
     } else {
       eng.ignition = false;
       eng.fuelFlowKgH = 0;
@@ -201,7 +202,7 @@ function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: num
     const n2Rate = bleedOk || !s.onGround ? 1 : 0.55;
     eng.n2 = clamp(16 + ((t - 16) / 30) * 43 * n2Rate, 16, 59);
     eng.egtC += ((t < 35 ? 540 + (bleedOk ? 0 : 120) : 450) - eng.egtC) * Math.min(1, dt / 4);
-    consumeFuelFromTanks(s, (eng.fuelFlowKgH * dt) / 3600, index === 0 ? 'left' : 'right');
+    eng.fuelUsedKg = (eng.fuelUsedKg || 0) + consumeFuelFromTanks(s, (eng.fuelFlowKgH * dt) / 3600, index === 0 ? 'left' : 'right');
     if (t > 30 && eng.n2 < 28) {
       // Hung start: starter cannot accelerate the core.
       eng.startFault = 'HUNG START';
@@ -303,7 +304,7 @@ function stepOneEngine(s: SimState, eng: EngineState, dt: number, targetN1: numb
   const atmo = isaAtAltitude(s.altFt);
   eng.thrustN = MAX_THRUST_PER_ENGINE_N * (eng.n1 / 100) ** 2.9 * atmo.densityRatio ** 0.75;
   if (eng.fuelFlowKgH > 0) {
-    consumeFuelFromTanks(s, (eng.fuelFlowKgH * dt) / 3600, index === 0 ? 'left' : 'right');
+    eng.fuelUsedKg = (eng.fuelUsedKg || 0) + consumeFuelFromTanks(s, (eng.fuelFlowKgH * dt) / 3600, index === 0 ? 'left' : 'right');
   }
   if (s.fuelKg <= 0) {
     eng.running = false;

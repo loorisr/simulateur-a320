@@ -2516,14 +2516,8 @@ input:focus-visible {
   color: #9ad6aa;
 }
 
-.ecam-tat,
 .ecam-fob {
   margin-left: auto;
-  color: #83bc93;
-}
-
-.ecam-fob {
-  margin-left: 8px;
   color: var(--cyan);
 }
 
@@ -2544,7 +2538,6 @@ input:focus-visible {
 }
 
 .ecam-engine-top,
-.ecam-n1,
 .ecam-eng-meta {
   display: flex;
   align-items: center;
@@ -2563,36 +2556,6 @@ input:focus-visible {
 
 .ecam-engine-top b.off {
   color: #586b61;
-}
-
-.ecam-n1 {
-  margin-top: 2px;
-}
-
-.ecam-n1 > span {
-  color: #5f9970;
-  font-size: 7px;
-}
-
-.ecam-n1 > b {
-  min-width: 30px;
-  text-align: right;
-  color: #e0ffe8;
-  font-size: 11px;
-}
-
-.ecam-bar {
-  flex: 1;
-  height: 5px;
-  background: #12251a;
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.ecam-bar i {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, #3d9a5d, var(--green));
 }
 
 .ecam-eng-meta {
@@ -4672,20 +4635,6 @@ body {
   padding: 1px 3px;
 }
 
-.ecam-bar {
-  position: relative;
-  overflow: visible;
-}
-
-.ecam-bar u {
-  position: absolute;
-  top: -2px;
-  width: 1px;
-  height: 9px;
-  background: var(--cyan);
-  box-shadow: 0 0 4px rgba(70, 216, 255, 0.7);
-}
-
 .ecam-ewd-foot {
   grid-column: 1 / -1;
   display: flex;
@@ -5369,27 +5318,7 @@ tspan.syn-warn {
 }
 
 /* E/WD engines: N1 red line, thrust lever, limits */
-.ecam-bar i.over {
-  background: #ff4a4a;
-}
-.ecam-bar s {
-  position: absolute;
-  top: -2px;
-  width: 2px;
-  height: 9px;
-  background: #ff4a4a;
-}
-.ecam-bar em {
-  position: absolute;
-  top: -1px;
-  width: 7px;
-  height: 7px;
-  margin-left: -3px;
-  border: 1px solid var(--cyan);
-  border-radius: 50%;
-}
-.ecam-eng-meta .warn,
-.ecam-n1 b.warn {
+.ecam-eng-meta .warn {
   color: #ffb020;
 }
 .ecam-eng-meta .danger {
@@ -5407,9 +5336,70 @@ tspan.syn-warn {
   font-weight: 600;
   letter-spacing: 0.1em;
 }
+/* Thrust limit, E/WD top right: mode and FLX temp cyan, N1 green. */
 .ecam-thr-limit {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  justify-content: flex-end;
+  font-family: var(--mono);
+  font-size: 8px;
+  color: #c9f5d4;
+}
+.ecam-thr-limit i {
+  font-style: normal;
   color: var(--cyan);
 }
 .ecam-thr-limit b {
   color: var(--green);
+  font-size: 10px;
+  font-weight: 500;
+}
+/* Round N1 / EGT gauges. */
+.ecam-dials {
+  display: grid;
+  justify-items: center;
+}
+.ecam-dials .ecam-dial {
+  max-width: 120px;
+}
+.ecam-dial {
+  width: 100%;
+  height: auto;
+}
+.ecam-dial .dial-arc,
+.ecam-dial .dial-red,
+.ecam-dial .dial-cmd {
+  fill: none;
+  stroke-width: 1.6;
+}
+.ecam-dial .dial-arc { stroke: #e8f2ec; }
+.ecam-dial .dial-red { stroke: #ff4a4a; stroke-width: 2.4; }
+.ecam-dial .dial-cmd { stroke: var(--green); stroke-width: 3; opacity: 0.6; }
+.ecam-dial .dial-tick { stroke: #e8f2ec; stroke-width: 1.2; }
+.ecam-dial .dial-amber { stroke: var(--amber); stroke-width: 1.8; }
+.ecam-dial .dial-lever { fill: none; stroke: var(--cyan); stroke-width: 1; }
+.ecam-dial .dial-needle { stroke: var(--green); stroke-width: 2; stroke-linecap: round; }
+.ecam-dial .dial-needle.warn { stroke: var(--amber); }
+.ecam-dial .dial-needle.danger { stroke: #ff4a4a; }
+.ecam-dial .dial-box { fill: none; stroke: #6e7f75; stroke-width: 0.8; }
+.ecam-dial .dial-num { fill: #e8f2ec; font-size: 7px; font-family: var(--mono); }
+.ecam-dial .dial-value { fill: var(--green); font-size: 11px; font-family: var(--mono); }
+.ecam-dial .dial-value.warn { fill: var(--amber); }
+.ecam-dial .dial-value.danger { fill: #ff4a4a; }
+.ecam-dial .dial-frac { font-size: 8px; }
+.ecam-dial .dial-label { fill: #5f9970; font-size: 7px; font-family: var(--mono); }
+/* SD permanent data line. */
+.ecam-sd-foot {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 4px;
+  border-top: 1px solid #1d3327;
+  font-family: var(--mono);
+  font-size: 7px;
+  color: #e8f2ec;
+}
+.ecam-sd-foot b {
+  color: var(--green);
+  font-weight: 500;
 }
