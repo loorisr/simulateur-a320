@@ -342,6 +342,8 @@ export interface EngineState {
   startFault: string | null;
   oilQtyL: number;
   failure: EngineFailure;
+  /** Sim time the start completed (AVAIL shown for 10 s). */
+  availAt: number;
 }
 
 export type EngineFailure = 'FLAMEOUT' | 'SEIZURE' | 'DAMAGE' | null;
@@ -617,6 +619,8 @@ export interface SimState {
   brake: number; // 0..1
   parkingBrake: boolean;
   tiller: number; // nosewheel tiller -1..1 (Q/E keys)
+  /** Sidestick deflection -1..1 (pitch + = pull), for the display. */
+  stick: { pitch: number; roll: number };
   runwayCond: RunwayCond;
   /** Trimmable horizontal stabilizer (deg, + = nose up), 13.5 UP / 4 DN. */
   thsDeg: number;
@@ -781,6 +785,7 @@ export function createInitialState(): SimState {
         startFault: null,
         oilQtyL: 18,
         failure: null,
+        availAt: -999,
       },
       {
         n1: 20,
@@ -799,6 +804,7 @@ export function createInitialState(): SimState {
         startFault: null,
         oilQtyL: 18,
         failure: null,
+        availAt: -999,
       },
     ],
     fuelKg: 6500,
@@ -1031,6 +1037,7 @@ export function createInitialState(): SimState {
     brake: 0,
     parkingBrake: true,
     tiller: 0,
+    stick: { pitch: 0, roll: 0 },
     runwayCond: 'DRY',
     thsDeg: 1.2,
     flareMode: false,

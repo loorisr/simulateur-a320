@@ -5367,3 +5367,49 @@ tspan.syn-warn {
 .ecam-memo .ecam-action {
   color: #3fd8ff;
 }
+
+/* E/WD engines: N1 red line, thrust lever, limits */
+.ecam-bar i.over {
+  background: #ff4a4a;
+}
+.ecam-bar s {
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: 9px;
+  background: #ff4a4a;
+}
+.ecam-bar em {
+  position: absolute;
+  top: -1px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3px;
+  border: 1px solid var(--cyan);
+  border-radius: 50%;
+}
+.ecam-eng-meta .warn,
+.ecam-n1 b.warn {
+  color: #ffb020;
+}
+.ecam-eng-meta .danger {
+  color: #ff4a4a;
+}
+.ecam-engine-top b.warn {
+  color: #ffb020;
+}
+.ecam-avail {
+  padding: 0 3px;
+  border: 1px solid var(--green);
+}
+.ecam-idle {
+  color: var(--green);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+.ecam-thr-limit {
+  color: var(--cyan);
+}
+.ecam-thr-limit b {
+  color: var(--green);
+}

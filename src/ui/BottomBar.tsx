@@ -9,7 +9,7 @@ interface BottomBarProps {
   onHelp: () => void;
 }
 
-function StickPad({ send }: { send: (cmd: SimCommand) => void }) {
+function StickPad({ send, stick }: { send: (cmd: SimCommand) => void; stick: SimState['stick'] }) {
   const ref = useRef<HTMLDivElement>(null);
   const activePointer = useRef<number | null>(null);
 
@@ -53,7 +53,10 @@ function StickPad({ send }: { send: (cmd: SimCommand) => void }) {
       >
         <div className="stick-cross-h" />
         <div className="stick-cross-v" />
-        <div className="stick-knob" />
+        <div
+          className="stick-knob"
+          style={{ left: `${50 + stick.roll * 42}%`, top: `${50 - stick.pitch * 42}%` }}
+        />
         <span className="stick-hint">drag</span>
       </div>
     </div>
@@ -178,7 +181,7 @@ function BottomBarComponent({ state, send, onHelp }: BottomBarProps) {
       </div>
 
       <div className="control-block stick-block">
-        <StickPad send={send} />
+        <StickPad send={send} stick={state.stick} />
       </div>
 
       <div className="control-block action-block">
@@ -221,6 +224,8 @@ function BottomBarComponent({ state, send, onHelp }: BottomBarProps) {
 const bottomSignature = (s: SimState): string =>
   [
     s.n1.toFixed(0),
+    s.stick.pitch.toFixed(2),
+    s.stick.roll.toFixed(2),
     s.n1Cmd.toFixed(0),
     s.throttleLever.toFixed(2),
     s.thrustRating,

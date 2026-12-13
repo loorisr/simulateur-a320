@@ -64,7 +64,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 10. **Deux moteurs** : N1/N2/EGT/débit/poussée indépendants, consommation carburant, masse = ZFW + carburant, panne sèche.
 11. **UI** : MCDU, FCU et barre de commandes mémorisés ; la carte Leaflet est chargée en différé.
 
-**Tests : 175 tests passent**, dont :
+**Tests : 177 tests passent**, dont :
 - **20 ILS sans vent** : toucher entre −60 et −240 ft/min, écart < 5 m, 300–900 m après le seuil, arrêt sur piste.
 - **20 ILS × vent de face 30 kt, travers 20 kt, arrière 10 kt** : mêmes critères.
 - décollage, AP/NAV/ALT, moteurs/carburant, QNH, Mach, CAT 3, relief, vent au sol.

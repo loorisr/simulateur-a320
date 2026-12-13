@@ -1309,6 +1309,7 @@ function handleCommand(cmd: SimCommand): void {
       axes.roll = clamp(cmd.roll, -1, 1);
       tillerAxis = clamp(cmd.tiller ?? 0, -1, 1);
       state.tiller = tillerAxis;
+      state.stick = { pitch: axes.pitch, roll: axes.roll };
       if (
         Math.hypot(axes.pitch, axes.roll) > 0.55 &&
         (state.ap1 || state.ap2)

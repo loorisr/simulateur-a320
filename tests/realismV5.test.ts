@@ -10,7 +10,7 @@ import { speedStabilityFpmPerS, stepPitchTrim, thsEquilibrium, thsForTakeoff } f
 import { computeFwcPhase, takeoffConfigFaults, updateWarnings } from '../src/systems/warnings';
 import { iasFromQc, qcFromIas, stepAirData, votedIasKt } from '../src/systems/airData';
 import { updateFlightControls } from '../src/systems/flightControls';
-import { approachIdleN1, detentN1, engineStartReadiness, idleN1, maxN1 } from '../src/sim/engines';
+import { approachIdleN1, climbN1, detentN1, engineStartReadiness, idleN1, maxN1, thrustLimit } from '../src/sim/engines';
 import { consumeFuelFromTanks, fuelLeakDiscrepancyKg, stepFuelSystem } from '../src/systems/fuel';
 import { addBrakeEnergy, stepHydraulic } from '../src/systems/hydraulic';
 import { microburstAt } from '../src/sim/wxEffects';
@@ -110,6 +110,31 @@ describe('engines', () => {
     st.thrustRating = 'TOGA';
     expect(flex).toBeLessThan(detentN1(st)! - 5);
     expect(detentN1(st)).toBe(maxN1(st.altFt));
+  });
+
+  it('shows the FADEC thrust limit: FLX on ground, TOGA, MCT and CLB in flight', () => {
+    const st = createScenario('takeoff');
+    st.oatC = 15;
+    st.perf.flexC = 55;
+    st.thrustRating = 'IDLE';
+    expect(thrustLimit(st).mode).toBe('FLX');
+    st.thrustRating = 'TOGA';
+    expect(thrustLimit(st)).toEqual({ mode: 'TOGA', n1: maxN1(st.altFt) });
+    const cr = createScenario('cruise');
+    cr.thrustRating = 'CL';
+    expect(thrustLimit(cr)).toEqual({ mode: 'CLB', n1: climbN1(cr.altFt) });
+    cr.thrustRating = 'FLX';
+    expect(thrustLimit(cr).mode).toBe('MCT');
+  });
+
+  it('only flags N1 above the 104 % red line', () => {
+    const st = createScenario('cruise');
+    st.engines[0].n1 = 101;
+    updateWarnings(st);
+    expect(alert(st, 'ENG 1 N1 OVER LIMIT')).toBeUndefined();
+    st.engines[0].n1 = 105;
+    updateWarnings(st);
+    expect(alert(st, 'ENG 1 N1 OVER LIMIT')).toBeDefined();
   });
 
   it('raises the idle with flaps out in flight (approach idle)', () => {

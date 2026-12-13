@@ -8,6 +8,7 @@ import { HYD_LO_PSI } from './hydraulic';
 import { EXCESS_CAB_ALT_FT } from './pressurization';
 import { fuelLeakDiscrepancyKg, OUTER_XFER_KG } from './fuel';
 import { thsForTakeoff } from '../sim/pitchTrim';
+import { EGT_REDLINE_C, N1_REDLINE } from '../sim/engines';
 import { indicated, rejectedAdrs, sideSources } from './airData';
 
 /** FWC phases where cautions are inhibited (takeoff run / initial climb, landing). */
@@ -290,8 +291,10 @@ export function collectWarnings(s: SimState): EcamWarning[] {
     if (eng.running && eng.oilPressurePsi < 20) {
       add(`ENG ${i + 1} OIL LO PR`, 'caution', 'ENG', [`THR LEVER ${i + 1}..............IDLE`]);
     }
-    if (eng.running && eng.egtC > 900) add(`ENG ${i + 1} EGT HIGH`, 'caution', 'ENG', [`THR LEVER ${i + 1}..........RETARD`]);
-    if (eng.running && eng.n1 > 100.5) add(`ENG ${i + 1} N1 LIMIT`, 'warning', 'ENG');
+    if (eng.running && eng.egtC > EGT_REDLINE_C) {
+      add(`ENG ${i + 1} EGT OVER LIMIT`, 'caution', 'ENG', [`THR LEVER ${i + 1}..........RETARD`]);
+    }
+    if (eng.running && eng.n1 > N1_REDLINE) add(`ENG ${i + 1} N1 OVER LIMIT`, 'caution', 'ENG', [`THR LEVER ${i + 1}..........RETARD`]);
     if (eng.startFault) add(`ENG ${i + 1} ${eng.startFault}`, 'warning', 'ENG', [`ENG MASTER ${i + 1}...........OFF`]);
     if (eng.running && eng.oilTempC > 150) add(`ENG ${i + 1} OIL HOT`, 'caution', 'ENG');
     if (eng.running && eng.oilQtyL < 10) add(`ENG ${i + 1} OIL LOW`, 'caution', 'ENG');

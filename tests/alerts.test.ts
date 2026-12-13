@@ -34,11 +34,11 @@ describe('ECAM alerts inventory', () => {
   it('reports engine EGT, oil and vibration out of limits', () => {
     resetSimulation('takeoff');
     const s = getSimulationState();
-    s.engines[0].egtC = 930;
+    s.engines[0].egtC = 960;
     s.engines[0].oilTempC = 160;
     s.engines[0].vibration = 0.95;
     updateWarnings(s);
-    expect(items().some((i) => i.text === 'ENG 1 EGT HIGH')).toBe(true);
+    expect(items().some((i) => i.text === 'ENG 1 EGT OVER LIMIT')).toBe(true);
     expect(items().some((i) => i.text === 'ENG 1 OIL HOT')).toBe(true);
     expect(items().some((i) => i.text === 'ENG 1 VIB HIGH')).toBe(true);
 
@@ -46,7 +46,7 @@ describe('ECAM alerts inventory', () => {
     s.engines[0].oilTempC = 70;
     s.engines[0].vibration = 0.2;
     updateWarnings(s);
-    expect(items().some((i) => i.text === 'ENG 1 EGT HIGH')).toBe(false);
+    expect(items().some((i) => i.text === 'ENG 1 EGT OVER LIMIT')).toBe(false);
     expect(items().some((i) => i.text === 'ENG 1 OIL HOT')).toBe(false);
     expect(items().some((i) => i.text === 'ENG 1 VIB HIGH')).toBe(false);
   });

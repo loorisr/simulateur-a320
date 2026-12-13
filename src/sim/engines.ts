@@ -35,6 +35,7 @@ export function createEngineState(n1 = 20, running = true): EngineState {
     startFault: null,
     oilQtyL: 18,
     failure: null,
+    availAt: -999,
   };
 }
 
@@ -69,6 +70,28 @@ export function approachIdleN1(s: SimState): number {
   const base = idleN1(s.altFt);
   const antiIce = s.systems.air.engAntiIce1 || s.systems.air.engAntiIce2 || s.systems.air.wingAntiIce ? 3 : 0;
   return !s.onGround && s.flaps >= 1 ? base + 6 + antiIce : base + antiIce;
+}
+
+/** CFM56-5B red lines. */
+export const N1_REDLINE = 104;
+export const EGT_REDLINE_C = 950;
+/** EGT shown amber above this (except during takeoff). */
+export const EGT_AMBER_C = 915;
+
+/** Climb N1 (CL detent, A/THR active). */
+export function climbN1(altFt: number): number {
+  return Math.min(90, maxN1(altFt));
+}
+
+/** FADEC thrust limit shown on the E/WD: mode and N1, FLX with its temperature. */
+export function thrustLimit(s: SimState): { mode: 'TOGA' | 'FLX' | 'MCT' | 'CLB'; n1: number } {
+  if (s.thrustRating === 'TOGA') return { mode: 'TOGA', n1: maxN1(s.altFt) };
+  if (s.thrustRating === 'FLX') return { mode: s.onGround ? 'FLX' : 'MCT', n1: detentN1(s)! };
+  // On ground before takeoff the FLX limit is shown once a FLEX temp is set.
+  if (s.onGround && s.perf.flexC > s.oatC) {
+    return { mode: 'FLX', n1: detentN1({ ...s, thrustRating: 'FLX' })! };
+  }
+  return { mode: 'CLB', n1: climbN1(s.altFt) };
 }
 
 /** Takeoff N1 for the thrust lever detent: TOGA, FLX (derated) or MCT in flight. */
@@ -144,6 +167,7 @@ function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: num
     eng.oilPressurePsi = clamp(eng.oilPressurePsi + 20 * dt, 0, 45);
     if (t >= duration) {
       eng.running = true;
+      eng.availAt = s.time;
       eng.startValveOpen = false;
       eng.ignition = false;
       eng.startTimer = 0;
@@ -191,6 +215,7 @@ function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: num
     }
     if (t >= 46) {
       eng.running = true;
+      eng.availAt = s.time;
       eng.startValveOpen = false;
       eng.ignition = false;
       eng.startTimer = 0;

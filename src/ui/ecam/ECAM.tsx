@@ -6,6 +6,7 @@ import { memoLines, statusInfo } from '../../systems/warnings';
 import { indicated } from '../../systems/airData';
 import { centerPumpsRunning, fuelLeakDiscrepancyKg } from '../../systems/fuel';
 import { autotrimActive } from '../../sim/pitchTrim';
+import { approachIdleN1, EGT_AMBER_C, EGT_REDLINE_C, idleN1, N1_REDLINE, thrustLimit } from '../../sim/engines';
 import { lawLabel } from '../../systems/flightControls';
 import { EcamSynoptic } from './EcamSynoptic';
 import { synopticAction } from './synopticActions';
@@ -167,21 +168,22 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
 
   const toLdgMemo = memoLines(state);
   const n1 = (i: number) => Math.round(state.engines[i].n1);
+  const n1Raw = (i: number) => state.engines[i].n1;
+  const egtTone = (i: number) =>
+    egt(i) > EGT_REDLINE_C ? 'danger' : egt(i) > EGT_AMBER_C && state.thrustRating !== 'TOGA' && state.thrustRating !== 'FLX' ? 'warn' : '';
+  const limit = thrustLimit(state);
+  // Same lever -> N1 mapping as the A/THR off law.
+  const leverN1 = idleN1(state.altFt) + Math.min(1, state.throttleLever) * (100 - idleN1(state.altFt));
+  // A single green IDLE when both engines are at idle in flight.
+  const bothIdle =
+    !state.onGround &&
+    state.engines.every((e) => e.running && e.n1 < approachIdleN1(state) + 2);
+  const confLabel =
+    state.flaps === 1 && (state.onGround || state.iasKt < 210) ? '1+F' : state.flaps === 0 ? '0' : flapLabel(state.flaps);
   const egt = (i: number) => Math.round(state.engines[i].egtC);
   const ff = (i: number) => Math.round(state.engines[i].fuelFlowKgH);
-  const n1Cmd = Math.round(state.n1Cmd);
   const gwT = (state.grossWeightKg / 1000).toFixed(1);
   const tatC = Math.round(state.oatC * (1 + 0.2 * state.mach * state.mach));
-  const slatLabel =
-    state.flaps === 0
-      ? '0'
-      : state.flaps === 1
-        ? '1'
-        : state.flaps === 2
-          ? '2'
-          : state.flaps === 3
-            ? '3'
-            : 'FULL';
 
   const sd = () => {
     switch (page) {
@@ -584,13 +586,12 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
           <div className="ecam-engine" key={i}>
             <div className="ecam-engine-top">
               <span>ENG {i + 1}</span>
-              <b className={state.engines[i].running ? 'ok' : 'off'}>
-                {state.engines[i].running ? 'RUN' : state.engines[i].startValveOpen ? 'START' : 'OFF'}
-              </b>
-              {state.engines[i].running && (
-                <em className="ecam-engine-state">
-                  {state.onGround ? 'AVAIL' : n1(i) < 30 ? 'IDLE' : ''}
-                </em>
+              {/* AVAIL for 10 s after the start; FAIL in amber when it stopped by itself. */}
+              {state.engines[i].running && state.time - state.engines[i].availAt < 10 && (
+                <b className="ok ecam-avail">AVAIL</b>
+              )}
+              {!state.engines[i].running && state.engines[i].masterOn && !state.engines[i].startValveOpen && !state.onGround && (
+                <b className="warn">FAIL</b>
               )}
               {failures.engineFire[i] && <em className="ecam-fire">FIRE</em>}
               {state.reverserDeployed && <em className="ecam-rev">REV</em>}
@@ -598,15 +599,18 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             <div className="ecam-n1">
               <span>N1</span>
               <div className="ecam-bar">
-                <i style={{ width: `${Math.min(100, n1(i))}%` }} />
-                <u style={{ left: `${Math.min(100, n1Cmd)}%` }} title={`N1 command ${n1Cmd} %`} />
+                {/* Scale 0-110 %: red line at 104 %, A/THR command, thrust lever (blue). */}
+                <i style={{ width: `${(Math.min(110, n1Raw(i)) / 110) * 100}%` }} className={n1Raw(i) > N1_REDLINE ? 'over' : ''} />
+                <s style={{ left: `${(N1_REDLINE / 110) * 100}%` }} />
+                {state.athr && <u style={{ left: `${(Math.min(110, state.n1Cmd) / 110) * 100}%` }} title={`A/THR N1 command ${state.n1Cmd.toFixed(1)} %`} />}
+                <em style={{ left: `${(leverN1 / 110) * 100}%` }} title="Thrust lever position" />
               </div>
-              <b>{n1(i)}%</b>
+              <b className={n1Raw(i) > N1_REDLINE ? 'warn' : ''}>{n1Raw(i).toFixed(1)}</b>
             </div>
             <div className="ecam-eng-meta">
-              <span>EGT {egt(i)}°</span>
-              <span>N2 {Math.round(state.engines[i].n2)}%</span>
-              <span>FF {ff(i)}</span>
+              <span className={egtTone(i)}>EGT {egt(i)}°C</span>
+              <span>N2 {state.engines[i].n2.toFixed(1)}</span>
+              <span>FF {ff(i)} KG/H</span>
             </div>
           </div>
         ))}
@@ -637,15 +641,11 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
         </div>
 
         <div className="ecam-ewd-foot">
+          {bothIdle && <span className="ecam-idle">IDLE</span>}
           <span className={`ecam-flap-box ${state.flaps > 0 ? 'is-out' : ''}`}>
-            <i>F</i>{flapLabel(state.flaps)}
-          </span>
-          <span className={`ecam-flap-box ${state.flaps > 0 ? 'is-out' : ''}`}>
-            <i>S</i>{slatLabel}
+            <i>S F</i>{confLabel}
           </span>
           <span>SPD BRK <b>{state.spoilerArmed ? 'ARM' : `${Math.round(state.spoilers * 100)} %`}</b></span>
-          <span>N1 CMD <b>{n1Cmd} %</b></span>
-          <span>THR <b>{state.thrustRating}</b></span>
           <span>GW <b>{gwT} T</b></span>
         </div>
       </div>
@@ -682,9 +682,10 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
         )}
       </div>
       <div className="ecam-limits">
-        <span>N1 LIM <b className={n1(0) > 100 || n1(1) > 100 ? 'warn' : ''}>{n1(0) > 100 || n1(1) > 100 ? 'EXCEEDED' : '100.5 %'}</b></span>
-        <span className="ecam-limits-sep">·</span>
-        <span>EGT LIM <b className={egt(0) > 900 || egt(1) > 900 ? 'warn' : ''}>950 °C</b></span>
+        <span className="ecam-thr-limit">
+          {limit.mode} <b>{limit.n1.toFixed(1)} %</b>
+          {limit.mode === 'FLX' && <b> +{Math.round(state.perf.flexC)}°C</b>}
+        </span>
         <span className="ecam-limits-sep">·</span>
         <span>ILS {state.radio.ilsIdent ?? '--'}{state.radio.ilsCat ? ` CAT ${state.radio.ilsCat}` : ''}{state.radio.ilsGsAngle ? ` ${state.radio.ilsGsAngle.toFixed(1)}°` : ''}</span>
       </div>

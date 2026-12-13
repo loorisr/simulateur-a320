@@ -2,7 +2,7 @@
 
 import type { AthrMode, SimState } from '../core/bus';
 import { clamp } from '../core/units';
-import { detentN1, idleN1, maxN1 } from '../sim/engines';
+import { climbN1, detentN1, idleN1, maxN1 } from '../sim/engines';
 import { votedIasKt } from '../systems/airData';
 
 export interface AutothrustResult {
@@ -50,7 +50,7 @@ export class AutothrustController {
     const vert = s.vertMode;
     if (vert === 'CLB' || vert === 'OP_CLB' || vert === 'SRS') {
       mode = 'THR_CLB';
-      const n1 = Math.min(90, max);
+      const n1 = climbN1(s.altFt);
       this.integral = n1;
       return { mode, n1Target: n1 };
     }
