@@ -1,6 +1,7 @@
 /** ECAM alerts and MASTER WARN / MASTER CAUT logic. */
 
 import type { EcamWarning, SimState } from '../core/bus';
+import { mcduMessage } from '../core/bus';
 import { adirsAligning } from './adirs';
 import { openDoorLabels } from './doors';
 import { IDG_OVHT_C } from './electrical';
@@ -426,21 +427,18 @@ export function triggerFireTest(s: SimState): void {
 export function ecamClear(s: SimState): void {
   s.systems.warnings.ecamClrUntil = s.time + 60;
   s.systems.warnings.ecamRecalled = false;
-  s.mcduMessage = 'ECAM CLR — CAUTIONS INHIBITED 60 S';
-  s.mcduMessageAt = Date.now();
+  mcduMessage(s, 'ECAM CLR — CAUTIONS INHIBITED 60 S');
 }
 
 export function ecamRecall(s: SimState): void {
   s.systems.warnings.ecamClrUntil = 0;
   s.systems.warnings.ecamRecalled = true;
-  s.mcduMessage = 'ECAM RCL — WARNINGS RECALLED';
-  s.mcduMessageAt = Date.now();
+  mcduMessage(s, 'ECAM RCL — WARNINGS RECALLED');
 }
 
 export function emerCanc(s: SimState): void {
   s.systems.warnings.emerCancActive = !s.systems.warnings.emerCancActive;
-  s.mcduMessage = s.systems.warnings.emerCancActive ? 'EMER CANC — AUDIO CANCELLED' : 'EMER CANC — RESET';
-  s.mcduMessageAt = Date.now();
+  mcduMessage(s, s.systems.warnings.emerCancActive ? 'EMER CANC — AUDIO CANCELLED' : 'EMER CANC — RESET');
 }
 
 export function toConfigTest(s: SimState): void {
@@ -448,6 +446,5 @@ export function toConfigTest(s: SimState): void {
   const ok = faults.length === 0;
   s.systems.warnings.toConfigOk = ok;
   s.systems.warnings.toConfigMsg = ok ? 'T.O CONFIG NORMAL' : faults[0];
-  s.mcduMessage = s.systems.warnings.toConfigMsg;
-  s.mcduMessageAt = Date.now();
+  mcduMessage(s, s.systems.warnings.toConfigMsg);
 }

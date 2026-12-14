@@ -5,6 +5,7 @@
  */
 
 import type { SimState } from '../core/bus';
+import { alertMessage } from '../core/bus';
 import { clamp } from '../core/units';
 import { isaAtAltitude, pressureAltitudeFt } from '../sim/atmosphere';
 import { findAirport } from '../navdata/database';
@@ -135,8 +136,7 @@ export function stepPressurization(s: SimState, dt: number): void {
 
   if (p.cabinAltFt > PAX_OXY_FT && !p.paxOxy) {
     p.paxOxy = true;
-    s.alerts.message = 'PAX OXY MASKS DEPLOYED';
-    s.alerts.messageAt = Date.now();
+    alertMessage(s, 'PAX OXY MASKS DEPLOYED');
   }
   p.warning = p.cabinAltFt > EXCESS_CAB_ALT_FT;
 }

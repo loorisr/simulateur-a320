@@ -7,6 +7,7 @@ import {
 } from '../src/sim/simulation';
 import { parseConstraintInput } from '../src/ui/MCDU';
 import { targetSpeed } from '../src/fmgc/performance';
+import { distanceNm } from '../src/core/geo';
 
 describe('MCDU constraint entry', () => {
   it('parses FL, feet, speed and combined entries', () => {
@@ -108,6 +109,27 @@ describe('SEC plan, HOLD, missed approach and weather', () => {
     expect(getSimulationState().holdActive).toBe(true);
     applySimCommand({ type: 'mcdu', action: 'holdClear' });
     expect(getSimulationState().holdActive).toBe(false);
+  });
+
+  it('flies a racetrack at the hold fix, then resumes the plan once cleared', () => {
+    resetSimulation('cruise');
+    const s0 = getSimulationState();
+    const leg = s0.flightPlan.activeLeg;
+    const fix = s0.flightPlan.legs[leg];
+    applySimCommand({ type: 'mcdu', action: 'hold', ident: fix.ident });
+    let maxDist = 0;
+    for (let i = 0; i < 40; i += 1) {
+      runSimulation(30);
+      const s = getSimulationState();
+      expect(s.latMode).toBe('NAV');
+      expect(s.flightPlan.activeLeg).toBe(leg);
+      if (s.holdCourseTrue != null) maxDist = Math.max(maxDist, distanceNm(s.lat, s.lon, fix.lat, fix.lon));
+    }
+    expect(getSimulationState().holdCourseTrue).not.toBeNull();
+    expect(maxDist).toBeLessThan(25);
+    applySimCommand({ type: 'mcdu', action: 'holdClear' });
+    runSimulation(300);
+    expect(getSimulationState().flightPlan.activeLeg).toBeGreaterThan(leg);
   });
 
   it('computes takeoff speeds from weight', () => {

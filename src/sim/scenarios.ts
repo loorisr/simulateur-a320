@@ -463,6 +463,9 @@ function setupColdAndDark(s: SimState): void {
   s.secFlightPlan = null;
   s.holdIdent = null;
   s.holdActive = false;
+  s.holdPhase = 'INBOUND';
+  s.holdCourseTrue = null;
+  s.holdLegEndT = 0;
   s.weatherPreset = 'CAVOK';
   s.tawsAlert = null;
   s.tcasAlert = null;

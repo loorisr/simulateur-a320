@@ -198,8 +198,11 @@ export default function App() {
           lastAxes = { pitch, roll };
           send({ type: 'axis', pitch, roll });
         }
-        const throttleAxis = gp.axes.length > 3 ? gp.axes[3] : gp.axes[2];
-        const throttleRaw = throttleAxis != null ? (throttleAxis + 1) / 2 : null;
+        // A "standard" gamepad (Xbox/PS) has no throttle: axis 3 is the right stick.
+        const throttleAxis =
+          gp.mapping === 'standard' ? undefined : gp.axes.length > 3 ? gp.axes[3] : gp.axes[2];
+        // Throttle levers read -1 fully forward: forward = TOGA.
+        const throttleRaw = throttleAxis != null ? (1 - throttleAxis) / 2 : null;
         if (throttleRaw != null) {
           if (lastThrottle == null) lastThrottle = throttleRaw;
           if (Math.abs(throttleRaw - lastThrottle) > 0.03) {

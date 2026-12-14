@@ -37,6 +37,16 @@ describe('progress save / load (file)', () => {
     );
   });
 
+  it('releases a held trim wheel when a snapshot is loaded', () => {
+    resetSimulation('takeoff');
+    const snapshot = createSnapshot(getSimulationState());
+    applySimCommand({ type: 'trim', direction: 1 });
+    applySimCommand({ type: 'sim', action: 'loadState', state: snapshot.state, weather: snapshot.weather });
+    const ths = getSimulationState().thsDeg;
+    runSimulation(3);
+    expect(getSimulationState().thsDeg).toBeCloseTo(ths, 3);
+  });
+
   it('rejects invalid progress files', () => {
     expect(() => parseSnapshot('not json')).toThrow();
     expect(() => parseSnapshot('{"version":2}')).toThrow();

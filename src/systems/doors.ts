@@ -1,6 +1,7 @@
 /** Passenger and cargo doors: states, locking and ground controls. */
 
 import type { DoorsState, SimState } from '../core/bus';
+import { mcduMessage as message } from '../core/bus';
 
 export type DoorControl =
   | 'door1L'
@@ -37,10 +38,6 @@ export const DOOR_LABELS: Record<DoorControl, string> = {
   cargoAft: 'CARGO AFT',
 };
 
-function message(s: SimState, text: string): void {
-  s.mcduMessage = text;
-  s.mcduMessageAt = Date.now();
-}
 
 export function openDoorLabels(doors: DoorsState): string[] {
   return (Object.keys(DOOR_LABELS) as DoorControl[])

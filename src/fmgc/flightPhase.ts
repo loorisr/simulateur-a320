@@ -53,11 +53,6 @@ export function updateFlightPhase(s: SimState): void {
     default:
       break;
   }
-
-  if (s.phase === 'DONE' && s.onGround && s.iasKt < 3) {
-    // Aircraft stopped at destination: stable final phase.
-    s.phase = 'DONE';
-  }
 }
 
 export function phaseLabel(phase: FlightPhase): string {

@@ -1,7 +1,7 @@
 /** Standalone simulation engine, usable in the Web Worker or without a browser. */
 
 
-import { createInitialState, type SimState } from '../core/bus';
+import { alertMessage, createInitialState, mcduMessage, type SimState } from '../core/bus';
 import { clamp, norm360, roundTo } from '../core/units';
 import { createScenario } from './scenarios';
 import type { SimCommand } from '../worker/protocol';
@@ -76,18 +76,18 @@ let lastAirVsFpm = 0;
 let lastAirG = 1;
 let systemsAccumulator = 0;
 let lastRadioAltFt = 99999;
+let metarWeather: Weather | null = null;
+let metarKey = '';
 const athr = new AutothrustController();
 athr.reset(state.n1);
 
 
 function message(text: string): void {
-  state.mcduMessage = text;
-  state.mcduMessageAt = Date.now();
+  mcduMessage(state, text);
 }
 
 function alert(text: string): void {
-  state.alerts.message = text;
-  state.alerts.messageAt = Date.now();
+  alertMessage(state, text);
 }
 
 function updateCallouts(): void {
@@ -230,10 +230,16 @@ function updateFmsState(): void {
   state.tdDistNm = tod.distNm;
   state.tdLat = tod.lat;
   state.tdLon = tod.lon;
-  // METAR/ATIS refresh (training strings).
-  const w = weather;
-  state.metar = metarString(state.flightPlan.destination || 'LFPG', w);
-  state.atis = atisString(state.flightPlan.destination || 'LFPG', state.flightPlan.arrivalRunway || '26L', w);
+  // METAR/ATIS (training strings): rebuilt only when the weather or the destination changes.
+  const dest = state.flightPlan.destination || 'LFPG';
+  const rwy = state.flightPlan.arrivalRunway || '26L';
+  const key = `${dest}/${rwy}`;
+  if (weather !== metarWeather || key !== metarKey || !state.metar) {
+    metarWeather = weather;
+    metarKey = key;
+    state.metar = metarString(dest, weather);
+    state.atis = atisString(dest, rwy, weather);
+  }
 }
 
 function autoTransitions(): void {
@@ -448,21 +454,9 @@ function step(dt: number): void {
   autoTransitions();
   updateFmsState();
 
-  // HOLD: remain in the hold pattern by freezing sequencing at the hold fix.
-  if (state.holdActive && state.holdIdent) {
-    const wp = activeWaypoint(state.flightPlan);
-    if (wp && wp.ident === state.holdIdent && state.nextWpDistNm < 1.2) {
-      // Fly a 1-minute racetrack: keep the active leg on the hold fix.
-      state.fcu.hdg = Math.round(state.hdgMagDeg);
-      state.fcu.hdgManaged = false;
-      state.latMode = 'HDG';
-    }
-  }
-
   if (state.phase === 'APPROACH' && state.flaps < 2 && !state.onGround) {
     if (state.distToDestNm < 18 && state.iasKt > 220) {
-      state.alerts.message = 'CONFIGURE THE APPROACH';
-      state.alerts.messageAt = Date.now();
+      alert('CONFIGURE THE APPROACH');
     }
   }
 }
@@ -1035,6 +1029,9 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
         s.flightPlan.legs[idx] = { ...s.flightPlan.legs[idx], hold: true };
         s.holdIdent = ident;
         s.holdActive = true;
+        s.holdPhase = 'INBOUND';
+        s.holdCourseTrue = null;
+        s.holdLegEndT = 0;
         message(`HOLD AT ${ident}`);
       } else {
         message('HOLD NOT POSSIBLE');
@@ -1408,19 +1405,8 @@ function handleCommand(cmd: SimCommand): void {
         }
       } else if (cmd.action === 'reset') {
         state = createScenario(cmd.scenarioId ?? 'takeoff');
-        axes = { pitch: 0, roll: 0 };
-        tillerAxis = 0;
-        trimAxis = 0;
-        brakeAxis = 0;
-        manual = { vsFpm: 0, bankDeg: 0 };
-        athr.reset(state.n1);
-        wasOnGround = state.onGround;
-        systemsAccumulator = 0;
+        resetTransientState();
         stepSystems(state, 0);
-        lastRadioAltFt = 99999;
-        state.autolandWarning = false;
-        state.autobrakeActive = false;
-        state.callout = { text: '', at: state.time, seq: 0 };
         weather = {
           ...DEFAULT_WEATHER,
           windSurface: { directionDeg: 275, speedKt: 8 },
@@ -1466,6 +1452,24 @@ export function runSimulation(seconds: number, dt = 1 / 60): void {
   }
 }
 
+/** Clears inputs and per-flight memory kept outside `state` (scenario reset and save load). */
+function resetTransientState(): void {
+  axes = { pitch: 0, roll: 0 };
+  tillerAxis = 0;
+  trimAxis = 0;
+  brakeAxis = 0;
+  manual = { vsFpm: 0, bankDeg: 0 };
+  athr.reset(state.n1);
+  wasOnGround = state.onGround;
+  lastAirVsFpm = 0;
+  lastAirG = 1;
+  systemsAccumulator = 0;
+  lastRadioAltFt = 99999;
+  state.autolandWarning = false;
+  state.autobrakeActive = false;
+  state.callout = { text: '', at: state.time, seq: 0 };
+}
+
 /** Puts the simulation back into a known scenario. */
 export function resetSimulation(scenarioId = 'takeoff'): void {
   applySimCommand({ type: 'sim', action: 'reset', scenarioId });
@@ -1495,23 +1499,13 @@ function withDefaults<T>(defaults: T, value: unknown): T {
 export function loadSimulationState(next: SimState): void {
   // Older saves: every field added since is filled from the defaults.
   state = withDefaults(createInitialState(), next);
-  axes = { pitch: 0, roll: 0 };
-  tillerAxis = 0;
-  brakeAxis = 0;
-  manual = { vsFpm: 0, bankDeg: 0 };
-  athr.reset(state.n1);
-  wasOnGround = state.onGround;
-  lastRadioAltFt = 99999;
+  resetTransientState();
   state.paused = false;
-  state.autolandWarning = false;
-  state.autobrakeActive = false;
-  state.callout = { text: '', at: state.time, seq: 0 };
   refreshTargets();
   updateFmsState();
   syncIls();
   updateRadioNav(state);
   updateAdirs(state, weather);
-  systemsAccumulator = 0;
   stepSystems(state, 0);
 }
 

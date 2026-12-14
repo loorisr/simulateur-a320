@@ -16,10 +16,19 @@ const MAX_STEPS_PER_TICK = 20;
 let accumulator = 0;
 let lastTick = performance.now();
 let lastSend = 0;
+/** Last debrief sample time sent; NaN forces a full send. */
+let lastSampleT = Number.NaN;
 const workerScope = self as unknown as DedicatedWorkerGlobalScope;
 
 function postState(): void {
-  const msg: WorkerMessage = { type: 'state', state: getSimulationState() };
+  const state = getSimulationState();
+  // The debrief history (up to 2000 samples) changes every 5 s: skip copying it 30 times a second.
+  const sampleT = state.debrief.samples.at(-1)?.t ?? -1;
+  const msg: WorkerMessage =
+    sampleT === lastSampleT
+      ? { type: 'state', state: { ...state, debrief: { ...state.debrief, samples: [] } }, samplesUnchanged: true }
+      : { type: 'state', state };
+  lastSampleT = sampleT;
   workerScope.postMessage(msg);
   lastSend = performance.now();
 }
@@ -49,6 +58,7 @@ function loop(): void {
 workerScope.onmessage = (event: MessageEvent<SimCommand>) => {
   const cmd = event.data;
   applySimCommand(cmd);
+  lastSampleT = Number.NaN; // reset/load may replace the samples
   if (cmd.type === 'sim' && cmd.action === 'reset') {
     accumulator = 0;
     lastTick = performance.now();

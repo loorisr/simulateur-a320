@@ -99,4 +99,5 @@ export type SimCommand =
     }
   | { type: 'requestState' };
 
-export type WorkerMessage = { type: 'state'; state: SimState };
+/** `samplesUnchanged`: debrief samples were left out, keep the previous ones. */
+export type WorkerMessage = { type: 'state'; state: SimState; samplesUnchanged?: boolean };

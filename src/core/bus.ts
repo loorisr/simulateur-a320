@@ -664,6 +664,12 @@ export interface SimState {
   secFlightPlan: FlightPlan | null;
   holdIdent: string | null;
   holdActive: boolean;
+  /** Racetrack state: flying to the fix, or the outbound turn + leg. */
+  holdPhase: 'INBOUND' | 'OUTBOUND';
+  /** Inbound course (true), set at the first fix passage. */
+  holdCourseTrue: number | null;
+  /** Sim time when the outbound leg ends (0 while still turning outbound). */
+  holdLegEndT: number;
   perf: PerfData;
   nextWpIdent: string | null;
   nextWpDistNm: number;
@@ -1152,6 +1158,9 @@ export function createInitialState(): SimState {
     secFlightPlan: null,
     holdIdent: null,
     holdActive: false,
+    holdPhase: 'INBOUND',
+    holdCourseTrue: null,
+    holdLegEndT: 0,
     perf: {
       v1: 145,
       vr: 150,
@@ -1240,4 +1249,16 @@ export function athrModeLabel(mode: AthrMode): string {
     case 'A_FLOOR':
       return 'A.FLOOR';
   }
+}
+
+/** Shows a message in the MCDU scratchpad (the UI keys on the timestamp). */
+export function mcduMessage(s: SimState, text: string): void {
+  s.mcduMessage = text;
+  s.mcduMessageAt = Date.now();
+}
+
+/** Shows a 6-second banner alert. */
+export function alertMessage(s: SimState, text: string): void {
+  s.alerts.message = text;
+  s.alerts.messageAt = Date.now();
 }

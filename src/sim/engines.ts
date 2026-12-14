@@ -3,6 +3,7 @@
 import { clamp } from '../core/units';
 import { isaAtAltitude } from './atmosphere';
 import type { EngineState, SimState } from '../core/bus';
+import { alertMessage, mcduMessage } from '../core/bus';
 import { consumeFuelFromTanks, feedAvailable } from '../systems/fuel';
 
 export const ENGINE_COUNT = 2;
@@ -178,8 +179,7 @@ function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: num
       eng.fuelFlowKgH = fuelFlowForN1(eng.n1);
       eng.oilPressurePsi = 45;
       eng.failure = null;
-      s.mcduMessage = `ENG ${index + 1} — WINDMILL START SUCCESSFUL`;
-      s.mcduMessageAt = Date.now();
+      mcduMessage(s, `ENG ${index + 1} — WINDMILL START SUCCESSFUL`);
     }
     return true;
   }
@@ -210,8 +210,7 @@ function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: num
       eng.startValveOpen = false;
       eng.ignition = false;
       eng.fuelFlowKgH = 0;
-      s.alerts.message = `ENG ${index + 1} — HUNG START`;
-      s.alerts.messageAt = Date.now();
+      alertMessage(s, `ENG ${index + 1} — HUNG START`);
       return true;
     }
     if (t >= 46) {
@@ -238,8 +237,7 @@ function stepStartSequence(s: SimState, eng: EngineState, index: number, dt: num
     eng.startValveOpen = false;
     eng.ignition = false;
     eng.fuelFlowKgH = 0;
-    s.alerts.message = `ENG ${index + 1} — HOT START (EGT)`;
-    s.alerts.messageAt = Date.now();
+    alertMessage(s, `ENG ${index + 1} — HOT START (EGT)`);
   }
   return true;
 }

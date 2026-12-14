@@ -1,6 +1,7 @@
 /** Orchestration of the non-engine systems. */
 
 import type { SimState } from '../core/bus';
+import { mcduMessage as notice } from '../core/bus';
 import { updateElectrical, handleElectricalControl, type ElectricalControl } from './electrical';
 import { handleFctlControl, updateFlightControls, type FctlControl } from './flightControls';
 import { handleAirDataControl, stepAirData, type AirDataControl } from './airData';
@@ -31,10 +32,6 @@ import {
 } from './fire';
 import { engineStartReadiness } from '../sim/engines';
 
-function notice(s: SimState, text: string): void {
-  s.mcduMessage = text;
-  s.mcduMessageAt = Date.now();
-}
 
 export type SystemControl =
   | ElectricalControl

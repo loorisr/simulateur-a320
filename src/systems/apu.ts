@@ -1,6 +1,7 @@
 /** APU: start, availability, generator and air bleed. */
 
 import type { SimState } from '../core/bus';
+import { alertMessage } from '../core/bus';
 import { clamp } from '../core/units';
 import { consumeFuelFromTanks } from './fuel';
 
@@ -73,8 +74,7 @@ export function stepApu(s: SimState, dt: number): void {
     if (s.fuelKg <= burn) {
       consumeFuelFromTanks(s, s.fuelKg, 'apu');
       stopApu(s, true);
-      s.alerts.message = 'APU — FUEL EXHAUSTED';
-      s.alerts.messageAt = Date.now();
+      alertMessage(s, 'APU — FUEL EXHAUSTED');
     } else {
       consumeFuelFromTanks(s, burn, 'apu');
     }

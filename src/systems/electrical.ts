@@ -4,6 +4,7 @@
  */
 
 import type { SimState } from '../core/bus';
+import { alertMessage, mcduMessage } from '../core/bus';
 
 export type ElectricalControl =
   | 'bat1'
@@ -19,10 +20,8 @@ export type ElectricalControl =
   | 'idg2Fault';
 
 function alert(s: SimState, text: string): void {
-  s.alerts.message = text;
-  s.alerts.messageAt = Date.now();
-  s.mcduMessage = text;
-  s.mcduMessageAt = Date.now();
+  alertMessage(s, text);
+  mcduMessage(s, text);
 }
 
 const BAT_CAPACITY_AH = 23;

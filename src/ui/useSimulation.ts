@@ -19,7 +19,13 @@ export function useSimulation() {
     }
     workerRef.current = worker;
     worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
-      if (event.data?.type === 'state') setState(event.data.state);
+      const msg = event.data;
+      if (msg?.type !== 'state') return;
+      setState((prev) =>
+        msg.samplesUnchanged && prev
+          ? { ...msg.state, debrief: { ...msg.state.debrief, samples: prev.debrief.samples } }
+          : msg.state,
+      );
     };
     worker.onerror = (event) => {
       setError(event.message || 'Web Worker error');

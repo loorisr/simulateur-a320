@@ -1,6 +1,7 @@
 /** Fuel: tanks, pumps, center transfer, engine feed. */
 
 import type { SimState } from '../core/bus';
+import { alertMessage } from '../core/bus';
 import { clamp } from '../core/units';
 
 export function fuelTotal(s: SimState): number {
@@ -140,8 +141,7 @@ export function stepFuelSystem(s: SimState, dt: number): void {
     const feed = (i === 0 ? f.feedPressureLeft : f.feedPressureRight) || gravityFeed(s, side);
     if (eng.running && !feed) {
       eng.running = false;
-      s.alerts.message = `ENG ${i + 1} — FUEL PRESSURE`;
-      s.alerts.messageAt = Date.now();
+      alertMessage(s, `ENG ${i + 1} — FUEL PRESSURE`);
     }
   }
 
@@ -156,8 +156,7 @@ export function stepFuelSystem(s: SimState, dt: number): void {
       s.systems.apu.starting = false;
       s.systems.apu.available = false;
       s.systems.apu.fuelFlowKgH = 0;
-      s.alerts.message = 'FUEL EXHAUSTED';
-      s.alerts.messageAt = Date.now();
+      alertMessage(s, 'FUEL EXHAUSTED');
     }
   }
   syncFuelTotals(s);

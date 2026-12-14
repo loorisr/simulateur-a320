@@ -64,7 +64,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 10. **Deux moteurs** : N1/N2/EGT/débit/poussée indépendants, consommation carburant, masse = ZFW + carburant, panne sèche.
 11. **UI** : MCDU, FCU et barre de commandes mémorisés ; la carte Leaflet est chargée en différé.
 
-**Tests : 177 tests passent**, dont :
+**Tests : 180 tests passent**, dont :
 - **20 ILS sans vent** : toucher entre −60 et −240 ft/min, écart < 5 m, 300–900 m après le seuil, arrêt sur piste.
 - **20 ILS × vent de face 30 kt, travers 20 kt, arrière 10 kt** : mêmes critères.
 - décollage, AP/NAV/ALT, moteurs/carburant, QNH, Mach, CAT 3, relief, vent au sol.
@@ -74,7 +74,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 - **hydraulique/air** : RAT→blue, fuites et quantités réservoirs, accumulateur freins, fuites bleed, surchauffe duct, antigivre avec pénalité carburant ;
 - **moteurs** : HOT/HUNG start, limite N1, huile (quantité/temp/pression), EGT HIGH ;
 - **ECAM procédural** : CLR/RCL/STS/EMER CANC/T.O CONFIG, mémos T.O/LDG INHIBIT, limites N1/EGT, ILS CAT/GS ;
-- **FMGC** : HOLD, SEC F-PLN, missed approach, EFOB, METAR/ATIS, TAWS/TCAS ;
+- **FMGC** : HOLD (hippodrome à droite, 1 min en éloignement), SEC F-PLN, missed approach, EFOB, METAR/ATIS, TAWS/TCAS ;
 - **sauvegarde** : snapshot fichier JSON, validation, restauration via `loadState` ;
 - **sol et freinage** : tiller Q/E, frein différentiel, anti-skid, pistes DRY/WET/CONTAMINATED, CLB/DES managés contraints ;
 - **EFB** : atterrissage requis/disponible, masse & centrage, QRH avec état live ;

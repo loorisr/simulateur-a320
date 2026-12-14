@@ -1,6 +1,7 @@
 /** Engine/APU fire and cargo smoke: injection, detection, halon and timing. */
 
 import type { SimState } from '../core/bus';
+import { mcduMessage as notice } from '../core/bus';
 import { stopApu } from './apu';
 
 export const CARGO_SUPPRESSION_SECONDS = 12;
@@ -17,10 +18,6 @@ export type FireControl =
   | 'cargoFwdDisch'
   | 'cargoAftDisch';
 
-function notice(s: SimState, text: string): void {
-  s.mcduMessage = text;
-  s.mcduMessageAt = Date.now();
-}
 
 export function toggleEngineFire(s: SimState, index: number): void {
   const f = s.systems.failures;
