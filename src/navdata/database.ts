@@ -10,7 +10,6 @@ import {
   type NavRunway,
 } from './data';
 import { distanceNm } from '../core/geo';
-import { toRad } from '../core/units';
 
 export { AIRPORTS, ILS, NAVAIDS };
 export type { NavAirport, NavIls, NavNavaid, NavRunway };
@@ -45,10 +44,6 @@ export interface WaypointRef {
 
 export function findAirport(ident: string): NavAirport | undefined {
   return airportByIdent.get(ident.trim().toUpperCase());
-}
-
-export function findNavaids(ident: string): NavNavaid[] {
-  return navaidByIdent.get(ident.trim().toUpperCase()) ?? [];
 }
 
 /** Looks up a point by identifier: airport first, then navaid. */
@@ -137,24 +132,6 @@ export function navaidsWithin(lat: number, lon: number, rangeNm: number): NavNav
   );
 }
 
-export function searchAirports(query: string, limit = 8): NavAirport[] {
-  const q = query.trim().toUpperCase();
-  if (!q) return [];
-  const starts: NavAirport[] = [];
-  const contains: NavAirport[] = [];
-  for (const a of AIRPORTS) {
-    if (a.ident.startsWith(q) || (a.iata && a.iata.toUpperCase().startsWith(q))) {
-      starts.push(a);
-    } else if (
-      a.name.toUpperCase().includes(q) ||
-      (a.city && a.city.toUpperCase().includes(q))
-    ) {
-      contains.push(a);
-    }
-  }
-  return [...starts, ...contains].slice(0, limit);
-}
-
 /** Generic search across airports and navaids for the MCDU. */
 export function searchWaypoints(query: string, limit = 8): WaypointRef[] {
   const q = query.trim().toUpperCase();
@@ -210,36 +187,6 @@ export function searchWaypoints(query: string, limit = 8): WaypointRef[] {
     if (out.length >= limit) break;
   }
   return out;
-}
-
-export function runwayLengthM(runway: NavRunway): number {
-  return runway.lengthFt * 0.3048;
-}
-
-/** Magnetic heading of a runway (rounded for display). */
-export function runwayMagneticHeading(runway: NavRunway, variationDeg: number): number {
-  return (runway.heading - variationDeg + 360) % 360;
-}
-
-/** Number of usable runways, for the scenario thumbnails. */
-export function airportRunwayIdents(ident: string): string[] {
-  return findAirport(ident)?.runways.map((r) => r.ident) ?? [];
-}
-
-/** Standard turn radius (NM) for a bank angle and a speed. */
-export function turnRadiusNm(tasKt: number, bankDeg: number): number {
-  const v = tasKt * 0.514444;
-  const g = 9.80665;
-  const r = (v * v) / (g * Math.tan(toRad(Math.max(1, bankDeg))));
-  return r / 1852;
-}
-
-export function frequencyToMhz(value: string): number | null {
-  const normalized = value.replace(',', '.').trim();
-  if (!/^\d{3}(\.\d{1,2})?$/.test(normalized)) return null;
-  const n = Number(normalized);
-  if (n < 108 || n > 118) return null;
-  return n;
 }
 
 export function formatFreqMhz(freq: number): string {

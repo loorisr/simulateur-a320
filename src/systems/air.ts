@@ -95,16 +95,6 @@ export function stepAvionicsVent(s: SimState, dt: number): void {
   }
 }
 
-/** Extra fuel penalty (fraction) when anti-ice bleeds engine air. */
-export function antiIceFuelFactor(s: SimState): number {
-  const air = s.systems.air;
-  let f = 1;
-  if (air.wingAntiIce) f += 0.03;
-  if (air.engAntiIce1) f += 0.012;
-  if (air.engAntiIce2) f += 0.012;
-  return f;
-}
-
 export function stepAir(s: SimState, dt: number): void {
   const air = s.systems.air;
   const ac = s.systems.electrical.acBusPowered;

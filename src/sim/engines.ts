@@ -327,8 +327,3 @@ export function stepEngines(
   s.thrustLb = thrustN / 4.4482216152605;
   s.grossWeightKg = s.zeroFuelKg + s.fuelKg;
 }
-
-export function maxThrustLb(altFt: number): number {
-  const densityFactor = isaAtAltitude(altFt).densityRatio ** 0.75;
-  return (ENGINE_COUNT * MAX_THRUST_PER_ENGINE_N * densityFactor) / 4.4482216152605;
-}

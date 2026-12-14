@@ -2,16 +2,8 @@
 
 import type { SimState } from '../core/bus';
 import { bearingTrue, destinationPoint, distanceNm } from '../core/geo';
-import { angleDiff, clamp, norm360, toDeg, toRad } from '../core/units';
+import { angleDiff, clamp, toDeg, toRad } from '../core/units';
 import { findIls, findIlsByFreq, findNavaidByFreq, getRunway, type NavIls } from '../navdata/database';
-
-export function magToTrue(degMag: number, variationDeg: number): number {
-  return norm360(degMag + variationDeg);
-}
-
-export function trueToMag(degTrue: number, variationDeg: number): number {
-  return norm360(degTrue - variationDeg);
-}
 
 export function updateVor(s: SimState): void {
   const nav1 = findNavaidByFreq(s.radio.nav1Freq, s.lat, s.lon);

@@ -47,12 +47,6 @@ export function fpaToFpm(fpaDeg: number, gsKt: number): number {
   return gsKt * 101.2686 * Math.tan(toRad(fpaDeg));
 }
 
-/** Vertical speed to flight path angle in degrees. */
-export function fpmToFpa(fpm: number, gsKt: number): number {
-  if (gsKt < 1) return 0;
-  return toDeg(Math.atan2(fpm, gsKt * 101.2686));
-}
-
 /** Rounds to a given step. */
 export function roundTo(value: number, step: number): number {
   return Math.round(value / step) * step;
@@ -60,13 +54,4 @@ export function roundTo(value: number, step: number): number {
 
 export function formatHdg(deg: number): string {
   return String(Math.round(norm360(deg)) % 360).padStart(3, '0');
-}
-
-export function formatTime(seconds: number): string {
-  const s = Math.max(0, Math.floor(seconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
-  return `${m}:${String(sec).padStart(2, '0')}`;
 }

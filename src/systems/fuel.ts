@@ -2,7 +2,6 @@
 
 import type { SimState } from '../core/bus';
 import { alertMessage } from '../core/bus';
-import { clamp } from '../core/units';
 
 export function fuelTotal(s: SimState): number {
   const f = s.systems.fuel;
@@ -178,16 +177,6 @@ export function toggleFuelControl(
 /** FOB + fuel used below the FOB at engine start: a leak. */
 export function fuelLeakDiscrepancyKg(s: SimState): number {
   return s.systems.fuel.initFobKg - (fuelTotal(s) + s.fuelUsedKg);
-}
-
-export function clampFuelTanks(s: SimState): void {
-  const f = s.systems.fuel;
-  f.centerKg = clamp(f.centerKg, 0, 6480);
-  f.innerLeftKg = clamp(f.innerLeftKg, 0, 5435);
-  f.innerRightKg = clamp(f.innerRightKg, 0, 5435);
-  f.outerLeftKg = clamp(f.outerLeftKg, 0, 690);
-  f.outerRightKg = clamp(f.outerRightKg, 0, 690);
-  syncFuelTotals(s);
 }
 
 /** Fills the tanks according to a total quantity (demo). */

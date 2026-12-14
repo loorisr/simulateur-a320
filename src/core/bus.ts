@@ -1,6 +1,7 @@
 /** Typed variable bus: shared state between the simulation and the interface. */
 
 import { createFlightPlan, type FlightPlan } from '../fmgc/flightPlan';
+import { DEFAULT_WEATHER, type Weather } from '../sim/weather';
 
 export type FlightPhase =
   | 'PREFLIGHT'
@@ -594,6 +595,8 @@ export interface SimState {
   magVarDeg: number;
   weatherPreset: string;
   metar: string;
+  /** Weather in force (mirrored from the simulation for the UI and save files). */
+  weather: Weather;
   atis: string;
   tawsAlert: string | null;
   tcasAlert: string | null;
@@ -1192,6 +1195,7 @@ export function createInitialState(): SimState {
     efobTimeMin: 0,
     weatherPreset: 'CAVOK',
     metar: '',
+    weather: { ...DEFAULT_WEATHER },
     atis: '',
     tawsAlert: null,
     tcasAlert: null,

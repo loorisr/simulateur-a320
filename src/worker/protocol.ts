@@ -22,8 +22,9 @@ export type SimCommand =
   | { type: 'trim'; direction: number }
   | {
       type: 'instructor';
-      action: 'schedule' | 'cancel' | 'clear' | 'icing';
+      action: 'schedule' | 'cancel' | 'clear' | 'icing' | 'weather';
       failure?: FailureId;
+      weather?: Partial<Weather>;
       trigger?: FailureTrigger;
       value?: number;
       id?: number;

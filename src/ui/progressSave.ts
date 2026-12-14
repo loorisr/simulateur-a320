@@ -23,14 +23,7 @@ export function createSnapshot(state: SimState, weather?: Weather): ProgressSnap
     scenarioId: state.scenarioId,
     phase: state.phase,
     state: deepCopy(state),
-    weather: weather
-      ? deepCopy(weather)
-      : {
-          qnhHpa: state.qnhHpa,
-          surfaceTempC: state.oatC,
-          windSurface: { directionDeg: state.windDirDeg, speedKt: state.windKt },
-          windCruise: { directionDeg: state.windDirDeg, speedKt: state.windKt },
-        },
+    weather: deepCopy(weather ?? state.weather),
   };
 }
 

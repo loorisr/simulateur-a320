@@ -326,6 +326,9 @@ export function FlightMap({ state, send, variant, onClose, onExpand }: FlightMap
             opacity: 0.8,
           },
         ).addTo(trail);
+        // Keep the map fast on long flights: drop the oldest segment past 2000.
+        const segments = trail.getLayers();
+        if (segments.length > 2000) trail.removeLayer(segments[0]);
         lastTrailRef.current = { lat: state.lat, lon: state.lon, time: state.time };
       }
     }

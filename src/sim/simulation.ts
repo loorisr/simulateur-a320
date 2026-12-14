@@ -13,11 +13,11 @@ import { votedIasKt } from '../systems/airData';
 import { setFuelTotal } from '../systems/fuel';
 import { stepWeatherEffects } from './wxEffects';
 import { cancelFailure, clearFailures, logEvent, recordTouchdown, scheduleFailure, stepInstructor } from './instructor';
-import { manualTrim, speedStabilityFpmPerS, stepPitchTrim, thsForTakeoff } from './pitchTrim';
+import { manualTrim, speedStabilityFpmPerS, stepPitchTrim } from './pitchTrim';
 import { stepFlightModel, runwayFriction } from '../sim/flightModel';
 import { updateAdirs } from '../sim/adirs';
 import { updateRadioNav } from '../sim/radionav';
-import { DEFAULT_WEATHER, WEATHER_PRESETS, atisString, metarString, type Weather } from '../sim/weather';
+import { DEFAULT_WEATHER, WEATHER_PRESETS, atisString, metarString, type Weather, type Wind } from '../sim/weather';
 import { stepTraffic } from '../sim/traffic';
 import { stepTaws } from '../sim/taws';
 import { stepLateralGuidance } from '../autoflight/lateralModes';
@@ -35,6 +35,7 @@ import {
   todDistanceNm,
   vlsKt,
   vmoKt,
+  zeroFuelWeightKg,
 } from '../fmgc/performance';
 import { computeTod } from '../fmgc/verticalGuidance';
 import { updateFlightPhase } from '../fmgc/flightPhase';
@@ -76,7 +77,6 @@ let lastAirVsFpm = 0;
 let lastAirG = 1;
 let systemsAccumulator = 0;
 let lastRadioAltFt = 99999;
-let metarWeather: Weather | null = null;
 let metarKey = '';
 const athr = new AutothrustController();
 athr.reset(state.n1);
@@ -234,8 +234,12 @@ function updateFmsState(): void {
   const dest = state.flightPlan.destination || 'LFPG';
   const rwy = state.flightPlan.arrivalRunway || '26L';
   const key = `${dest}/${rwy}`;
-  if (weather !== metarWeather || key !== metarKey || !state.metar) {
-    metarWeather = weather;
+  if (state.weather !== weather || key !== metarKey || !state.metar) {
+    if (state.weather !== weather) {
+      // Presets and instructor alike: OAT follows the surface temperature (sea-level reference).
+      state.isaDevC = weather.surfaceTempC - 15;
+    }
+    state.weather = weather;
     metarKey = key;
     state.metar = metarString(dest, weather);
     state.atis = atisString(dest, rwy, weather);
@@ -618,6 +622,16 @@ function armApproach(): void {
   );
 }
 
+/** Payload entry (PERF or LOAD page): clamps it and updates ZFW / gross weight. */
+function setLoadField(field: 'pax' | 'cargo' | 'cg', value: number): void {
+  const perf = state.perf;
+  if (field === 'pax') perf.paxCount = clamp(Math.round(value), 0, 190);
+  if (field === 'cargo') perf.cargoKg = clamp(Math.round(value), 0, 10000);
+  if (field === 'cg') perf.cgPct = clamp(Math.round(value * 10) / 10, 15, 40);
+  state.zeroFuelKg = zeroFuelWeightKg(perf.paxCount, perf.cargoKg);
+  state.grossWeightKg = state.zeroFuelKg + state.fuelKg;
+}
+
 function handleFcu(control: string, action: string): void {
   const s = state;
   switch (control) {
@@ -895,7 +909,9 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
       break;
     }
     case 'setCruiseAlt': {
-      const alt = clamp(Math.round((cmd.value ?? 35000) * 100), 5000, 41000);
+      // Accepts a flight level (350) or feet (35000).
+      const value = cmd.value ?? 350;
+      const alt = clamp(Math.round(value > 1000 ? value : value * 100), 5000, 41000);
       s.flightPlan.cruiseAltFt = alt;
       if (s.onGround) s.fcu.alt = alt;
       message(`CRUISE ALT FL${Math.round(alt / 100)}`);
@@ -990,13 +1006,7 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
       if (field === 'vapp') s.perf.vapp = clamp(Math.round(value), 115, 180);
       if (field === 'transAlt') s.perf.transAltFt = clamp(Math.round(value), 3000, 18000);
       if (field === 'costIndex') s.perf.costIndex = clamp(Math.round(value), 0, 100);
-      if (field === 'pax') s.perf.paxCount = clamp(Math.round(value), 0, 190);
-      if (field === 'cargo') s.perf.cargoKg = clamp(Math.round(value), 0, 10000);
-      if (field === 'cg') s.perf.cgPct = clamp(Math.round(value * 10) / 10, 15, 40);
-      if (field === 'pax' || field === 'cargo') {
-        s.zeroFuelKg = Math.round(42500 + s.perf.paxCount * 84 + s.perf.cargoKg);
-        s.grossWeightKg = s.zeroFuelKg + s.fuelKg;
-      }
+      if (field === 'pax' || field === 'cargo' || field === 'cg') setLoadField(field, value);
       message('PERF SAVED');
       break;
     }
@@ -1158,11 +1168,7 @@ function handleMcdu(cmd: Extract<SimCommand, { type: 'mcdu' }>): void {
     case 'setLoad': {
       const field = cmd.field;
       const value = cmd.value ?? 0;
-      if (field === 'pax') s.perf.paxCount = clamp(Math.round(value), 0, 190);
-      if (field === 'cargo') s.perf.cargoKg = clamp(Math.round(value), 0, 10000);
-      if (field === 'cg') s.perf.cgPct = clamp(Math.round(value * 10) / 10, 15, 40);
-      s.zeroFuelKg = Math.round(42500 + s.perf.paxCount * 84 + s.perf.cargoKg);
-      s.grossWeightKg = s.zeroFuelKg + s.fuelKg;
+      if (field === 'pax' || field === 'cargo' || field === 'cg') setLoadField(field, value);
       message(`LOAD PAX ${s.perf.paxCount} CARGO ${s.perf.cargoKg}`);
       break;
     }
@@ -1320,6 +1326,7 @@ function handleCommand(cmd: SimCommand): void {
       else if (cmd.action === 'cancel' && cmd.id != null) cancelFailure(state, cmd.id);
       else if (cmd.action === 'clear') clearFailures(state);
       else if (cmd.action === 'icing') state.instructor.forceIcing = !state.instructor.forceIcing;
+      else if (cmd.action === 'weather' && cmd.weather) applyInstructorWeather(cmd.weather);
       break;
     case 'trim':
       trimAxis = Math.sign(cmd.direction);
@@ -1450,6 +1457,27 @@ export function runSimulation(seconds: number, dt = 1 / 60): void {
   for (let i = 0; i < count; i += 1) {
     if (!state.paused) stepSimulation(dt);
   }
+}
+
+const cleanWind = (w: Wind): Wind => ({
+  directionDeg: norm360(Math.round(w.directionDeg)),
+  speedKt: clamp(Math.round(w.speedKt), 0, 150),
+});
+
+/** Live weather change from the instructor station (values clamped to plausible ranges). */
+function applyInstructorWeather(next: Partial<Weather>): void {
+  const w: Weather = { ...weather };
+  if (next.windSurface) w.windSurface = cleanWind(next.windSurface);
+  if (next.windCruise) w.windCruise = cleanWind(next.windCruise);
+  if (next.qnhHpa != null) w.qnhHpa = clamp(Math.round(next.qnhHpa), 950, 1050);
+  if (next.surfaceTempC != null) w.surfaceTempC = clamp(Math.round(next.surfaceTempC), -40, 50);
+  if ('turbulence' in next) w.turbulence = next.turbulence == null ? undefined : clamp(next.turbulence, 0, 1);
+  weather = w;
+  logEvent(
+    state,
+    `WX ${w.windSurface.directionDeg}/${w.windSurface.speedKt} KT · Q${w.qnhHpa} · ${w.surfaceTempC} °C · TURB ${w.turbulence == null ? 'AUTO' : Math.round(w.turbulence * 100) + ' %'}`,
+  );
+  updateFmsState();
 }
 
 /** Clears inputs and per-flight memory kept outside `state` (scenario reset and save load). */

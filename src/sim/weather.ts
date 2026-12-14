@@ -15,6 +15,8 @@ export interface Weather {
   preset?: string;
   visibilityM?: number;
   ceilingFt?: number | null;
+  /** Instructor turbulence intensity 0..1; unset = from the preset. */
+  turbulence?: number;
 }
 
 export const DEFAULT_WEATHER: Weather = {
@@ -105,7 +107,7 @@ export function metarString(icao: string, w: Weather, timeUtc = '100000Z'): stri
   const t = Math.round(w.surfaceTempC);
   const td = Math.round(w.surfaceTempC - 3);
   const fmtT = (v: number) => (v < 0 ? `M${String(Math.abs(v)).padStart(2, '0')}` : String(v).padStart(2, '0'));
-  const q = `Q${Math.round(w.qnhHpa)}`;
+  const q = `Q${String(Math.round(w.qnhHpa)).padStart(4, '0')}`;
   return `METAR ${icao} ${timeUtc} ${wd}${ws}KT ${vis} ${cld} ${fmtT(t)}/${fmtT(td)} ${q}`;
 }
 

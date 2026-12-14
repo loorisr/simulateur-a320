@@ -118,31 +118,3 @@ export function localOffsetNm(
     north: (lat - lat0) * 60,
   };
 }
-
-/** Point projected onto a route segment (local approximation). */
-export function projectOnSegment(
-  lat: number,
-  lon: number,
-  aLat: number,
-  aLon: number,
-  bLat: number,
-  bLon: number,
-): { t: number; distNm: number; lat: number; lon: number } {
-  const cosLat = Math.cos(toRad((aLat + bLat) / 2));
-  const ax = 0;
-  const ay = 0;
-  const bx = (bLon - aLon) * cosLat * 60;
-  const by = (bLat - aLat) * 60;
-  const px = (lon - aLon) * cosLat * 60;
-  const py = (lat - aLat) * 60;
-  const len2 = bx * bx + by * by;
-  const t = len2 > 1e-9 ? clamp((px * bx + py * by) / len2, 0, 1) : 0;
-  const qx = bx * t;
-  const qy = by * t;
-  return {
-    t,
-    distNm: Math.hypot(px - qx, py - qy),
-    lat: aLat + (qy / 60),
-    lon: aLon + (bx * t) / (cosLat * 60),
-  };
-}

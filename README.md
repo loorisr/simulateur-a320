@@ -64,7 +64,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 10. **Deux moteurs** : N1/N2/EGT/débit/poussée indépendants, consommation carburant, masse = ZFW + carburant, panne sèche.
 11. **UI** : MCDU, FCU et barre de commandes mémorisés ; la carte Leaflet est chargée en différé.
 
-**Tests : 180 tests passent**, dont :
+**Tests : 186 tests passent**, dont :
 - **20 ILS sans vent** : toucher entre −60 et −240 ft/min, écart < 5 m, 300–900 m après le seuil, arrêt sur piste.
 - **20 ILS × vent de face 30 kt, travers 20 kt, arrière 10 kt** : mêmes critères.
 - décollage, AP/NAV/ALT, moteurs/carburant, QNH, Mach, CAT 3, relief, vent au sol.
@@ -188,6 +188,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 - **Freins** : 4 roues, échauffement par **énergie** (≈ 58 kJ/°C par frein, réparti par le freinage différentiel), refroidissement lent, pression des pneus selon la température, **fusibles** au-delà de 800 °C (WHEEL TYRE LO PR).
 - **Météo** : turbulence selon le preset, **givrage** dans les nuages entre −20 et +5 °C (accrétion sans antigivre voilure : traînée, VLS +10 %), **microrafale** (vent de face, descendant, puis arrière) avec W/S AHEAD et WINDSHEAR sur le PFD.
 - **Poste instructeur** (touche I / bouton IOS) : pannes déclenchées maintenant, à V1, à une altitude, à une IAS ou après un délai ; conditions givrantes forcées ; journal des événements ; débriefing (V/S et g au toucher, g min/max, inclinaison max, dépassement VMO) et **export CSV** de la trajectoire (échantillon toutes les 5 s).
+- **Mode instructeur** (poste IOS) : onglet **WEATHER** pour changer la météo en vol (presets, vent sol et FL350, QNH, température, turbulence AUTO/légère/modérée/sévère, microburst) ; le nouveau QNH apparaît dans le METAR/ATIS, à l’équipage de recaler l’altimètre. Bouton **MONITOR** : un moniteur pédagogique remplace la plaque du glareshield et affiche l’étape suivante de la checklist ainsi que les écarts (survitesse, VLS, 250 kt sous FL100, inclinaison, assiette, approche non stabilisée sous 1 000 ft : train, volets, vitesse, taux de descente, LOC/G/S, vitesse de roulage).
 - Tests : `tests/realismV5.test.ts`.
 
 ## ECAM procédural et surveillance

@@ -263,13 +263,6 @@ export function sequenceActiveLeg(
   return false;
 }
 
-export function insertLeg(plan: FlightPlan, leg: FlightPlanLeg, atIndex: number): boolean {
-  if (atIndex <= 0 || atIndex >= plan.legs.length) return false;
-  plan.legs.splice(atIndex, 0, leg);
-  if (atIndex < plan.activeLeg) plan.activeLeg += 1;
-  return true;
-}
-
 export function deleteLeg(plan: FlightPlan, index: number): boolean {
   if (index <= 0 || index >= plan.legs.length - 1) return false;
   plan.legs.splice(index, 1);
@@ -330,49 +323,9 @@ export function insertWaypointByIdent(
   return leg;
 }
 
-/** Creates a holding pattern at a waypoint (racetrack placeholder). */
-export function insertHold(plan: FlightPlan, ident: string): boolean {
-  const key = ident.trim().toUpperCase();
-  const idx = plan.legs.findIndex((l) => l.ident === key);
-  if (idx < 0) return false;
-  plan.legs[idx] = { ...plan.legs[idx], hold: true };
-  return true;
-}
-
-/** Appends missed-approach legs after the destination. */
-export function appendMissedApproach(plan: FlightPlan, legs: FlightPlanLeg[]): void {
-  for (const leg of legs) {
-    if (plan.legs.length === 0 || plan.legs[plan.legs.length - 1].ident !== leg.ident) {
-      plan.legs.push({ ...leg });
-    }
-  }
-}
-
-export function routeLabel(plan: FlightPlan): string {
-  return `${plan.origin || '----'}/${plan.destination || '----'}`;
-}
-
-/** Cruise altitude in feet from a flight level (e.g. FL350). */
-export function flightLevelToFt(fl: number): number {
-  return Math.round(fl) * 100;
-}
-
-/** Copy of the plan with the arrival runway and its associated ILS frequency. */
-export function withArrivalRunway(plan: FlightPlan, runway: string | null): FlightPlan {
-  return { ...cloneFlightPlan(plan), arrivalRunway: runway };
-}
-
 /** ETA in minutes from a distance and a ground speed. */
 export function etaMinutes(distanceRemainingNm: number, gsKt: number): number {
   if (gsKt < 30) return 0;
   return (distanceRemainingNm / gsKt) * 60;
-}
-
-export function updatePlanCruiseAlt(plan: FlightPlan, altFt: number): void {
-  plan.cruiseAltFt = Math.max(5000, Math.min(41000, Math.round(altFt / 100) * 100));
-}
-
-export function planSummary(plan: FlightPlan): string {
-  return plan.legs.map((l) => l.ident).join(' ');
 }
 

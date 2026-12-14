@@ -40,7 +40,6 @@ function applyPlan(s: SimState): void {
   };
   s.qnhHpa = 1013;
   s.baroStd = false;
-  s.isaDevC = 5;
   s.windDirDeg = 275;
   s.windKt = 8;
   s.zeroFuelKg = 57500;
@@ -297,7 +296,6 @@ export function applyApproachSetup(
   s.systems.warnings.fwcPhase = 6;
   s.qnhHpa = 1013;
   s.baroAltFt = alt;
-  s.isaDevC = 5;
   if (setup.windDirDeg != null) s.windDirDeg = setup.windDirDeg;
   if (setup.windKt != null) s.windKt = setup.windKt;
   s.mcduMessage = `ILS APPROACH ${ils.airport}/${ils.runway} — APPR COUPLED`;
@@ -497,7 +495,6 @@ function updateInitialDerived(s: SimState): void {
   s.managedSpeedKt = 250;
   s.managedMach = 0.78;
   s.oatC = 15;
-  s.isaDevC = 5;
   s.windDirDeg = 275;
   s.windKt = 8;
 }

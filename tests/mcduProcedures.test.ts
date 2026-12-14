@@ -101,6 +101,14 @@ describe('SEC plan, HOLD, missed approach and weather', () => {
     expect(getSimulationState().mcduMessage).toContain('ERASED');
   });
 
+  it('accepts the cruise altitude as a flight level or in feet', () => {
+    resetSimulation('takeoff');
+    applySimCommand({ type: 'mcdu', action: 'setCruiseAlt', value: 350 });
+    expect(getSimulationState().flightPlan.cruiseAltFt).toBe(35000);
+    applySimCommand({ type: 'mcdu', action: 'setCruiseAlt', value: 33000 });
+    expect(getSimulationState().flightPlan.cruiseAltFt).toBe(33000);
+  });
+
   it('sets and clears a hold', () => {
     resetSimulation('cruise');
     const fix = getSimulationState().flightPlan.legs[3].ident;
@@ -158,7 +166,7 @@ describe('SEC plan, HOLD, missed approach and weather', () => {
     expect(s.weatherPreset).toBe('STORM');
     expect(s.windKt).toBeGreaterThan(25);
     expect(s.metar).toContain('LFPG');
-    expect(s.metar).toContain('Q995');
+    expect(s.metar).toContain('Q0995');
     expect(s.atis).toContain('LFPG');
     expect(s.atis).toContain('26L');
     applySimCommand({ type: 'mcdu', action: 'setWeatherPreset', ident: 'CAVOK' });

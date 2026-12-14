@@ -5,7 +5,6 @@
  */
 
 import type { HydraulicCircuit, SimState } from '../core/bus';
-import { clamp } from '../core/units';
 
 export type HydraulicControl =
   | 'hydGreen'
@@ -107,12 +106,6 @@ export function updateHydraulics(s: SimState, dt = 0.1): void {
   h.brakeHot = h.brakeTempC > 300;
 }
 
-/** Anti-skid effective only on NORM or ALTN (not on accumulator alone). */
-export function antiSkidActive(s: SimState): boolean {
-  const m = s.systems.hyd.brakeMode;
-  return m === 'NORM' || m === 'ALTN';
-}
-
 /** Heat sink of one carbon brake (J/°C): an RTO at MTOW gives ~600 °C. */
 export const BRAKE_HEAT_CAPACITY_J_PER_C = 58000;
 /** The fuse plugs deflate the tyre above this brake temperature. */
@@ -169,12 +162,4 @@ export function blueOk(s: SimState): boolean {
 }
 export function yellowOk(s: SimState): boolean {
   return s.systems.hyd.yellow.pressurePsi > HYD_LO_PSI;
-}
-
-export function hydraulicPressureOk(s: SimState): boolean {
-  return greenOk(s) || blueOk(s) || yellowOk(s);
-}
-
-export function brakePressureOk(s: SimState): boolean {
-  return s.systems.hyd.brakePressurePsi > 500;
 }

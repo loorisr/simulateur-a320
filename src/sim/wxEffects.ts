@@ -48,7 +48,7 @@ export function stepWeatherEffects(s: SimState, weather: Weather, dt: number): v
 
   // Turbulence: stronger low and in convective weather.
   const lowFactor = s.radioAltFt < 3000 ? 1 : s.altFt < 20000 ? 0.6 : 0.3;
-  s.turbulence = s.onGround ? 0 : (TURBULENCE[preset] ?? 0) * lowFactor;
+  s.turbulence = s.onGround ? 0 : (weather.turbulence ?? TURBULENCE[preset] ?? 0) * lowFactor;
   if (s.turbulence > 0) {
     s.vsFpm += gust(s.time, 1) * s.turbulence * 900 * dt;
     s.bankDeg += gust(s.time, 7) * s.turbulence * 6 * dt;

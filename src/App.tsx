@@ -26,6 +26,7 @@ import { PedestalAux } from './ui/PedestalAux';
 import { EvacuationView } from './ui/evacuation/EvacuationView';
 import { EfbOverlay } from './ui/Efb';
 import { InstructorStation } from './ui/InstructorStation';
+import { TutorPanel } from './ui/Tutor';
 import { Isis } from './ui/Isis';
 import { createSnapshot, describeProgress, downloadSnapshot, readSnapshotFile } from './ui/progressSave';
 
@@ -123,6 +124,7 @@ export default function App() {
   const [evacViewOpen, setEvacViewOpen] = useState(false);
   const [efbOpen, setEfbOpen] = useState(false);
   const [iosOpen, setIosOpen] = useState(false);
+  const [tutorOn, setTutorOn] = useState(false);
   const [side, setSide] = useState<'CAPT' | 'FO'>('CAPT');
   const [saveInfo, setSaveInfo] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -649,11 +651,15 @@ export default function App() {
 
           <div className="glareshield-wing right">
             <span className="glareshield-engraving">AIRBUS A320 · SIM</span>
-            <div className="glareshield-plaque">
-              <strong>A320</strong>
-              <span>FLIGHT DECK</span>
-              <small>PROCEDURAL TRAINER</small>
-            </div>
+            {tutorOn ? (
+              <TutorPanel state={state} />
+            ) : (
+              <div className="glareshield-plaque">
+                <strong>A320</strong>
+                <span>FLIGHT DECK</span>
+                <small>PROCEDURAL TRAINER</small>
+              </div>
+            )}
           </div>
         </section>
 
@@ -770,7 +776,15 @@ export default function App() {
           onClose={() => setEfbOpen(false)}
         />
       )}
-      {iosOpen && <InstructorStation state={state} send={send} onClose={() => setIosOpen(false)} />}
+      {iosOpen && (
+        <InstructorStation
+          state={state}
+          send={send}
+          onClose={() => setIosOpen(false)}
+          tutorOn={tutorOn}
+          onTutorToggle={() => setTutorOn((v) => !v)}
+        />
+      )}
       <HelpOverlay open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   );

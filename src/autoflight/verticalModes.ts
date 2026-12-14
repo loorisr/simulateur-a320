@@ -55,7 +55,6 @@ export function stepVerticalGuidance(s: SimState, targetIasKt: number): Vertical
     }
   }
   const error = altTarget - alt;
-  const closingVs = s.vsFpm;
 
   // Glide capture: only after the localizer axis, otherwise an aircraft
   // still turning may capture a false slope.
@@ -182,13 +181,4 @@ export function stepVerticalGuidance(s: SimState, targetIasKt: number): Vertical
   }
 
   return { mode, armed, vsCmdFpm: vsCmd, hasCommand };
-}
-
-/** Capture window around the selected altitude, useful for tests. */
-export function altitudeCaptureWindow(vsFpm: number): number {
-  return captureThreshold(vsFpm);
-}
-
-export function shouldCaptureGlide(s: SimState): boolean {
-  return s.radio.gsValid && Math.abs(s.radio.gsDots) <= 1.3;
 }

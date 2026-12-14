@@ -75,12 +75,3 @@ export function pressureAltitudeFt(pressurePa: number): number {
   const h = (T0_K / LAPSE) * (1 - ratio ** (R_AIR * LAPSE / 9.80665));
   return clamp(h, -1000, 20000) * M_TO_FT;
 }
-
-/** ISA deviation in °C. */
-export function isaDeviationC(altFt: number, oatC: number): number {
-  return oatC - (isaAtAltitude(altFt).temperatureK - 273.15);
-}
-
-export function celsiusFromKelvin(k: number): number {
-  return k - 273.15;
-}

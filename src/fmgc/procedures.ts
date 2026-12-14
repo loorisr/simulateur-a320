@@ -97,38 +97,6 @@ export const PROCEDURES: Procedure[] = [
   },
 ];
 
-/** Builds missed-approach legs for an ILS runway (climb straight ahead + hold). */
-export function missedApproachLegs(airport: string, runway: string): FlightPlanLeg[] {
-  const ils = findIls(airport, runway);
-  if (!ils) return [];
-  const course = ils.courseTrue;
-  const climb = destinationPoint(ils.lat, ils.lon, course, 5);
-  const turn = destinationPoint(climb.lat, climb.lon, (course + 40) % 360, 8);
-  return [
-    {
-      ident: `M${runway.slice(0, 3)}`,
-      name: `Missed approach ${runway}`,
-      lat: climb.lat,
-      lon: climb.lon,
-      kind: 'wpt',
-      altConstraintFt: Math.round(ils.elevFt + 3000),
-      speedConstraintKt: 220,
-      missedApproach: true,
-    },
-    {
-      ident: 'HOLD',
-      name: `Hold ${runway}`,
-      lat: turn.lat,
-      lon: turn.lon,
-      kind: 'wpt',
-      altConstraintFt: Math.round(ils.elevFt + 4000),
-      speedConstraintKt: 220,
-      hold: true,
-      missedApproach: true,
-    },
-  ];
-}
-
 export function getProcedures(
   airport: string,
   type: ProcedureType,
@@ -145,8 +113,4 @@ export function getProcedures(
 export function findProcedure(id: string, type?: ProcedureType): Procedure | null {
   const key = id.trim().toUpperCase();
   return PROCEDURES.find((p) => p.id === key && (!type || p.type === type)) ?? null;
-}
-
-export function procedureSummary(p: Procedure): string {
-  return `${p.type} ${p.id} · ${p.legs.map((l) => l.ident).join(' ')}`;
 }

@@ -2,8 +2,17 @@ import { useState } from 'react';
 import type { FailureId, FailureTrigger, SimState } from '../core/bus';
 import type { SimCommand } from '../worker/protocol';
 import { FAILURE_LABELS, debriefCsv } from '../sim/instructor';
+import { WEATHER_PRESETS, type Weather } from '../sim/weather';
 
-type Tab = 'FAIL' | 'LOG' | 'DEBRIEF';
+const TURBULENCE_LEVELS: Array<{ label: string; value: number | null }> = [
+  { label: 'AUTO', value: null },
+  { label: 'NONE', value: 0 },
+  { label: 'LIGHT', value: 0.25 },
+  { label: 'MODERATE', value: 0.5 },
+  { label: 'SEVERE', value: 0.85 },
+];
+
+type Tab = 'FAIL' | 'WX' | 'LOG' | 'DEBRIEF';
 
 const TRIGGERS: Array<{ id: FailureTrigger; label: string; unit: string }> = [
   { id: 'NOW', label: 'NOW', unit: '' },
@@ -92,6 +101,93 @@ function FailTab({ state, send }: { state: SimState; send: (cmd: SimCommand) => 
   );
 }
 
+function NumberField({ label, unit, value, onChange }: {
+  label: string;
+  unit: string;
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <label className="ios-value">
+      {label} <input type="number" value={value} onChange={(e) => onChange(Number(e.target.value))} /> {unit}
+    </label>
+  );
+}
+
+function WxTab({ state, send }: { state: SimState; send: (cmd: SimCommand) => void }) {
+  // Form starts from the weather in force; APPLY sends it live to the simulation.
+  const [form, setForm] = useState<Weather>(state.weather);
+  const set = (patch: Partial<Weather>) => setForm((f) => ({ ...f, ...patch }));
+  const apply = (patch: Partial<Weather>) => send({ type: 'instructor', action: 'weather', weather: patch });
+  const current = state.weather;
+  return (
+    <div className="efb-section">
+      <div className="efb-row">
+        {Object.keys(WEATHER_PRESETS).map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={current.preset === id ? 'is-on' : ''}
+            onClick={() => {
+              send({ type: 'mcdu', action: 'setWeatherPreset', ident: id });
+              setForm(WEATHER_PRESETS[id]);
+            }}
+          >
+            {id}
+          </button>
+        ))}
+      </div>
+      <div className="efb-row">
+        <NumberField label="SFC WIND" unit="°" value={form.windSurface.directionDeg}
+          onChange={(v) => set({ windSurface: { ...form.windSurface, directionDeg: v } })} />
+        <NumberField label="/" unit="KT" value={form.windSurface.speedKt}
+          onChange={(v) => set({ windSurface: { ...form.windSurface, speedKt: v } })} />
+      </div>
+      <div className="efb-row">
+        <NumberField label="FL350 WIND" unit="°" value={form.windCruise.directionDeg}
+          onChange={(v) => set({ windCruise: { ...form.windCruise, directionDeg: v } })} />
+        <NumberField label="/" unit="KT" value={form.windCruise.speedKt}
+          onChange={(v) => set({ windCruise: { ...form.windCruise, speedKt: v } })} />
+      </div>
+      <div className="efb-row">
+        <NumberField label="QNH" unit="HPA" value={form.qnhHpa} onChange={(v) => set({ qnhHpa: v })} />
+        <NumberField label="SFC TEMP" unit="°C" value={form.surfaceTempC} onChange={(v) => set({ surfaceTempC: v })} />
+        <button
+          type="button"
+          onClick={() =>
+            apply({ windSurface: form.windSurface, windCruise: form.windCruise, qnhHpa: form.qnhHpa, surfaceTempC: form.surfaceTempC })
+          }
+        >
+          APPLY
+        </button>
+      </div>
+      <div className="efb-row">
+        <span>TURBULENCE</span>
+        {TURBULENCE_LEVELS.map((t) => (
+          <button
+            key={t.label}
+            type="button"
+            className={(current.turbulence ?? null) === t.value ? 'is-on' : ''}
+            onClick={() => apply({ turbulence: t.value ?? undefined })}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="efb-row">
+        <button type="button" onClick={() => send({ type: 'instructor', action: 'schedule', failure: 'WINDSHEAR', trigger: 'NOW' })}>
+          {FAILURE_LABELS.WINDSHEAR}
+        </button>
+      </div>
+      <p className="efb-note">
+        IN FORCE {current.windSurface.directionDeg}/{current.windSurface.speedKt} KT · Q{current.qnhHpa} ·{' '}
+        {current.surfaceTempC} °C · AT A/C {Math.round(state.windDirDeg)}/{Math.round(state.windKt)} KT · TURB{' '}
+        {Math.round(state.turbulence * 100)} %. QNH changes the METAR/ATIS: the crew must reset the altimeter.
+      </p>
+    </div>
+  );
+}
+
 function LogTab({ state }: { state: SimState }) {
   const log = [...state.instructor.log].reverse();
   return (
@@ -132,10 +228,12 @@ function DebriefTab({ state }: { state: SimState }) {
   );
 }
 
-export function InstructorStation({ state, send, onClose }: {
+export function InstructorStation({ state, send, onClose, tutorOn, onTutorToggle }: {
   state: SimState;
   send: (cmd: SimCommand) => void;
   onClose: () => void;
+  tutorOn: boolean;
+  onTutorToggle: () => void;
 }) {
   const [tab, setTab] = useState<Tab>('FAIL');
   return (
@@ -144,18 +242,28 @@ export function InstructorStation({ state, send, onClose }: {
         <header className="efb-head">
           <div>
             <h2>IOS — INSTRUCTOR STATION</h2>
-            <p>Failures, event log and debrief</p>
+            <p>Failures, live weather, event log and debrief</p>
           </div>
+          <button
+            type="button"
+            className={tutorOn ? 'is-on' : ''}
+            onClick={onTutorToggle}
+            title="Shows the next step and deviations on the glareshield"
+          >
+            MONITOR {tutorOn ? 'ON' : 'OFF'}
+          </button>
           <button type="button" className="overhead-close" onClick={onClose}>CLOSE (I)</button>
         </header>
         <div className="efb-tabs">
-          {(['FAIL', 'LOG', 'DEBRIEF'] as const).map((t) => (
+          {(['FAIL', 'WX', 'LOG', 'DEBRIEF'] as const).map((t) => (
             <button key={t} type="button" className={tab === t ? 'is-on' : ''} onClick={() => setTab(t)}>
-              {t === 'FAIL' ? 'FAILURES' : t}
+              {t === 'FAIL' ? 'FAILURES' : t === 'WX' ? 'WEATHER' : t}
             </button>
           ))}
         </div>
         {tab === 'FAIL' && <FailTab state={state} send={send} />}
+        {/* Remount on any weather change (preset, MCDU) so APPLY never sends stale values. */}
+        {tab === 'WX' && <WxTab key={JSON.stringify(state.weather)} state={state} send={send} />}
         {tab === 'LOG' && <LogTab state={state} />}
         {tab === 'DEBRIEF' && <DebriefTab state={state} />}
       </div>

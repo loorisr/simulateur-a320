@@ -8,7 +8,7 @@ import {
 import { runwayFriction } from '../src/sim/flightModel';
 import { autobrakeBrake } from '../src/autoflight/autoland';
 import { landingDistanceM } from '../src/fmgc/performance';
-import { shouldFireBell } from '../src/ui/useAlarms';
+import { alarmEdges, newAlarmMemory, shouldFireBell } from '../src/ui/useAlarms';
 
 describe('runway condition and braking', () => {
   it('scales grip by runway condition', () => {
@@ -140,5 +140,19 @@ describe('continuous aural alerts', () => {
     expect(shouldFireBell(getSimulationState())).toBe(true);
     applySimCommand({ type: 'system', control: 'emerCanc' });
     expect(shouldFireBell(getSimulationState())).toBe(false);
+  });
+
+  it('sounds each alarm event once, even if it was missed while muted', () => {
+    resetSimulation('takeoff');
+    const memory = newAlarmMemory();
+    alarmEdges(memory, getSimulationState());
+    applySimCommand({ type: 'system', control: 'eng1Fire' });
+    // 30 state messages a second: the first fire strike plays only on the first.
+    expect(alarmEdges(memory, getSimulationState())).toContain('fire');
+    expect(alarmEdges(memory, getSimulationState())).not.toContain('fire');
+    // An event seen while muted (edges computed, nothing played) is not replayed later.
+    getSimulationState().alerts.apOffAt = 42;
+    expect(alarmEdges(memory, getSimulationState())).toContain('cavalry');
+    expect(alarmEdges(memory, getSimulationState())).not.toContain('cavalry');
   });
 });

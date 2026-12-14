@@ -47,8 +47,3 @@ export function computeTod(
   }
   return { distNm: todDist, lat: plan.legs[0].lat, lon: plan.legs[0].lon };
 }
-
-/** Managed descent target altitude. */
-export function descentTargetAlt(s: SimState): number {
-  return s.fcu.alt;
-}
