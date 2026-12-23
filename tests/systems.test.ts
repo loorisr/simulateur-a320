@@ -62,8 +62,17 @@ describe('phase 3 systems — electrical, APU, ADIRS', () => {
     expect(getSimulationState().systems.apu.starting).toBe(false);
   });
 
-  it('aligns the three ADIRS after 30 s powered', () => {
+  it('aligns the three ADIRS in 7 min, or 30 s with the instructor option', () => {
     resetSimulation('cold');
+    applySimCommand({ type: 'system', control: 'bat1' });
+    for (const control of ['adirs1', 'adirs2', 'adirs3'] as const) applySimCommand({ type: 'system', control });
+    runSimulation(415);
+    expect(adirsAligned(getSimulationState())).toBe(false);
+    runSimulation(6);
+    expect(adirsAligned(getSimulationState())).toBe(true);
+
+    resetSimulation('cold');
+    applySimCommand({ type: 'instructor', action: 'fastAlign' });
     applySimCommand({ type: 'system', control: 'bat1' });
     applySimCommand({ type: 'system', control: 'adirs1' });
     applySimCommand({ type: 'system', control: 'adirs2' });
@@ -95,7 +104,7 @@ describe('cold aircraft consistency', () => {
     const s = getSimulationState();
     expect(s.phase).toBe('PREFLIGHT');
     expect(s.mcduMessage).toContain('ENGINES STOPPED');
-    expect(s.throttleLever).toBe(0);
+    expect(s.throttleLevers).toEqual([0, 0]);
   });
 });
 
@@ -361,9 +370,9 @@ describe('phase 6 — hydraulics, brakes, lights and alerts', () => {
 
   it('handles lights and brake temperature', () => {
     resetSimulation('takeoff');
-    applySimCommand({ type: 'system', control: 'beaconLight' });
+    applySimCommand({ type: 'system', control: 'wingLight' });
     applySimCommand({ type: 'system', control: 'landingLight' });
-    expect(getSimulationState().systems.lights.beacon).toBe(true);
+    expect(getSimulationState().systems.lights.wing).toBe(true);
     expect(getSimulationState().systems.lights.landing).toBe(true);
     // Brakes only heat while the wheels turn: roll first, then brake.
     getSimulationState().parkingBrake = false;

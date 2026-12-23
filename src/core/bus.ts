@@ -82,6 +82,8 @@ export interface ElectricalSystem {
   idgDisc: [boolean, boolean];
   idgFault: [boolean, boolean];
   idgOilC: [number, number];
+  /** Training failure: AC BUS 1 / 2 short circuit (no source can feed it). */
+  busFault: [boolean, boolean];
 }
 
 export interface ApuSystem {
@@ -90,6 +92,10 @@ export interface ApuSystem {
   running: boolean;
   available: boolean;
   startTimer: number;
+  /** Air intake flap, 0 closed to 1 open: the start waits for it. */
+  flap: number;
+  /** Seconds the APU still runs after MASTER OFF (cooldown after bleed use). */
+  coolTimer: number;
   rpm: number;
   egtC: number;
   bleedOn: boolean;
@@ -110,9 +116,10 @@ export interface FuelSystemState {
   innerRightKg: number;
   outerLeftKg: number;
   outerRightKg: number;
-  pumpLeft: boolean;
-  pumpRight: boolean;
-  pumpCenter: boolean;
+  /** Pushbuttons of pumps 1 and 2 of each tank (AC BUS 1 / AC BUS 2). */
+  pumpLeft: [boolean, boolean];
+  pumpRight: [boolean, boolean];
+  pumpCenter: [boolean, boolean];
   xFeed: boolean;
   centerMode: 'AUTO' | 'MAN';
   feedPressureLeft: boolean;
@@ -182,7 +189,21 @@ export interface DoorsState {
   cargoAft: boolean;
 }
 
+/** Fire pushbutton and extinguisher bottles of one engine or of the APU. */
+export interface FireDrill {
+  /** FIRE P/B released: squibs armed, fuel / hydraulics / bleed / generator isolated. */
+  handle: boolean;
+  handleAt: number;
+  /** Bottles discharged (the APU only has the first one). */
+  agents: [boolean, boolean];
+  agentAt: number;
+  /** Training: the first bottle is not enough. */
+  persistent: boolean;
+}
+
 export interface FailuresState {
+  /** ENG 1, ENG 2, APU. */
+  fireDrill: [FireDrill, FireDrill, FireDrill];
   engineFire: [boolean, boolean];
   apuFire: boolean;
   cargoSmokeFwd: boolean;
@@ -206,6 +227,8 @@ export interface EcamWarning {
   system: string;
   /** Cyan ECAM action lines still to perform. */
   actions?: string[];
+  /** Failure that caused this one (shown as an affected system, *SYS). */
+  primary?: string;
 }
 
 export interface WarningsState {
@@ -216,8 +239,10 @@ export interface WarningsState {
   cautAck: boolean;
   fireTestUntil: number;
   lastKey: string;
-  ecamClrUntil: number;
-  ecamRecalled: boolean;
+  /** Failures removed from the E/WD with CLR, until they disappear or RCL. */
+  cleared: string[];
+  /** STATUS page called by the last CLR. */
+  ecamStatus: boolean;
   emerCancActive: boolean;
   toConfigOk: boolean | null;
   toConfigMsg: string;
@@ -229,8 +254,7 @@ export interface AirSystemState {
   pack1: boolean;
   pack2: boolean;
   packFlow: 'LO' | 'NORM' | 'HI';
-  hotAir1: boolean;
-  hotAir2: boolean;
+  hotAir: boolean;
   xBleed: boolean;
   supply: boolean;
   ductTempC: number;
@@ -392,6 +416,9 @@ export type FailureId =
   | 'ENG2_DAMAGE'
   | 'ENG1_FIRE'
   | 'ENG2_FIRE'
+  | 'ENG1_FIRE_2'
+  | 'ENG2_FIRE_2'
+  | 'APU_FIRE'
   | 'PITOT1'
   | 'PITOT2'
   | 'PITOT3'
@@ -414,6 +441,11 @@ export type FailureId =
   | 'ELAC2'
   | 'AVNCS_SMOKE'
   | 'CARGO_SMOKE'
+  | 'CARGO_AFT_SMOKE'
+  | 'BLEED_LEAK_A'
+  | 'BLEED_LEAK_B'
+  | 'AC_BUS1'
+  | 'AC_BUS2'
   | 'WINDSHEAR';
 
 export type FailureTrigger = 'NOW' | 'ALT' | 'IAS' | 'TIME' | 'V1';
@@ -430,6 +462,8 @@ export interface InstructorState {
   nextId: number;
   log: Array<{ t: number; text: string }>;
   forceIcing: boolean;
+  /** ADIRS alignment in 30 s instead of 7 min. */
+  fastAlign: boolean;
 }
 
 export interface FlightSample {
@@ -613,7 +647,8 @@ export interface SimState {
   fuelUsedKg: number;
   grossWeightKg: number;
   systems: SystemsState;
-  throttleLever: number;
+  /** Thrust levers 1 and 2: 0 idle, 0.72 CL, 0.86 FLX/MCT, 1 TOGA. */
+  throttleLevers: [number, number];
   thrustRating: 'IDLE' | 'CL' | 'FLX' | 'TOGA';
   onGround: boolean;
   /** Reason of the accident; the simulation is frozen until a new scenario or a load. */
@@ -736,6 +771,10 @@ export const SCENARIOS: ScenarioInfo[] = [
     description: 'Final at 10 NM, APPR armed, landing configuration.',
   },
 ];
+
+export function newFireDrill(): FireDrill {
+  return { handle: false, handleAt: 0, agents: [false, false], agentAt: 0, persistent: false };
+}
 
 export function createInitialState(): SimState {
   const flightPlan = createFlightPlan('LFBO', 'LFPG', 35000, '26L');
@@ -863,6 +902,7 @@ export function createInitialState(): SimState {
         idgDisc: [false, false],
         idgFault: [false, false],
         idgOilC: [70, 70],
+        busFault: [false, false],
       },
       apu: {
         masterOn: false,
@@ -870,10 +910,12 @@ export function createInitialState(): SimState {
         running: false,
         available: false,
         startTimer: 0,
+        flap: 0,
+        coolTimer: 0,
         rpm: 0,
         egtC: 15,
         bleedOn: false,
-        genOn: false,
+        genOn: true,
         fuelFlowKgH: 0,
         fault: false,
       },
@@ -888,9 +930,9 @@ export function createInitialState(): SimState {
         innerRightKg: 2750,
         outerLeftKg: 0,
         outerRightKg: 0,
-        pumpLeft: true,
-        pumpRight: true,
-        pumpCenter: true,
+        pumpLeft: [true, true],
+        pumpRight: [true, true],
+        pumpCenter: [true, true],
         xFeed: false,
         centerMode: 'AUTO',
         feedPressureLeft: true,
@@ -905,8 +947,7 @@ export function createInitialState(): SimState {
         pack1: true,
         pack2: true,
         packFlow: 'NORM',
-        hotAir1: false,
-        hotAir2: false,
+        hotAir: true,
         xBleed: false,
         supply: false,
         ductTempC: 19,
@@ -992,9 +1033,9 @@ export function createInitialState(): SimState {
         skinValve: 'OPEN',
       },
       lights: {
-        nav: false,
-        beacon: false,
-        strobe: false,
+        nav: true,
+        beacon: true,
+        strobe: true,
         landing: false,
         taxi: false,
         wing: false,
@@ -1010,6 +1051,7 @@ export function createInitialState(): SimState {
         cargoAft: false,
       },
       failures: {
+        fireDrill: [newFireDrill(), newFireDrill(), newFireDrill()],
         engineFire: [false, false],
         apuFire: false,
         cargoSmokeFwd: false,
@@ -1032,8 +1074,8 @@ export function createInitialState(): SimState {
         cautAck: false,
         fireTestUntil: 0,
         lastKey: '',
-        ecamClrUntil: 0,
-        ecamRecalled: false,
+        cleared: [],
+        ecamStatus: false,
         emerCancActive: false,
         toConfigOk: null,
         toConfigMsg: '',
@@ -1041,7 +1083,7 @@ export function createInitialState(): SimState {
       },
       engineMode: 'NORM',
     },
-    throttleLever: 0,
+    throttleLevers: [0, 0],
     thrustRating: 'IDLE',
     onGround: true,
     crashed: null,
@@ -1081,7 +1123,7 @@ export function createInitialState(): SimState {
       isisAltFt: 497,
       disagree: false,
     },
-    instructor: { pending: [], nextId: 1, log: [], forceIcing: false },
+    instructor: { pending: [], nextId: 1, log: [], forceIcing: false, fastAlign: false },
     debrief: {
       samples: [],
       lastSampleT: -999,
@@ -1244,8 +1286,26 @@ function fillFrom<T>(defaults: T, value: unknown, path: string): T {
   return value as T;
 }
 
+/** Saves from before the split levers and pump pushbuttons: one value for both. */
+function upgradeSave(saved: unknown): unknown {
+  const old = structuredClone(saved) as {
+    throttleLever?: number;
+    throttleLevers?: unknown;
+    systems?: { fuel?: Record<string, unknown> };
+  } | null;
+  if (old && old.throttleLevers === undefined && old.throttleLever !== undefined) {
+    old.throttleLevers = [old.throttleLever, old.throttleLever];
+  }
+  const fuel = old?.systems?.fuel;
+  for (const key of ['pumpLeft', 'pumpRight', 'pumpCenter']) {
+    if (fuel && typeof fuel[key] === 'boolean') fuel[key] = [fuel[key], fuel[key]];
+  }
+  return old;
+}
+
 /** Validates a saved state; fields added since an older save get their defaults. */
-export function restoreState(saved: unknown): SimState {
+export function restoreState(input: unknown): SimState {
+  const saved = upgradeSave(input);
   const defaults = createInitialState();
   // The route is variable-length: its legs are checked below, not against the default route.
   const s = fillFrom({ ...defaults, flightPlan: { ...defaults.flightPlan, legs: [] as FlightPlan['legs'] } }, saved, 'state');

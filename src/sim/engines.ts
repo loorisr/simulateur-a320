@@ -91,16 +91,16 @@ export function thrustLimit(s: SimState): { mode: 'TOGA' | 'FLX' | 'MCT' | 'CLB'
   if (s.thrustRating === 'FLX') return { mode: s.onGround ? 'FLX' : 'MCT', n1: detentN1(s)! };
   // On ground before takeoff the FLX limit is shown once a FLEX temp is set.
   if (s.onGround && s.perf.flexC > s.oatC) {
-    return { mode: 'FLX', n1: detentN1({ ...s, thrustRating: 'FLX' })! };
+    return { mode: 'FLX', n1: detentN1(s, 'FLX')! };
   }
   return { mode: 'CLB', n1: climbN1(s.altFt) };
 }
 
 /** Takeoff N1 for the thrust lever detent: TOGA, FLX (derated) or MCT in flight. */
-export function detentN1(s: SimState): number | null {
+export function detentN1(s: SimState, rating = s.thrustRating): number | null {
   const max = maxN1(s.altFt);
-  if (s.thrustRating === 'TOGA') return max;
-  if (s.thrustRating !== 'FLX') return null;
+  if (rating === 'TOGA') return max;
+  if (rating !== 'FLX') return null;
   if (!s.onGround) return max - 3; // MCT
   // Flexible temperature: ~0.25 % N1 per °C above the OAT, at most 25 %.
   return max - clamp(s.perf.flexC - s.oatC, 0, 60) * 0.25;

@@ -2,6 +2,7 @@
 
 import type { EcamWarning, SimState } from '../core/bus';
 import { mcduMessage } from '../core/bus';
+import { AGENT_1_DELAY_S, AGENT_2_DELAY_S, APU_LOOP } from './fire';
 import { adirsAligning } from './adirs';
 import { openDoorLabels } from './doors';
 import { IDG_OVHT_C } from './electrical';
@@ -89,6 +90,48 @@ export function memoLines(s: SimState): { title: 'T.O' | 'LDG'; lines: MemoLine[
   return null;
 }
 
+/**
+ * Failures that are only the consequence of another one: [cause, effects].
+ * The E/WD shows them as affected systems (*HYD...) next to the cause.
+ */
+const SECONDARY: Array<[RegExp, RegExp]> = [
+  [/^ELEC EMER CONFIG$/, /^(ELEC (STATIC|DC)|FUEL (LO PR|[LRC]\S* TK PUMP)|HYD (BLUE|YELLOW) (LO|PUMP)|AIR |PACK|F\/CTL|NAV (ADR|IR) \d|ANTI ICE (CAPT|F\/O|STBY))/],
+  [/^ELEC AC BUS 1 FAULT$/, /^(HYD BLUE (LO|PUMP)|PACK 1 |AIR PACK|FUEL (LO PR|\S+ TK PUMP 1)|F\/CTL|NAV ADR 3)/],
+  [/^ELEC AC BUS 2 FAULT$/, /^(PACK 2 |AIR PACK|FUEL (LO PR|\S+ TK PUMP 2)|F\/CTL|NAV ADR 2)/],
+  [/^ENG 1 (FAIL|SHUT DOWN|FIRE)$/, /^(HYD GREEN (LO|PUMP)|PACK 1 |FUEL LO PR)/],
+  [/^ENG 2 (FAIL|SHUT DOWN|FIRE)$/, /^(HYD YELLOW (LO|PUMP)|PACK 2 |FUEL LO PR)/],
+  [/^HYD \S+ SYS LO PR$/, /^(HYD \S+ (LO|PUMP)$|F\/CTL|BRAKES A\/SKID|BRAKE ACCU)/],
+  [/^ANTI SKID OFF$/, /^BRAKES A\/SKID/],
+  [/^HYD GREEN (RSVR LO|PUMP)$/, /^HYD GREEN (LO|PUMP)$/],
+  [/^HYD BLUE (RSVR LO|PUMP)$/, /^HYD BLUE (LO|PUMP)$/],
+  [/^HYD YELLOW (RSVR LO|PUMP)$/, /^HYD YELLOW (LO|PUMP)$/],
+];
+
+function linkSecondary(items: EcamWarning[]): void {
+  for (const [cause, effect] of SECONDARY) {
+    const primary = items.find((i) => cause.test(i.text) && !i.primary);
+    if (!primary) continue;
+    for (const i of items) {
+      if (i !== primary && !i.primary && i.severity !== 'warning' && effect.test(i.text)) i.primary = primary.text;
+    }
+  }
+}
+
+/** Alerts handled by the PFD / ND, not by the ECAM procedures. */
+const NOT_ECAM = new Set(['TAWS', 'TCAS']);
+
+/** Independent and primary failures on the E/WD: warnings first, then cautions. */
+export function ecamFailures(s: SimState): EcamWarning[] {
+  return s.systems.warnings.items
+    .filter((i) => i.severity !== 'advisory' && !i.primary && !NOT_ECAM.has(i.system))
+    .sort((a, b) => Number(b.severity === 'warning') - Number(a.severity === 'warning'));
+}
+
+/** Systems affected by the primary failures (*SYS on the E/WD). */
+export function affectedSystems(s: SimState): string[] {
+  return [...new Set(s.systems.warnings.items.filter((i) => i.primary).map((i) => i.system))];
+}
+
 export function collectWarnings(s: SimState): EcamWarning[] {
   const items: EcamWarning[] = [];
   const add = (text: string, severity: EcamWarning['severity'], system: string, actions?: string[]) =>
@@ -99,6 +142,10 @@ export function collectWarnings(s: SimState): EcamWarning[] {
   const press = s.systems.press;
   const fctl = s.systems.fctl;
   const airborne = !s.onGround;
+  const engineRunning = s.engines.some((x) => x.running);
+  // Action lines disappear once done.
+  const leverIdle = (n: number) => (s.throttleLevers[n - 1] < 0.05 ? [] : [`THR LEVER ${n}..............IDLE`]);
+  const drill = s.systems.failures.fireDrill;
 
   if (s.time < s.systems.warnings.fireTestUntil) add('FIRE TEST', 'warning', 'FIRE');
 
@@ -200,6 +247,8 @@ export function collectWarnings(s: SimState): EcamWarning[] {
 
   // HYD
   const lo = (c: { pressurePsi: number }) => c.pressurePsi < HYD_LO_PSI;
+  // Unpressurized circuits are normal on ground with both engines stopped.
+  const parked = s.onGround && s.engines.every((e) => !e.running);
   const loCount = [hyd.green, hyd.blue, hyd.yellow].filter(lo).length;
   if (loCount >= 2 && s.engines.some((x) => x.running)) {
     const pair = ([['B', hyd.blue], ['G', hyd.green], ['Y', hyd.yellow]] as const)
@@ -219,8 +268,8 @@ export function collectWarnings(s: SimState): EcamWarning[] {
     ['YELLOW', hyd.yellow],
   ] as const) {
     if (circuit.leak) add(`HYD ${name} LEAK`, 'caution', 'HYD');
-    if (circuit.pressurePsi < 1000) add(`HYD ${name} LO`, 'caution', 'HYD');
-    if (circuit.pumpOn && circuit.pressurePsi < 1000) {
+    if (circuit.pressurePsi < 1000 && !parked) add(`HYD ${name} LO`, 'caution', 'HYD');
+    if (circuit.pumpOn && circuit.pressurePsi < 1000 && !parked) {
       const pump = name === 'BLUE' ? 'ELEC PUMP' : `ENG ${name === 'GREEN' ? 1 : 2} PUMP`;
       add(`HYD ${name} PUMP`, 'caution', 'HYD', [`${name.charAt(0)} ${pump}.........OFF`]);
     }
@@ -238,10 +287,10 @@ export function collectWarnings(s: SimState): EcamWarning[] {
   if (air.ductOverheat) add('DUCT OVERHEAT', 'caution', 'AIR');
   if (s.engines[0].running && !air.bleed1) add('AIR ENG 1 BLEED OFF', 'advisory', 'AIR');
   if (s.engines[1].running && !air.bleed2) add('AIR ENG 2 BLEED OFF', 'advisory', 'AIR');
-  if (s.engines[0].running && air.pack1 && airborne && s.systems.electrical.acBusPowered && !air.pack1Open) {
+  if (s.engines[0].running && air.pack1 && airborne && !air.pack1Open) {
     add('PACK 1 FAULT', 'caution', 'AIR', ['PACK 1...................OFF']);
   }
-  if (s.engines[1].running && air.pack2 && airborne && s.systems.electrical.acBusPowered && !air.pack2Open) {
+  if (s.engines[1].running && air.pack2 && airborne && !air.pack2Open) {
     add('PACK 2 FAULT', 'caution', 'AIR', ['PACK 2...................OFF']);
   }
   if (airborne && !air.pack1Open && !air.pack2Open && s.altFt > 10000) {
@@ -269,7 +318,15 @@ export function collectWarnings(s: SimState): EcamWarning[] {
   if (s.systems.fuel.innerRightKg < OUTER_XFER_KG && s.systems.fuel.outerRightKg <= 0 && s.engines.some((x) => x.running)) {
     add('FUEL R WING TK LO LVL', 'caution', 'FUEL');
   }
-  if (s.systems.fuel.lowPressure && s.engines.some((x) => x.running)) {
+  if (engineRunning) {
+    const f = s.systems.fuel;
+    for (const [tank, pb] of [['L', f.pumpLeft], ['R', f.pumpRight], ['CTR', f.pumpCenter]] as const) {
+      [e.ac1Powered, e.ac2Powered].forEach((bus, i) => {
+        if (pb[i] && !bus) add(`FUEL ${tank} TK PUMP ${i + 1} LO PR`, 'caution', 'FUEL', [`${tank} TK PUMP ${i + 1}..............OFF`]);
+      });
+    }
+  }
+  if (s.systems.fuel.lowPressure && engineRunning) {
     add('FUEL LO PR', 'caution', 'FUEL', s.altFt > 15000 ? ['GRVTY FEED CEILING...FL300'] : []);
   }
   if (s.systems.hyd.tirePsi.some((p) => p < 150)) add('WHEEL TYRE LO PR', 'caution', 'WHEEL', ['GEAR LEVER.......DOWN (FLT)']);
@@ -285,12 +342,23 @@ export function collectWarnings(s: SimState): EcamWarning[] {
         'caution',
         'ENG',
         eng.failure === 'SEIZURE' || eng.failure === 'DAMAGE'
-          ? [`THR LEVER ${n}..............IDLE`, `ENG MASTER ${n}.............OFF`, `ENG ${n} FIRE P/B..........PUSH`]
-          : [`ENG MODE SEL..............IGN`, `THR LEVER ${n}..............IDLE`, `ENG MASTER ${n}.....OFF THEN ON`],
+          ? [...leverIdle(n), `ENG MASTER ${n}.............OFF`, ...(drill[i].handle ? [] : [`ENG ${n} FIRE P/B..........PUSH`])]
+          : [
+              ...(s.systems.engineMode === 'START' ? [] : ['ENG MODE SEL..............IGN']),
+              ...leverIdle(n),
+              `ENG MASTER ${n}.....OFF THEN ON`,
+            ],
       );
     }
+    if (!eng.masterOn && !eng.running && airborne) {
+      add(`ENG ${i + 1} SHUT DOWN`, 'caution', 'ENG', [
+        ...leverIdle(i + 1),
+        ...(air.xBleedSel === 'OPEN' || air.wingAntiIce ? [] : ['X BLEED.................OPEN']),
+        ...(s.systems.apu.available ? [] : ['APU (IF AVAIL)........START']),
+      ]);
+    }
     if (eng.running && eng.oilPressurePsi < 20) {
-      add(`ENG ${i + 1} OIL LO PR`, 'caution', 'ENG', [`THR LEVER ${i + 1}..............IDLE`]);
+      add(`ENG ${i + 1} OIL LO PR`, 'caution', 'ENG', leverIdle(i + 1));
     }
     if (eng.running && eng.egtC > EGT_REDLINE_C) {
       add(`ENG ${i + 1} EGT OVER LIMIT`, 'caution', 'ENG', [`THR LEVER ${i + 1}..........RETARD`]);
@@ -304,15 +372,27 @@ export function collectWarnings(s: SimState): EcamWarning[] {
   if (adirsAligning(s)) add('ADIRS ALIGN', 'advisory', 'NAV');
   s.systems.failures.engineFire.forEach((fire, i) => {
     if (fire) {
+      const d = drill[i];
+      const wait = Math.ceil(d.handleAt + AGENT_1_DELAY_S - s.time);
+      const second = Math.ceil(d.agentAt + AGENT_2_DELAY_S - s.time);
+      // On the ground both agents are discharged at once.
+      const agent2 = airborne && second > 0 && d.agents[0] ? `IF FIRE AFTER ${second} S:AGENT 2` : 'AGENT 2..................DISCH';
       add(`ENG ${i + 1} FIRE`, 'warning', 'ENG', [
-        `THR LEVER ${i + 1}..............IDLE`,
-        `ENG MASTER ${i + 1}..............OFF`,
-        `ENG ${i + 1} FIRE P/B..........PUSH`,
-        'AGENT 1..................DISCH',
+        ...leverIdle(i + 1),
+        ...(s.engines[i].masterOn ? [`ENG MASTER ${i + 1}..............OFF`] : []),
+        ...(d.handle ? [] : [`ENG ${i + 1} FIRE P/B..........PUSH`]),
+        ...(d.agents[0] ? [] : [d.handle && airborne && wait > 0 ? `AGENT 1 AFTER ${wait} S.....DISCH` : 'AGENT 1..................DISCH']),
+        ...(d.agents[1] || (airborne && !d.agents[0]) ? [] : [agent2]),
       ]);
     }
   });
-  if (s.systems.failures.apuFire) add('APU FIRE', 'warning', 'APU', ['APU FIRE P/B............PUSH', 'AGENT..................DISCH']);
+  if (s.systems.failures.apuFire) {
+    const d = drill[APU_LOOP];
+    add('APU FIRE', 'warning', 'APU', [
+      ...(d.handle ? [] : ['APU FIRE P/B............PUSH']),
+      ...(d.agents[0] ? [] : ['AGENT..................DISCH']),
+    ]);
+  }
   if (s.systems.failures.cargoSmokeFwd) add('CARGO FWD SMOKE', 'warning', 'CARGO', s.systems.failures.cargoDischargeFwd ? [] : ['AGENT..................DISCH']);
   if (s.systems.failures.cargoSmokeAft) add('CARGO AFT SMOKE', 'warning', 'CARGO', s.systems.failures.cargoDischargeAft ? [] : ['AGENT..................DISCH']);
   const openDoors = openDoorLabels(s.systems.doors);
@@ -326,14 +406,8 @@ export function collectWarnings(s: SimState): EcamWarning[] {
       if (fault.startsWith('CONFIG')) add(fault, 'warning', 'CONFIG');
     }
   }
-  // FWC inhibition during the takeoff run / initial climb and the landing.
-  const inhibited = INHIBITED_PHASES.has(w.fwcPhase);
-  const visible = inhibited ? items.filter((i) => i.severity === 'warning') : items;
-  // ECAM CLR suppresses cautions temporarily (acknowledged procedure).
-  if (s.time < w.ecamClrUntil) {
-    return visible.filter((i) => i.severity === 'warning');
-  }
-  return visible;
+  linkSecondary(items);
+  return items;
 }
 
 export interface StatusInfo {
@@ -369,8 +443,12 @@ export function statusInfo(s: SimState): StatusInfo {
   if (lo(hyd.green)) limitations.push('L/G : GRVTY EXTN');
   if (!hyd.antiSkid || hyd.brakeMode === 'ACCU') inop.push('ANTI SKID');
 
-  if (!e.ac1Powered) inop.push('AC BUS 1');
-  if (!e.ac2Powered) inop.push('AC BUS 2');
+  const oneBus = e.ac1Powered || e.ac2Powered;
+  if (!e.ac1Powered) inop.push('AC BUS 1', ...(oneBus ? ['BLUE PUMP', 'FUEL PUMPS 1', 'PACK 1'] : []));
+  if (!e.ac2Powered) inop.push('AC BUS 2', ...(oneBus ? ['Y ELEC PUMP', 'FUEL PUMPS 2', 'PACK 2'] : []));
+  s.systems.failures.fireDrill.slice(0, APU_LOOP).forEach((d, i) => {
+    if (d.handle) inop.push(`ENG ${i + 1}`, `GEN ${i + 1}`, `ENG ${i + 1} BLEED`, i === 0 ? 'G ENG PUMP' : 'Y ENG PUMP');
+  });
   e.idgDisc.forEach((disc, i) => disc && inop.push(`GEN ${i + 1}`));
   if (e.galyShed) inop.push('MAIN GALLEY');
   if (e.emergencyGenOnline || e.staticInverterOn) {
@@ -394,13 +472,19 @@ export function statusInfo(s: SimState): StatusInfo {
 export function updateWarnings(s: SimState): void {
   const w = s.systems.warnings;
   w.fwcPhase = computeFwcPhase(s);
-  const items = collectWarnings(s);
-  const key = items.map((i) => `${i.severity}:${i.text}`).join('|');
-  if (key !== w.lastKey) {
-    w.lastKey = key;
-    w.warnAck = false;
-    w.cautAck = false;
-  }
+  const active = collectWarnings(s);
+  // A cleared failure comes back if it disappears then happens again.
+  w.cleared = w.cleared.filter((text) => active.some((i) => i.text === text));
+  // FWC inhibition during the takeoff run / initial climb and the landing.
+  const inhibited = INHIBITED_PHASES.has(w.fwcPhase);
+  const items = active.filter((i) => (!inhibited || i.severity === 'warning') && !w.cleared.includes(i.text));
+  // Only a new failure sounds again: not a clear, a recovery or an affected system.
+  const known = new Set(w.lastKey.split('|'));
+  const fresh = items.filter((i) => !i.primary && !known.has(`${i.severity}:${i.text}`));
+  if (fresh.some((i) => i.severity === 'warning')) w.warnAck = false;
+  if (fresh.some((i) => i.severity === 'caution')) w.cautAck = false;
+  if (fresh.some((i) => i.severity !== 'advisory')) w.ecamStatus = false;
+  w.lastKey = items.map((i) => `${i.severity}:${i.text}`).join('|');
   w.items = items;
   const hasWarning = items.some((i) => i.severity === 'warning');
   const hasCaution = items.some((i) => i.severity === 'caution');
@@ -424,16 +508,34 @@ export function triggerFireTest(s: SimState): void {
   s.systems.warnings.fireTestUntil = s.time + 6;
 }
 
+/**
+ * CLR: removes the first failure, then the affected systems one by one, then
+ * calls STATUS (if it has something to say); the next CLR closes it.
+ */
 export function ecamClear(s: SimState): void {
-  s.systems.warnings.ecamClrUntil = s.time + 60;
-  s.systems.warnings.ecamRecalled = false;
-  mcduMessage(s, 'ECAM CLR — CAUTIONS INHIBITED 60 S');
+  const w = s.systems.warnings;
+  const failure = ecamFailures(s)[0];
+  const affected = affectedSystems(s)[0];
+  if (failure) {
+    w.cleared.push(failure.text);
+  } else if (affected) {
+    w.cleared.push(...w.items.filter((i) => i.primary && i.system === affected).map((i) => i.text));
+  } else {
+    w.ecamStatus = false;
+    return;
+  }
+  updateWarnings(s);
+  if (ecamFailures(s).length || affectedSystems(s).length) return;
+  const { limitations, inop } = statusInfo(s);
+  w.ecamStatus = limitations.length + inop.length > 0;
 }
 
 export function ecamRecall(s: SimState): void {
-  s.systems.warnings.ecamClrUntil = 0;
-  s.systems.warnings.ecamRecalled = true;
-  mcduMessage(s, 'ECAM RCL — WARNINGS RECALLED');
+  const w = s.systems.warnings;
+  const count = w.cleared.length;
+  w.cleared = [];
+  w.ecamStatus = false;
+  mcduMessage(s, count ? 'ECAM RCL — WARNINGS RECALLED' : 'ECAM RCL — NORMAL');
 }
 
 export function emerCanc(s: SimState): void {

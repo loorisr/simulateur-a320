@@ -4,6 +4,7 @@
  */
 
 import type { FailureId, FailureTrigger, SimState } from '../core/bus';
+import { newFireDrill } from '../core/bus';
 import { handleSystemControl, type SystemControl } from '../systems';
 import { vmaxKt } from '../fmgc/performance';
 import { isaAtAltitude } from './atmosphere';
@@ -18,6 +19,9 @@ export const FAILURE_LABELS: Record<FailureId, string> = {
   ENG2_DAMAGE: 'ENG 2 DAMAGE',
   ENG1_FIRE: 'ENG 1 FIRE',
   ENG2_FIRE: 'ENG 2 FIRE',
+  ENG1_FIRE_2: 'ENG 1 FIRE (2 AGENTS)',
+  ENG2_FIRE_2: 'ENG 2 FIRE (2 AGENTS)',
+  APU_FIRE: 'APU FIRE',
   PITOT1: 'PITOT 1 BLOCKED',
   PITOT2: 'PITOT 2 BLOCKED',
   PITOT3: 'PITOT 3 BLOCKED',
@@ -36,16 +40,26 @@ export const FAILURE_LABELS: Record<FailureId, string> = {
   HYD_Y_LEAK: 'HYD YELLOW LEAK',
   IDG1: 'IDG 1 OIL OVHT',
   IDG2: 'IDG 2 OIL OVHT',
+  AC_BUS1: 'AC BUS 1 FAULT',
+  AC_BUS2: 'AC BUS 2 FAULT',
+  BLEED_LEAK_A: 'BLEED LEAK SIDE 1',
+  BLEED_LEAK_B: 'BLEED LEAK SIDE 2',
   ELAC1: 'ELAC 1 FAULT',
   ELAC2: 'ELAC 2 FAULT',
   AVNCS_SMOKE: 'AVIONICS SMOKE',
   CARGO_SMOKE: 'FWD CARGO SMOKE',
+  CARGO_AFT_SMOKE: 'AFT CARGO SMOKE',
   WINDSHEAR: 'MICROBURST AHEAD',
 };
 
 const CONTROL_FAILURES: Partial<Record<FailureId, SystemControl>> = {
   ENG1_FIRE: 'eng1Fire',
   ENG2_FIRE: 'eng2Fire',
+  ENG1_FIRE_2: 'eng1Fire',
+  ENG2_FIRE_2: 'eng2Fire',
+  APU_FIRE: 'apuFire',
+  BLEED_LEAK_A: 'bleedLeakA',
+  BLEED_LEAK_B: 'bleedLeakB',
   HYD_G_LEAK: 'hydLeakGreen',
   HYD_B_LEAK: 'hydLeakBlue',
   HYD_Y_LEAK: 'hydLeakYellow',
@@ -53,6 +67,7 @@ const CONTROL_FAILURES: Partial<Record<FailureId, SystemControl>> = {
   IDG2: 'idg2Fault',
   AVNCS_SMOKE: 'avionicsSmoke',
   CARGO_SMOKE: 'cargoFwdSmoke',
+  CARGO_AFT_SMOKE: 'cargoAftSmoke',
 };
 
 export function logEvent(s: SimState, text: string): void {
@@ -68,9 +83,65 @@ function blockPitot(s: SimState, i: number): void {
   adr.ptFrozenPa = isaAtAltitude(s.altFt).pressurePa + qcFromIas(s.iasKt);
 }
 
+/** Failure present now (highlighted on the station). */
+export function failureActive(s: SimState, id: FailureId): boolean {
+  const { failures: f, hyd, electrical: e, air, fuel, avncs } = s.systems;
+  const drill = f.fireDrill;
+  switch (id) {
+    case 'ENG1_FLAMEOUT':
+    case 'ENG2_FLAMEOUT':
+    case 'ENG1_SEIZURE':
+    case 'ENG2_SEIZURE':
+    case 'ENG1_DAMAGE':
+    case 'ENG2_DAMAGE':
+      return s.engines[Number(id[3]) - 1].failure === id.slice(5);
+    case 'ENG1_FIRE': return f.engineFire[0] && !drill[0].persistent;
+    case 'ENG2_FIRE': return f.engineFire[1] && !drill[1].persistent;
+    case 'ENG1_FIRE_2': return f.engineFire[0] && drill[0].persistent;
+    case 'ENG2_FIRE_2': return f.engineFire[1] && drill[1].persistent;
+    case 'APU_FIRE': return f.apuFire;
+    case 'PITOT1':
+    case 'PITOT2':
+    case 'PITOT3':
+      return s.airData.adr[Number(id[5]) - 1].pitotBlocked;
+    case 'PITOT_ALL': return s.airData.adr[0].pitotBlocked && s.airData.adr[1].pitotBlocked;
+    case 'PROBE_HEAT': return s.airData.adr[0].heatFault && s.airData.adr[1].heatFault;
+    case 'ADR1':
+    case 'ADR2':
+    case 'ADR3':
+      return s.airData.adr[Number(id[3]) - 1].fault;
+    case 'IR1':
+    case 'IR2':
+    case 'IR3':
+      return s.airData.ir[Number(id[2]) - 1].fault;
+    case 'FUEL_LEAK_L': return fuel.leak[0];
+    case 'FUEL_LEAK_R': return fuel.leak[1];
+    case 'HYD_G_LEAK': return hyd.green.leak;
+    case 'HYD_B_LEAK': return hyd.blue.leak;
+    case 'HYD_Y_LEAK': return hyd.yellow.leak;
+    case 'IDG1': return e.idgFault[0];
+    case 'IDG2': return e.idgFault[1];
+    case 'AC_BUS1': return e.busFault[0];
+    case 'AC_BUS2': return e.busFault[1];
+    case 'BLEED_LEAK_A': return air.bleedLeakA;
+    case 'BLEED_LEAK_B': return air.bleedLeakB;
+    case 'ELAC1': return !s.systems.fctl.elac[0];
+    case 'ELAC2': return !s.systems.fctl.elac[1];
+    case 'AVNCS_SMOKE': return avncs.smoke;
+    case 'CARGO_SMOKE': return f.cargoSmokeFwd;
+    case 'CARGO_AFT_SMOKE': return f.cargoSmokeAft;
+    case 'WINDSHEAR': return s.windshear.active;
+  }
+}
+
 export function applyFailure(s: SimState, failure: FailureId): void {
   const control = CONTROL_FAILURES[failure];
-  if (control) handleSystemControl(s, control);
+  // The system controls are toggles: a failure already present stays.
+  if (control && !failureActive(s, failure)) handleSystemControl(s, control);
+  if (failure === 'ENG1_FIRE_2') s.systems.failures.fireDrill[0].persistent = true;
+  if (failure === 'ENG2_FIRE_2') s.systems.failures.fireDrill[1].persistent = true;
+  if (failure === 'AC_BUS1') s.systems.electrical.busFault[0] = true;
+  if (failure === 'AC_BUS2') s.systems.electrical.busFault[1] = true;
   const eng = failure.startsWith('ENG') ? s.engines[Number(failure[3]) - 1] : null;
   if (eng && failure.endsWith('FLAMEOUT')) {
     eng.running = false;
@@ -126,6 +197,18 @@ export function clearFailures(s: SimState): void {
   });
   s.airData.ir.forEach((r) => (r.fault = false));
   s.systems.fuel.leak = [false, false];
+  const { failures: f, hyd, electrical: e, air, avncs } = s.systems;
+  f.engineFire = [false, false];
+  f.apuFire = false;
+  f.fireDrill = [newFireDrill(), newFireDrill(), newFireDrill()];
+  f.cargoSmokeFwd = false;
+  f.cargoSmokeAft = false;
+  for (const c of [hyd.green, hyd.blue, hyd.yellow]) c.leak = false;
+  e.idgFault = [false, false];
+  e.busFault = [false, false];
+  air.bleedLeakA = false;
+  air.bleedLeakB = false;
+  avncs.smoke = false;
   s.windshear.active = false;
   logEvent(s, 'FAILURES CLEARED');
 }

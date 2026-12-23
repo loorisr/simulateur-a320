@@ -7,8 +7,7 @@ export type AirControl =
   | 'pack1'
   | 'pack2'
   | 'packFlow'
-  | 'hotAir1'
-  | 'hotAir2'
+  | 'hotAir'
   | 'xBleed'
   | 'wingAntiIce'
   | 'engAntiIce1'
@@ -40,9 +39,10 @@ export function updateAirSupply(s: SimState): boolean {
   const air = s.systems.air;
   const apuBleed = s.systems.apu.available && s.systems.apu.bleedOn;
   const dcOk = s.systems.electrical.dcBusPowered;
+  const drill = s.systems.failures.fireDrill;
   const starting = s.engines.some((eng) => eng.startValveOpen);
-  air.bleed1Open = air.bleed1 && s.engines[0].running && !apuBleed && !air.bleedLeakA && dcOk;
-  air.bleed2Open = air.bleed2 && s.engines[1].running && !apuBleed && !air.bleedLeakB && dcOk;
+  air.bleed1Open = air.bleed1 && s.engines[0].running && !apuBleed && !air.bleedLeakA && !drill[0].handle && dcOk;
+  air.bleed2Open = air.bleed2 && s.engines[1].running && !apuBleed && !air.bleedLeakB && !drill[1].handle && dcOk;
   air.xBleed =
     air.xBleedSel === 'OPEN' || (air.xBleedSel === 'AUTO' && apuBleed && !air.bleedLeakA && !air.bleedLeakB);
   const side1 = air.bleed1Open || apuBleed;
@@ -64,11 +64,11 @@ export function updateAirSupply(s: SimState): boolean {
     }
   }
 
-  // Pack flow control valves: AC power, air on their side, closed during
-  // engine start.
-  const ac = s.systems.electrical.acBusPowered;
-  air.pack1Open = air.pack1 && ac && side1Fed && !starting;
-  air.pack2Open = air.pack2 && ac && side2 && !starting;
+  // Pack flow control valves: pack 1 on AC BUS 1, pack 2 on AC BUS 2, air on
+  // their side, closed during engine start.
+  const e = s.systems.electrical;
+  air.pack1Open = air.pack1 && e.ac1Powered && side1Fed && !starting;
+  air.pack2Open = air.pack2 && e.ac2Powered && side2 && !starting;
   // A single leak: degraded pressure, duct overheat risk.
   air.ductOverheat = air.bleedLeakA || air.bleedLeakB || air.ductTempC > 85;
   return air.supply;
@@ -97,30 +97,29 @@ export function stepAvionicsVent(s: SimState, dt: number): void {
 
 export function stepAir(s: SimState, dt: number): void {
   const air = s.systems.air;
-  const ac = s.systems.electrical.acBusPowered;
   const supply = updateAirSupply(s);
-  const packs = ac && supply && (air.pack1Open || air.pack2Open);
+  const packs = supply && (air.pack1Open || air.pack2Open);
   const packCount = (air.pack1Open ? 1 : 0) + (air.pack2Open ? 1 : 0);
   const flowTau = air.packFlow === 'HI' ? 12 : air.packFlow === 'LO' ? 40 : 22;
   const tau = packCount === 2 ? flowTau : packCount === 1 ? flowTau * 1.6 : 180;
 
-  const zones: Array<{ key: 'cockpitC' | 'cabinFwdC' | 'cabinAftC'; targetKey: 'targetCockpitC' | 'targetCabinFwdC' | 'targetCabinAftC'; hot: boolean }> = [
-    { key: 'cockpitC', targetKey: 'targetCockpitC', hot: air.hotAir1 },
-    { key: 'cabinFwdC', targetKey: 'targetCabinFwdC', hot: air.hotAir1 || air.hotAir2 },
-    { key: 'cabinAftC', targetKey: 'targetCabinAftC', hot: air.hotAir2 },
-  ];
+  // The packs deliver the coldest demand; the hot air trims each zone up to
+  // its own selection. HOT AIR OFF: every zone gets the pack temperature.
+  const coldest = Math.min(air.targetCockpitC, air.targetCabinFwdC, air.targetCabinAftC);
+  const zones = [
+    { key: 'cockpitC', targetKey: 'targetCockpitC' },
+    { key: 'cabinFwdC', targetKey: 'targetCabinFwdC' },
+    { key: 'cabinAftC', targetKey: 'targetCabinAftC' },
+  ] as const;
 
   for (const zone of zones) {
-    const target = packs
-      ? clamp(air[zone.targetKey] + (zone.hot ? 1.5 : 0), 18, 30)
-      : s.oatC;
+    const target = packs ? (air.hotAir ? air[zone.targetKey] : coldest) : s.oatC;
     air[zone.key] = move(air[zone.key], target, packs ? tau : 240, dt);
   }
 
   const ductTarget = packs
     ? clamp(
         (air.targetCockpitC + air.targetCabinFwdC + air.targetCabinAftC) / 3 +
-          (air.hotAir1 || air.hotAir2 ? 8 : 0) +
           (air.bleedLeakA || air.bleedLeakB ? 25 : 0),
         5,
         95,
@@ -130,12 +129,12 @@ export function stepAir(s: SimState, dt: number): void {
   air.ductOverheat = air.ductOverheat || air.ductTempC > 85;
 
   // Output of each pack: cold if the pack is supplied, otherwise outside
-  // temperature. Hot air slightly raises the output target.
+  // temperature.
   const pack1Target = air.pack1Open
-    ? clamp((air.targetCockpitC + air.targetCabinFwdC) / 2 - 9 + (air.hotAir1 ? 4 : 0), -10, 30)
+    ? clamp((air.targetCockpitC + air.targetCabinFwdC) / 2 - 9, -10, 30)
     : s.oatC;
   const pack2Target = air.pack2Open
-    ? clamp((air.targetCabinFwdC + air.targetCabinAftC) / 2 - 9 + (air.hotAir2 ? 4 : 0), -10, 30)
+    ? clamp((air.targetCabinFwdC + air.targetCabinAftC) / 2 - 9, -10, 30)
     : s.oatC;
   air.pack1OutC = move(air.pack1OutC, pack1Target, 18, dt);
   air.pack2OutC = move(air.pack2OutC, pack2Target, 18, dt);
@@ -153,11 +152,8 @@ export function handleAirControl(s: SimState, control: AirControl): void {
     case 'packFlow':
       air.packFlow = air.packFlow === 'LO' ? 'NORM' : air.packFlow === 'NORM' ? 'HI' : 'LO';
       break;
-    case 'hotAir1':
-      air.hotAir1 = !air.hotAir1;
-      break;
-    case 'hotAir2':
-      air.hotAir2 = !air.hotAir2;
+    case 'hotAir':
+      air.hotAir = !air.hotAir;
       break;
     case 'xBleed':
       air.xBleedSel = air.xBleedSel === 'AUTO' ? 'OPEN' : air.xBleedSel === 'OPEN' ? 'SHUT' : 'AUTO';

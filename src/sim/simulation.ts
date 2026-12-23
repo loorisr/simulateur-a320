@@ -22,7 +22,7 @@ import { stepTraffic } from '../sim/traffic';
 import { stepTaws } from '../sim/taws';
 import { stepLateralGuidance } from '../autoflight/lateralModes';
 import { stepVerticalGuidance } from '../autoflight/verticalModes';
-import { AutothrustController, thrustRatingFromLever } from '../autoflight/autothrust';
+import { AutothrustController, engineN1, thrustRatingFromLever } from '../autoflight/autothrust';
 import {
   armAutoland,
   autolandGroundSteer,
@@ -121,7 +121,7 @@ function updateCallouts(): void {
             ? 'RETARD'
             : String(threshold);
       state.callout = { text, at: state.time, seq: state.callout.seq + 1 };
-      if (threshold === 10) state.throttleLever = 0;
+      if (threshold === 10) state.throttleLevers = [0, 0];
       break;
     }
   }
@@ -294,7 +294,7 @@ function autoTransitions(): void {
       state.ap2 = false;
       state.apStatus = 'OFF';
       state.athr = false;
-      state.throttleLever = 0;
+      state.throttleLevers = [0, 0];
       state.autolandPhase = 'OFF';
       state.autolandWarning = false;
       state.phase = 'DONE';
@@ -326,7 +326,7 @@ function autoTransitions(): void {
       state.ap2 = false;
       state.apStatus = 'OFF';
       state.athr = false;
-      state.throttleLever = 0;
+      state.throttleLevers = [0, 0];
       state.vertMode = null;
       state.vertArmed = null;
       state.latMode = null;
@@ -356,7 +356,7 @@ function autoTransitions(): void {
   ) {
     state.vertMode = state.fcu.alt > state.altFt + 100 ? 'CLB' : 'ALT';
     // Thrust reduction: with the A/THR armed the levers come back to CL.
-    if (state.athr && state.throttleLever > CL_LEVER) state.throttleLever = CL_LEVER;
+    if (state.athr) state.throttleLevers = state.throttleLevers.map((l) => Math.min(l, CL_LEVER)) as [number, number];
     state.latMode = state.fcu.hdgManaged
       ? 'NAV'
       : state.fcu.hdgIsTrk
@@ -435,16 +435,16 @@ function step(dt: number): void {
   stepPitchTrim(state, dt);
   if (state.onGround) state.flareMode = false;
 
-  state.thrustRating = thrustRatingFromLever(state.throttleLever);
+  state.thrustRating = thrustRatingFromLever(Math.max(...state.throttleLevers));
   const athrResult = athr.step(state, state.targetSpeedKt, state.targetIsMach, dt);
   state.athrMode = athrResult.mode;
-  let n1Target = athrResult.n1Target;
+  let n1Targets = state.throttleLevers.map((lever) => engineN1(state, athrResult, lever));
   if (state.systems.fctl.alphaFloor) {
     // A.FLOOR: TOGA thrust whatever the A/THR state.
     state.athrMode = 'A_FLOOR';
-    n1Target = maxN1(state.altFt);
+    n1Targets = n1Targets.map(() => maxN1(state.altFt));
   }
-  stepEngines(state, dt, n1Target);
+  stepEngines(state, dt, n1Targets[0], n1Targets[1]);
 
   systemsAccumulator += dt;
   while (systemsAccumulator >= 0.1) {
@@ -458,7 +458,7 @@ function step(dt: number): void {
     if (state.autolandPhase === 'ROLL_OUT') {
       steerInput = autolandGroundSteer(state);
     }
-    if (state.autobrakeActive && (brakeAxis > 0.1 || state.throttleLever > 0.1)) {
+    if (state.autobrakeActive && (brakeAxis > 0.1 || Math.max(...state.throttleLevers) > 0.1)) {
       state.autobrakeActive = false;
       message('AUTOBRAKE OFF — PILOT ACTION');
     }
@@ -924,7 +924,7 @@ function handleConfig(action: string, autobrake?: import('../core/bus').Autobrak
       s.reverserDeployed = !s.reverserDeployed;
       if (s.reverserDeployed) {
         s.athr = false;
-        s.throttleLever = 0;
+        s.throttleLevers = [0, 0];
         message('REVERSERS DEPLOYED — DECELERATION');
         rejectTakeoff();
       } else {
@@ -1286,6 +1286,8 @@ function handleAp(button: string): void {
         s.fd = true;
         if (s.onGround) message('A/THR ARMED — ACTIVE AFTER TAKEOFF');
         else message('A/THR ENGAGED');
+        // The A/THR is limited by the levers: bring them to CL if both are below.
+        if (!s.onGround && Math.max(...s.throttleLevers) < CL_LEVER) s.throttleLevers = [CL_LEVER, CL_LEVER];
         athr.reset(s.n1);
       } else {
         s.alerts.athrOffAt = s.time;
@@ -1331,7 +1333,7 @@ function handleAp(button: string): void {
           message('ENGINES STOPPED — START PHASE 4');
           break;
         }
-        s.throttleLever = 1;
+        s.throttleLevers = [1, 1];
         s.thrustRating = 'TOGA';
         s.parkingBrake = false;
         // Safety: the reversers are automatically stowed at takeoff.
@@ -1342,7 +1344,7 @@ function handleAp(button: string): void {
       } else {
         disarmAutoland(s);
         s.phase = 'GO_AROUND';
-        s.throttleLever = 1;
+        s.throttleLevers = [1, 1];
         s.thrustRating = 'TOGA';
         // The go-around arms the A/THR: it takes over at the thrust reduction.
         s.athr = true;
@@ -1382,6 +1384,7 @@ function handleCommand(cmd: SimCommand): void {
       if (cmd.action === 'schedule' && cmd.failure) scheduleFailure(state, cmd.failure, cmd.trigger ?? 'NOW', cmd.value ?? 0);
       else if (cmd.action === 'cancel' && cmd.id != null) cancelFailure(state, cmd.id);
       else if (cmd.action === 'clear') clearFailures(state);
+      else if (cmd.action === 'fastAlign') state.instructor.fastAlign = !state.instructor.fastAlign;
       else if (cmd.action === 'icing') state.instructor.forceIcing = !state.instructor.forceIcing;
       else if (cmd.action === 'weather' && cmd.weather) applyInstructorWeather(cmd.weather);
       break;
@@ -1394,11 +1397,15 @@ function handleCommand(cmd: SimCommand): void {
       break;
     case 'throttle': {
       const value = clamp(cmd.value, 0, 1);
-      const delta = Math.abs(value - state.throttleLever);
-      const toIdle = value < 0.1 && state.throttleLever >= 0.1;
-      state.throttleLever = value;
-      state.thrustRating = thrustRatingFromLever(value);
-      if (state.athr && delta > 0.03 && value < 0.95) {
+      const before = Math.max(...state.throttleLevers);
+      const moved = state.throttleLevers.some((l, i) => i !== 1 - (cmd.engine ?? i) && Math.abs(value - l) > 0.03);
+      if (cmd.engine === undefined) state.throttleLevers = [value, value];
+      else state.throttleLevers[cmd.engine] = value;
+      const highest = Math.max(...state.throttleLevers);
+      const toIdle = highest < 0.1 && before >= 0.1;
+      state.thrustRating = thrustRatingFromLever(highest);
+      // One lever alone (engine failure) keeps the A/THR on the other engine.
+      if (state.athr && moved && value < 0.95 && (cmd.engine === undefined || highest < 0.1)) {
         state.athr = false;
         state.alerts.athrOffAt = state.time;
         message('A/THR OFF — LEVERS');

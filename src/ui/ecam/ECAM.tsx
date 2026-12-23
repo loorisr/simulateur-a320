@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { flapLabel, utcClock, type SimState } from '../../core/bus';
 import type { SimCommand } from '../../worker/protocol';
 import { adirsAligning } from '../../systems/adirs';
-import { memoLines, statusInfo } from '../../systems/warnings';
+import { leverN1 } from '../../autoflight/autothrust';
+import { affectedSystems, ecamFailures, memoLines, statusInfo } from '../../systems/warnings';
 import { indicated } from '../../systems/airData';
 import { centerPumpsRunning, fuelLeakDiscrepancyKg } from '../../systems/fuel';
 import { autotrimActive } from '../../sim/pitchTrim';
@@ -30,7 +31,7 @@ const PAGE_LABEL: Record<SdPage, string> = {
 };
 
 /** SD page called by the ECAM for each alert system. */
-const ALERT_PAGE: Record<string, SdPage> = {
+const ALERT_PAGE: Partial<Record<string, SdPage>> = {
   ELEC: 'ELEC',
   HYD: 'HYD',
   PRESS: 'PRESS',
@@ -42,7 +43,18 @@ const ALERT_PAGE: Record<string, SdPage> = {
   APU: 'APU',
   CARGO: 'DOOR',
   DOOR: 'DOOR',
+  WHEEL: 'WHEEL',
+  VENT: 'BLEED',
 };
+
+/** SD page shown without failure for each FWC flight phase. */
+function phasePage(state: SimState): SdPage {
+  const phase = state.systems.warnings.fwcPhase;
+  if (phase === 1 || phase === 10) return 'DOOR';
+  if (phase >= 3 && phase <= 5) return 'ENG';
+  if (phase === 6) return state.gearDown ? 'WHEEL' : 'CRUISE';
+  return 'WHEEL';
+}
 
 function Row({ label, value, tone }: { label: string; value: string; tone?: 'ok' | 'warn' | 'off' }) {
   return (
@@ -123,8 +135,7 @@ function Dial({
 }
 
 export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand) => void }) {
-  const [page, setPage] = useState<SdPage>('ELEC');
-  const autoRef = useRef('');
+  const [page, setPage] = useState<SdPage>('DOOR');
   const e = state.systems.electrical;
   const apu = state.systems.apu;
   const fuel = state.systems.fuel;
@@ -142,24 +153,21 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
     else send(action.command);
   };
 
-  const firstAlert = state.systems.warnings.items.find((i) => i.severity !== 'advisory');
-  const alertPage = firstAlert ? ALERT_PAGE[firstAlert.system] ?? '' : '';
-  useEffect(() => {
-    const auto =
-      alertPage
-        ? alertPage
-        : state.engines.some((eng) => eng.masterOn && !eng.running) || state.systems.engineMode === 'START'
-          ? 'ENG'
-          : apu.starting
-            ? 'APU'
-            : !e.acBusPowered
-              ? 'ELEC'
-              : '';
-    if (auto && auto !== autoRef.current) {
-      autoRef.current = auto;
-      setPage(auto as SdPage);
-    }
-  }, [alertPage, apu.starting, e.acBusPowered, state.engines, state.systems.engineMode]);
+  const failuresShown = ecamFailures(state);
+  const affected = affectedSystems(state);
+  // Page called by the ECAM: current failure, affected system, STATUS, then the flight phase.
+  const autoPage: SdPage =
+    (failuresShown[0] && ALERT_PAGE[failuresShown[0].system]) ??
+    (affected[0] && failuresShown.length === 0 ? ALERT_PAGE[affected[0]] : undefined) ??
+    (state.systems.warnings.ecamStatus
+      ? 'STATUS'
+      : state.systems.engineMode === 'START' && !state.engines.every((eng) => eng.running)
+        ? 'ENG'
+        : apu.starting
+          ? 'APU'
+          : phasePage(state));
+  // A page selected by hand stays until the ECAM calls another one.
+  useEffect(() => setPage(autoPage), [autoPage]);
 
   if (!e.dcBusPowered && !e.dcEssPowered) {
     return (
@@ -176,11 +184,14 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
   else if (apu.available) memos.push({ text: 'APU AVAIL', tone: 'ok' });
   if (apu.fault) memos.push({ text: 'APU FAULT', tone: 'danger' });
   if (apu.bleedOn) memos.push({ text: 'APU BLEED', tone: 'ok' });
-  if (adirsAligning(state)) memos.push({ text: 'ADIRS ALIGN', tone: 'warn' });
+  if (adirsAligning(state)) {
+    const minutes = Math.ceil(Math.max(...state.systems.adirs.map((u) => (u.mode === 'OFF' ? 0 : u.alignRemaining))) / 60);
+    memos.push({ text: `IRS IN ALIGN ${minutes} MN`, tone: 'ok' });
+  }
   if (state.parkingBrake) memos.push({ text: 'PARK BRK', tone: 'warn' });
-  if (state.engines.some((eng) => eng.masterOn && !eng.running)) memos.push({ text: 'ENG START', tone: 'warn' });
-  if (!fuel.pumpLeft) memos.push({ text: 'L TK PUMPS', tone: 'warn' });
-  if (!fuel.pumpRight) memos.push({ text: 'R TK PUMPS', tone: 'warn' });
+  if (state.systems.engineMode === 'START' && state.engines.some((eng) => eng.masterOn && !eng.running)) memos.push({ text: 'ENG START', tone: 'warn' });
+  if (!fuel.pumpLeft.some(Boolean)) memos.push({ text: 'L TK PUMPS', tone: 'warn' });
+  if (!fuel.pumpRight.some(Boolean)) memos.push({ text: 'R TK PUMPS', tone: 'warn' });
   if (state.spoilerArmed) memos.push({ text: 'GND SPLRS ARM', tone: 'ok' });
   if (e.extPwr) memos.push({ text: 'EXT PWR', tone: 'ok' });
   // FWC phase inhibition (cautions masked in phases 4-5 and 7-8).
@@ -199,16 +210,9 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
   if (state.tcasAlert) memos.push({ text: state.tcasAlert, tone: state.tcasRaCmd ? 'danger' : 'warn' });
   if (state.tcasRaCmd) memos.push({ text: state.tcasRaCmd === 'CLIMB' ? 'RA CLIMB' : 'RA DESCEND', tone: 'danger' });
 
-  // Warnings first, then cautions (ECAM priority), with their action lines.
-  const alerts: Array<{ text: string; tone: string; actions: string[] }> = state.systems.warnings.items
-    .filter((item) => item.severity !== 'advisory')
-    .sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'warning' ? -1 : 1))
-    .map((item) => ({
-      text: item.text,
-      tone: item.severity === 'warning' ? 'danger' : 'warn',
-      actions: item.actions ?? [],
-    }));
   const status = statusInfo(state);
+  const statusContent = status.limitations.length + status.inop.length > 0;
+  const pumps = (pb: [boolean, boolean]) => pb.map((on) => (on ? 'ON' : 'OFF')).join('/');
   if (!air.pack1 && !air.pack2) memos.push({ text: 'PACKS OFF', tone: 'warn' });
   if (failures.apuFire) memos.push({ text: 'APU FIRE', tone: 'danger' });
   if (failures.cargoSmokeFwd || failures.cargoSmokeAft) {
@@ -241,8 +245,6 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
   const egtTone = (i: number) =>
     egt(i) > EGT_REDLINE_C ? 'danger' : egt(i) > EGT_AMBER_C && state.thrustRating !== 'TOGA' && state.thrustRating !== 'FLX' ? 'warn' : '';
   const limit = thrustLimit(state);
-  // Same lever -> N1 mapping as the A/THR off law.
-  const leverN1 = idleN1(state.altFt) + Math.min(1, state.throttleLever) * (100 - idleN1(state.altFt));
   // A single green IDLE when both engines are at idle in flight.
   const bothIdle =
     !state.onGround &&
@@ -256,49 +258,11 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
 
   const sd = () => {
     switch (page) {
+      // These synoptics already show every value.
       case 'ELEC':
-        return (
-          <>
-            <Row label="BAT 1" value={`${e.bat1 ? `${Math.round(e.batteryVoltage)} V ${e.bat1Ah.toFixed(1)} Ah` : 'OFF'}`} tone={e.bat1 ? 'ok' : 'off'} />
-            <Row label="BAT 2" value={`${e.bat2 ? `${Math.round(e.batteryVoltage)} V ${e.bat2Ah.toFixed(1)} Ah` : 'OFF'}`} tone={e.bat2 ? 'ok' : 'off'} />
-            <Row label="EXT PWR" value={!e.extPwrAvailable ? 'NA' : e.extPwr ? 'ON' : 'AVAIL'} tone={e.extPwr ? 'ok' : 'off'} />
-            <Row label="GEN 1" value={e.gen1Powered ? 'ONLINE' : e.gen1 ? 'ON' : 'OFF'} tone={e.gen1Powered ? 'ok' : 'off'} />
-            <Row label="GEN 2" value={e.gen2Powered ? 'ONLINE' : e.gen2 ? 'ON' : 'OFF'} tone={e.gen2Powered ? 'ok' : 'off'} />
-            <Row label="APU GEN" value={e.apuGenPowered ? 'ONLINE' : apu.genOn ? 'ON' : 'OFF'} tone={e.apuGenPowered ? 'ok' : 'off'} />
-            <Row label="AC BUS 1 / 2" value={`${e.ac1Powered ? '115 V' : 'OFF'} / ${e.ac2Powered ? '115 V' : 'OFF'}`} tone={e.ac1Powered && e.ac2Powered ? 'ok' : 'warn'} />
-            <Row label="BUS TIE" value={!e.busTie ? 'OFF' : e.busTieClosed ? 'AUTO · CLOSED' : 'AUTO · OPEN'} tone={e.busTie ? 'ok' : 'warn'} />
-            <Row label="DC BUS 1 / 2 / BAT" value={`${e.dc1Powered ? '28 V' : 'OFF'} / ${e.dc2Powered ? '28 V' : 'OFF'} / ${e.dcBatPowered ? '28 V' : 'OFF'}`} tone={e.dc1Powered && e.dc2Powered ? 'ok' : 'warn'} />
-            <Row label="ESS TR" value={e.essTrOn ? 'ON · 28 V' : 'OFF'} tone={e.essTrOn ? 'warn' : 'off'} />
-            <Row label="IDG 1 / 2" value={`${e.idgDisc[0] ? 'DISC' : `${Math.round(e.idgOilC[0])} °C`} / ${e.idgDisc[1] ? 'DISC' : `${Math.round(e.idgOilC[1])} °C`}`} tone={e.idgDisc.some(Boolean) || e.idgOilC.some((t) => t > 185) ? 'warn' : 'ok'} />
-            <Row label="GALY & CAB" value={e.galyShed ? 'SHED' : 'NORMAL'} tone={e.galyShed ? 'warn' : 'ok'} />
-            <Row
-              label="RAT / EMER GEN"
-              value={e.ratDeployed ? (e.ratPowered ? 'DEPLOYED · ONLINE' : 'DEPLOYED') : 'STOWED'}
-              tone={e.ratPowered ? 'ok' : e.ratDeployed ? 'warn' : 'off'}
-            />
-            <Row
-              label="ESS BUSES"
-              value={e.acEssPowered ? (e.dcEssPowered ? '115 V · 28 V' : '115 V · DC OFF') : e.dcEssPowered ? 'DC 28 V' : 'OFF'}
-              tone={e.acEssPowered || e.dcEssPowered ? 'ok' : 'off'}
-            />
-            <Row label="LOAD SHED" value={e.loadShedActive ? 'ACTIVE' : 'NORMAL'} tone={e.loadShedActive ? 'warn' : 'ok'} />
-            <Row label="STAT INV" value={e.staticInverterOn ? 'FEEDING AC ESS' : 'OFF'} tone={e.staticInverterOn ? 'warn' : 'off'} />
-          </>
-        );
+      case 'HYD':
       case 'APU':
-        return (
-          <>
-            <Row label="MASTER" value={apu.masterOn ? 'ON' : 'OFF'} tone={apu.masterOn ? 'ok' : 'off'} />
-            <Row label="APU FIRE" value={failures.apuFire ? 'FIRE' : 'CLEAR'} tone={failures.apuFire ? 'warn' : 'ok'} />
-            <Row label="STATUS" value={apu.available ? 'AVAILABLE' : apu.starting ? 'STARTING' : 'OFF'} tone={apu.available ? 'ok' : apu.starting ? 'warn' : 'off'} />
-            <Row label="N" value={`${Math.round(apu.rpm)} %`} />
-            <Row label="EGT" value={`${Math.round(apu.egtC)} °C`} tone={apu.egtC > 600 ? 'warn' : undefined} />
-            <Row label="FLOW" value={`${Math.round(apu.fuelFlowKgH)} kg/h`} />
-            <Row label="BLEED" value={apu.bleedOn ? 'ON' : 'OFF'} tone={apu.bleedOn ? 'ok' : 'off'} />
-            <Row label="GEN" value={apu.genOn ? 'ON' : 'OFF'} tone={apu.genOn ? 'ok' : 'off'} />
-            <Row label="TIMER" value={`${Math.round(apu.startTimer)} / 50 s`} />
-          </>
-        );
+        return null;
       case 'ENG':
         return (
           <>
@@ -322,18 +286,18 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             <Row label="DUCT" value={`${Math.round(air.ductTempC)} °C`} />
             <Row
               label="PACK 1 VALVE / OUT"
-              value={`${state.systems.electrical.acBusPowered && air.supply && air.pack1 ? 'OPEN' : 'CLOSED'} / ${Math.round(air.pack1OutC)} °C`}
+              value={`${air.pack1Open ? 'OPEN' : 'CLOSED'} / ${Math.round(air.pack1OutC)} °C`}
               tone={air.pack1 ? 'ok' : 'off'}
             />
             <Row
               label="PACK 2 VALVE / OUT"
-              value={`${state.systems.electrical.acBusPowered && air.supply && air.pack2 ? 'OPEN' : 'CLOSED'} / ${Math.round(air.pack2OutC)} °C`}
+              value={`${air.pack2Open ? 'OPEN' : 'CLOSED'} / ${Math.round(air.pack2OutC)} °C`}
               tone={air.pack2 ? 'ok' : 'off'}
             />
             <Row label="COCKPIT" value={`${Math.round(air.cockpitC)} → ${Math.round(air.targetCockpitC)} °C`} tone={Math.abs(air.cockpitC - air.targetCockpitC) < 1 ? 'ok' : 'warn'} />
             <Row label="CABIN FWD" value={`${Math.round(air.cabinFwdC)} → ${Math.round(air.targetCabinFwdC)} °C`} tone={Math.abs(air.cabinFwdC - air.targetCabinFwdC) < 1 ? 'ok' : 'warn'} />
             <Row label="CABIN AFT" value={`${Math.round(air.cabinAftC)} → ${Math.round(air.targetCabinAftC)} °C`} tone={Math.abs(air.cabinAftC - air.targetCabinAftC) < 1 ? 'ok' : 'warn'} />
-            <Row label="HOT AIR 1 / 2" value={`${air.hotAir1 ? 'ON' : 'OFF'} / ${air.hotAir2 ? 'ON' : 'OFF'}`} />
+            <Row label="HOT AIR" value={air.hotAir ? 'ON' : 'OFF'} tone={air.hotAir ? 'ok' : 'warn'} />
           </>
         );
       }
@@ -352,19 +316,6 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             <Row label="OUTFLOW" value={`${Math.round(press.outflow * 100)} %`} />
             <Row label="X BLEED" value={air.xBleed ? 'OPEN' : 'CLOSED'} tone={air.xBleed ? 'ok' : 'off'} />
             <Row label="ALERT" value={press.warning ? 'EXCESS CAB ALT' : 'NORMAL'} tone={press.warning ? 'warn' : 'ok'} />
-          </>
-        );
-      case 'HYD':
-        return (
-          <>
-            <Row label="GREEN" value={`${Math.round(state.systems.hyd.green.pressurePsi)} PSI · ${state.systems.hyd.green.pumpOn ? 'PUMP ON' : 'OFF'}${state.systems.hyd.green.leak ? ' LEAK' : ''} ${Math.round(state.systems.hyd.green.reservoirPct)}%`} tone={state.systems.hyd.green.pressurePsi > 1000 ? 'ok' : 'warn'} />
-            <Row label="BLUE" value={`${Math.round(state.systems.hyd.blue.pressurePsi)} PSI · ${state.systems.hyd.blue.pumpOn ? 'PUMP ON' : 'OFF'}${e.ratPowered ? ' RAT' : ''}${state.systems.hyd.blue.leak ? ' LEAK' : ''}`} tone={state.systems.hyd.blue.pressurePsi > 1000 ? 'ok' : 'warn'} />
-            <Row label="YELLOW" value={`${Math.round(state.systems.hyd.yellow.pressurePsi)} PSI · ${state.systems.hyd.yellow.pumpOn ? 'PUMP ON' : 'OFF'}${state.systems.hyd.yellow.leak ? ' LEAK' : ''} ${Math.round(state.systems.hyd.yellow.reservoirPct)}%`} tone={state.systems.hyd.yellow.pressurePsi > 1000 ? 'ok' : 'warn'} />
-            <Row label="PTU" value={hyd.ptuActive ? 'ACTIVE' : !hyd.ptuOn ? 'OFF' : hyd.ptuInhibited ? 'INHIBITED' : 'AUTO'} tone={hyd.ptuOn ? 'ok' : 'warn'} />
-            <Row label="Y ELEC PUMP / B OVRD" value={`${hyd.yellowElecPump ? 'ON' : 'OFF'} / ${hyd.blueOvrd ? 'ON' : 'OFF'}`} />
-            <Row label="BRAKE MODE" value={hyd.brakeMode} tone={hyd.brakeMode === 'NORM' ? 'ok' : 'warn'} />
-            <Row label="BRAKES" value={`${Math.round(state.systems.hyd.brakePressurePsi)} PSI ACCU ${Math.round(state.systems.hyd.brakeAccuPsi)}`} tone={state.systems.hyd.brakePressurePsi > 500 ? 'ok' : 'warn'} />
-            <Row label="BRAKE TEMP" value={`${Math.round(state.systems.hyd.brakeTempC)} °C`} tone={state.systems.hyd.brakeHot ? 'warn' : 'ok'} />
           </>
         );
       case 'BLEED':
@@ -510,8 +461,8 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             <Row label="FOB" value={`${Math.round(state.fuelKg)} kg`} tone={state.fuelKg < 1500 ? 'warn' : 'ok'} />
             <Row label="USED" value={`${Math.round(state.fuelUsedKg)} kg`} />
             <Row label="FOB + FU / INIT" value={`${Math.round(state.fuelKg + state.fuelUsedKg)} / ${Math.round(fuel.initFobKg)} kg`} tone={fuelLeakDiscrepancyKg(state) > 500 ? 'warn' : 'ok'} />
-            <Row label="CTR TK MODE" value={centerPumpsRunning(state) ? 'AUTO · FEEDING' : fuel.pumpCenter ? 'AUTO · OFF (SLATS)' : 'MAN OFF'} tone={centerPumpsRunning(state) ? 'ok' : 'off'} />
-            <Row label="PUMPS L / R / C" value={`${fuel.pumpLeft ? 'ON' : 'OFF'} / ${fuel.pumpRight ? 'ON' : 'OFF'} / ${fuel.pumpCenter ? 'ON' : 'OFF'}`} />
+            <Row label="CTR TK MODE" value={centerPumpsRunning(state) ? 'AUTO · FEEDING' : fuel.pumpCenter.some(Boolean) ? 'AUTO · OFF (SLATS)' : 'MAN OFF'} tone={centerPumpsRunning(state) ? 'ok' : 'off'} />
+            <Row label="PUMPS L · R · CTR (1/2)" value={`${pumps(fuel.pumpLeft)} · ${pumps(fuel.pumpRight)} · ${pumps(fuel.pumpCenter)}`} />
             <Row label="X FEED" value={fuel.xFeed ? 'OPEN' : 'CLOSED'} tone={fuel.xFeed ? 'ok' : 'off'} />
             <Row label="OUTER XFR L / R" value={`${fuel.outerXfer[0] ? 'OPEN' : 'SHUT'} / ${fuel.outerXfer[1] ? 'OPEN' : 'SHUT'}`} tone={fuel.outerXfer.some(Boolean) ? 'ok' : 'off'} />
             <Row label="PRESS L / R" value={`${fuel.feedPressureLeft ? 'OK' : 'LOW'} / ${fuel.feedPressureRight ? 'OK' : 'LOW'}`} tone={fuel.feedPressureLeft && fuel.feedPressureRight ? 'ok' : 'warn'} />
@@ -530,91 +481,6 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
               <span className="ecam-status-head">INOP SYS</span>
               {status.inop.length === 0 ? <i className="ok">NIL</i> : status.inop.map((l) => <i key={l} className="warn">{l}</i>)}
             </div>
-            {state.systems.adirs.map((u, i) => (
-              <Row
-                key={i}
-                label={`ADIRS ${i + 1}`}
-                value={u.mode === 'OFF' ? 'OFF' : u.aligned ? 'NAV' : `ALIGN ${Math.ceil(u.alignRemaining)} s`}
-                tone={u.aligned ? 'ok' : u.mode === 'OFF' ? 'off' : 'warn'}
-              />
-            ))}
-            <Row
-              label="ELEC"
-              value={
-                e.acBusPowered
-                  ? 'AC 115 V · DC 28 V'
-                  : e.ratPowered
-                    ? 'RAT · AC ESS 115 V'
-                    : e.acEssPowered
-                      ? 'AC ESS 115 V'
-                      : e.dcEssPowered
-                        ? 'DC ESS 28 V'
-                        : 'OFF'
-              }
-              tone={e.acBusPowered || e.ratPowered ? 'ok' : e.acEssPowered || e.dcEssPowered ? 'warn' : 'off'}
-            />
-            <Row
-              label="HYD G / B / Y"
-              value={`${Math.round(state.systems.hyd.green.pressurePsi)} / ${Math.round(state.systems.hyd.blue.pressurePsi)} / ${Math.round(state.systems.hyd.yellow.pressurePsi)} PSI`}
-              tone={state.systems.hyd.green.pressurePsi > 1000 ? 'ok' : 'warn'}
-            />
-            <Row
-              label="AIR"
-              value={air.supply ? `${air.packFlow} · DUCT ${Math.round(air.ductTempC)} °C` : 'NO BLEED'}
-              tone={air.supply ? 'ok' : 'warn'}
-            />
-            <Row
-              label="APU"
-              value={failures.apuFire ? 'FIRE' : apu.available ? 'AVAIL' : apu.starting ? 'START' : apu.fault ? 'FAULT' : 'OFF'}
-              tone={failures.apuFire || apu.fault ? 'warn' : apu.available ? 'ok' : 'off'}
-            />
-            <Row
-              label="DOORS / CARGO"
-              value={Object.values(state.systems.doors).every((v) => !v) ? 'CLOSED' : 'OPEN'}
-              tone={Object.values(state.systems.doors).every((v) => !v) ? 'ok' : 'warn'}
-            />
-            <Row
-              label="ENGINES"
-              value={state.engines.every((eng) => eng.running) ? '2 RUN' : `${state.engines.filter((eng) => eng.running).length} RUN`}
-              tone={state.engines.every((eng) => eng.running) ? 'ok' : 'warn'}
-            />
-            <Row label="PHASE" value={state.phase} />
-            <Row label="AP" value={state.apStatus} />
-            <Row label="FUEL" value={`${Math.round(state.fuelKg)} kg`} />
-            <Row
-              label="ENG FIRE"
-              value={failures.engineFire.some(Boolean) ? `ENG ${failures.engineFire[0] ? '1' : '2'}` : 'CLEAR'}
-              tone={failures.engineFire.some(Boolean) ? 'warn' : 'ok'}
-            />
-            <Row
-              label="CARGO SMOKE"
-              value={
-                failures.cargoSmokeFwd || failures.cargoSmokeAft
-                  ? `${failures.cargoSmokeFwd ? 'FWD' : ''}${failures.cargoSmokeFwd && failures.cargoSmokeAft ? ' + ' : ''}${failures.cargoSmokeAft ? 'AFT' : ''}`
-                  : 'CLEAR'
-              }
-              tone={failures.cargoSmokeFwd || failures.cargoSmokeAft ? 'warn' : 'ok'}
-            />
-            <Row
-              label="HALON"
-              value={
-                failures.cargoDischargeFwd || failures.cargoDischargeAft
-                  ? `${failures.cargoDischargeFwd ? `FWD ${Math.ceil(failures.cargoSuppressTimerFwd)} s` : ''}${failures.cargoDischargeFwd && failures.cargoDischargeAft ? ' · ' : ''}${failures.cargoDischargeAft ? `AFT ${Math.ceil(failures.cargoSuppressTimerAft)} s` : ''}`
-                  : 'OFF'
-              }
-              tone={failures.cargoDischargeFwd || failures.cargoDischargeAft ? 'ok' : 'off'}
-            />
-            <Row
-              label="SLIDES"
-              value={`${emergency.slidesArmed.filter(Boolean).length} ARM / ${emergency.slidesDeployed.filter(Boolean).length} DEP`}
-              tone={emergency.slidesDeployed.some(Boolean) ? 'warn' : 'ok'}
-            />
-            <Row
-              label="EVACUATION"
-              value={emergency.evacuationActive ? 'ACTIVE' : 'OFF'}
-              tone={emergency.evacuationActive ? 'warn' : 'off'}
-            />
-            <Row label="ALERTS" value={`${state.systems.warnings.items.length} ACTIVE`} tone={state.systems.warnings.items.length ? 'warn' : 'ok'} />
           </>
         );
     }
@@ -654,8 +520,8 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
                 tickLabel={(v) => String(v / 10)}
                 red={N1_REDLINE}
                 limit={limit.n1}
-                lever={leverN1}
-                cmd={state.athr ? state.n1Cmd : undefined}
+                lever={leverN1(state, state.throttleLevers[i])}
+                cmd={state.athr && state.throttleLevers[i] > 0.67 ? state.n1Cmd : undefined}
                 text={n1Raw(i).toFixed(1)}
                 tone={n1Raw(i) > N1_REDLINE ? 'danger' : ''}
               />
@@ -692,21 +558,21 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
               ))}
             </span>
           )}
-          {memos.slice(0, 6).map((m) => (
-            <span key={m.text} className={`ecam-memo ${m.tone}`}>{m.text}</span>
-          ))}
-          {alerts.slice(0, 3).map((a, i) => (
-            <span key={a.text} className={`ecam-alert ${a.tone}`}>
-              {a.text}
-              {i === 0 && a.actions.slice(0, 4).map((line) => (
+          {failuresShown.slice(0, 3).map((f, i) => (
+            <span key={f.text} className={`ecam-alert ${f.severity === 'warning' ? 'danger' : 'warn'} ${i === 0 ? 'is-current' : ''}`}>
+              {f.text}
+              {i === 0 && f.actions?.slice(0, 5).map((line) => (
                 <i key={line} className="ecam-action">-{line}</i>
               ))}
             </span>
           ))}
-          {alerts.length > 3 && <span className="ecam-memo off">+{alerts.length - 3} ▼</span>}
-          {memos.length === 0 && alerts.length === 0 && (
-            <span className="ecam-memo ok">NORMAL</span>
-          )}
+          {failuresShown.length > 3 && <span className="ecam-memo off">+{failuresShown.length - 3} ▼</span>}
+          {affected.map((system) => (
+            <span key={system} className="ecam-affected">*{system}</span>
+          ))}
+          {memos.slice(0, failuresShown.length ? 3 : 6).map((m) => (
+            <span key={m.text} className={`ecam-memo ${m.tone}`}>{m.text}</span>
+          ))}
         </div>
 
         <div className="ecam-ewd-foot">
@@ -715,6 +581,7 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
             <i>S F</i>{confLabel}
           </span>
           <span>SPD BRK <b>{state.spoilerArmed ? 'ARM' : `${Math.round(state.spoilers * 100)} %`}</b></span>
+          {statusContent && page !== 'STATUS' && state.engines.some((eng) => eng.running) && <span className="ecam-sts">STS</span>}
         </div>
       </div>
 
@@ -731,8 +598,8 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
         ))}
       </div>
       <div className="ecam-actions">
-        <button type="button" title="Clear ECAM cautions for 60 s" onClick={() => send({ type: 'system', control: 'ecamClr' })}>CLR</button>
-        <button type="button" title="Recall ECAM warnings" onClick={() => send({ type: 'system', control: 'ecamRcl' })}>RCL</button>
+        <button type="button" title="Clear one failure, then the affected systems, then STATUS" onClick={() => send({ type: 'system', control: 'ecamClr' })}>CLR</button>
+        <button type="button" title="Recall the cleared failures" onClick={() => send({ type: 'system', control: 'ecamRcl' })}>RCL</button>
         <button type="button" className={page === 'STATUS' ? 'is-on' : ''} title="Show status page" onClick={() => setPage('STATUS')}>STS</button>
         <button
           type="button"
@@ -755,10 +622,10 @@ export function ECAM({ state, send }: { state: SimState; send: (cmd: SimCommand)
       <div className="ecam-sd">
         <div className="ecam-sd-title">
           SD {PAGE_LABEL[page]}
-          {page !== 'CRUISE' && <span className="ecam-sd-hint">· CLICKABLE</span>}
+          {page !== 'CRUISE' && page !== 'STATUS' && <span className="ecam-sd-hint">· CLICKABLE</span>}
         </div>
         <EcamSynoptic page={page} state={state} onAction={handleSynoptic} />
-        <div className={`ecam-sd-grid ${page === 'STATUS' || page === 'FUEL' || page === 'ENG' || page === 'COND' || page === 'PRESS' || page === 'HYD' || page === 'BLEED' || page === 'DOOR' || page === 'WHEEL' || page === 'FCTL' || page === 'CRUISE' ? 'is-status' : ''}`}>{sd()}</div>
+        <div className="ecam-sd-grid is-status">{sd()}</div>
         {/* SD permanent data: TAT, SAT, UTC, GW. */}
         <div className="ecam-sd-foot">
           <span>TAT <b>{signed(tatC)}</b> °C</span>

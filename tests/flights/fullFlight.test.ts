@@ -39,6 +39,7 @@ describe('full flight LFBO → LFPG', () => {
     expect(state().systems.electrical.acBusPowered).toBe(false);
 
     // Power-up, ADIRS, APU.
+    sys({ type: 'instructor', action: 'fastAlign' });
     sys({ type: 'system', control: 'bat1' });
     sys({ type: 'system', control: 'bat2' });
     sys({ type: 'system', control: 'extPwr' });

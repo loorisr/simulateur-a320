@@ -1,9 +1,10 @@
 import type { SimState } from '../core/bus';
+import type { SimCommand } from '../worker/protocol';
 import { formatFreqMhz } from '../navdata/database';
 import { thsForTakeoff } from '../sim/pitchTrim';
 
 /** Pedestal radio panels and pitch trim, below the MCDU. */
-export function PedestalAux({ state }: { state: SimState }) {
+export function PedestalAux({ state, send }: { state: SimState; send: (cmd: SimCommand) => void }) {
   const units = [
     {
       title: 'RMP 1',
@@ -31,6 +32,16 @@ export function PedestalAux({ state }: { state: SimState }) {
           <div className="aux-sub">ACTIVE · {u.ident}</div>
         </div>
       ))}
+      <div className="aux-unit">
+        <div className="aux-head">
+          <span>SWITCHING</span>
+        </div>
+        {([['attHdgSel', 'ATT HDG'], ['airDataSel', 'AIR DATA']] as const).map(([control, label]) => (
+          <button key={control} type="button" className="aux-switch" onClick={() => send({ type: 'system', control })}>
+            {label} <b>{state.airData[control].replace('_', ' ON ')}</b>
+          </button>
+        ))}
+      </div>
       <div className="aux-unit" title="Pitch trim wheel: [ nose down, ] nose up">
         <div className="aux-head">
           <span>PITCH TRIM</span>

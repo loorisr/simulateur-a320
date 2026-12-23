@@ -13,6 +13,12 @@ export function syncFuelTotals(s: SimState): void {
   s.grossWeightKg = s.zeroFuelKg + s.fuelKg;
 }
 
+/** Pumps 1 are fed by AC BUS 1, pumps 2 by AC BUS 2. */
+export function pumpsRunning(s: SimState, pb: [boolean, boolean]): boolean {
+  const e = s.systems.electrical;
+  return (pb[0] && e.ac1Powered) || (pb[1] && e.ac2Powered);
+}
+
 /**
  * CTR TK MODE AUTO: the center pumps run (and, with their higher pressure,
  * feed the engines first) while the slats are retracted.
@@ -21,7 +27,7 @@ export function syncFuelTotals(s: SimState): void {
  */
 export function centerPumpsRunning(s: SimState): boolean {
   const f = s.systems.fuel;
-  return f.pumpCenter && s.systems.electrical.acBusPowered && f.centerKg > 0 && s.flaps === 0;
+  return pumpsRunning(s, f.pumpCenter) && f.centerKg > 0 && s.flaps === 0;
 }
 
 function take(s: SimState, kg: number, side: 'left' | 'right' | 'apu' | 'both'): number {
@@ -68,18 +74,22 @@ export function consumeFuelFromTanks(
   return take(s, kg, side);
 }
 
+/** LP valve closed by the FIRE P/B: no fuel at all for that engine. */
+function engineIsolated(s: SimState, side: 'left' | 'right'): boolean {
+  return s.systems.failures.fireDrill[side === 'left' ? 0 : 1].handle;
+}
+
 export function feedAvailable(s: SimState, side: 'left' | 'right'): boolean {
   const f = s.systems.fuel;
-  const ac = s.systems.electrical.acBusPowered;
-  if (!ac) return false;
+  if (engineIsolated(s, side)) return false;
   if (side === 'left') {
-    const own = f.pumpLeft && f.innerLeftKg > 0;
-    const cross = f.xFeed && f.pumpRight && f.innerRightKg > 0;
+    const own = pumpsRunning(s, f.pumpLeft) && f.innerLeftKg > 0;
+    const cross = f.xFeed && pumpsRunning(s, f.pumpRight) && f.innerRightKg > 0;
     const center = centerPumpsRunning(s);
     return own || cross || center;
   }
-  const own = f.pumpRight && f.innerRightKg > 0;
-  const cross = f.xFeed && f.pumpLeft && f.innerLeftKg > 0;
+  const own = pumpsRunning(s, f.pumpRight) && f.innerRightKg > 0;
+  const cross = f.xFeed && pumpsRunning(s, f.pumpLeft) && f.innerLeftKg > 0;
   const center = centerPumpsRunning(s);
   return own || cross || center;
 }
@@ -93,14 +103,15 @@ export const OUTER_XFER_KG = 750;
  */
 export function gravityFeed(s: SimState, side: 'left' | 'right'): boolean {
   const f = s.systems.fuel;
-  return (side === 'left' ? f.innerLeftKg : f.innerRightKg) > 0;
+  return !engineIsolated(s, side) && (side === 'left' ? f.innerLeftKg : f.innerRightKg) > 0;
 }
 
 export function stepFuelSystem(s: SimState, dt: number): void {
   const f = s.systems.fuel;
   f.feedPressureLeft = feedAvailable(s, 'left');
   f.feedPressureRight = feedAvailable(s, 'right');
-  f.lowPressure = f.feedPressureLeft === false || f.feedPressureRight === false;
+  f.lowPressure =
+    (!f.feedPressureLeft && !engineIsolated(s, 'left')) || (!f.feedPressureRight && !engineIsolated(s, 'right'));
 
   // Fuel temperature follows the outside air with a long lag (cold soak).
   const tempTarget = Math.min(s.oatC, 15 - Math.max(0, s.altFt - 20000) / 2500);
@@ -161,15 +172,31 @@ export function stepFuelSystem(s: SimState, dt: number): void {
   syncFuelTotals(s);
 }
 
+/** fuelLeft / Right / Center act on both pumps of the tank, fuelL1... on one. */
+export type FuelControl =
+  | 'fuelLeft'
+  | 'fuelRight'
+  | 'fuelCenter'
+  | 'fuelL1'
+  | 'fuelL2'
+  | 'fuelR1'
+  | 'fuelR2'
+  | 'fuelC1'
+  | 'fuelC2'
+  | 'xFeed';
+
 export function toggleFuelControl(
   s: SimState,
-  control: 'fuelLeft' | 'fuelRight' | 'fuelCenter' | 'xFeed',
+  control: FuelControl,
 ): void {
   const f = s.systems.fuel;
-  if (control === 'fuelLeft') f.pumpLeft = !f.pumpLeft;
-  else if (control === 'fuelRight') f.pumpRight = !f.pumpRight;
-  else if (control === 'fuelCenter') f.pumpCenter = !f.pumpCenter;
-  else f.xFeed = !f.xFeed;
+  if (control === 'xFeed') f.xFeed = !f.xFeed;
+  else {
+    const key = control.startsWith('fuelL') ? 'pumpLeft' : control.startsWith('fuelR') ? 'pumpRight' : 'pumpCenter';
+    const pump = Number(control.slice(-1));
+    if (pump) f[key][pump - 1] = !f[key][pump - 1];
+    else f[key] = f[key].some(Boolean) ? [false, false] : [true, true];
+  }
   f.feedPressureLeft = feedAvailable(s, 'left');
   f.feedPressureRight = feedAvailable(s, 'right');
 }

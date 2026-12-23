@@ -15,7 +15,7 @@ export function updateFlightPhase(s: SimState): void {
     case 'PREFLIGHT':
       if (!s.onGround) {
         s.phase = 'CLIMB';
-      } else if (s.throttleLever > 0.5 || s.iasKt > 40) {
+      } else if (Math.max(...s.throttleLevers) > 0.5 || s.iasKt > 40) {
         s.phase = 'TAKEOFF';
       }
       break;

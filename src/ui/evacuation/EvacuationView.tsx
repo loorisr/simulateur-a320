@@ -123,10 +123,10 @@ export function EvacuationView({
               {summary.active
                 ? summary.deployed > 0
                   ? 'Evacuation horn and lights active. Armed doors were opened and slides deployed.'
-                  : 'Horn active. No slide armed: arm the slides in SLIDES/EVAC to deploy the slides.'
+                  : 'Horn active. No slide armed: arm the slides in IOS / GROUND to deploy the slides.'
                 : summary.armed > 0
                   ? 'Slides armed. Command EVAC to open the doors and deploy the slides.'
-                  : 'Arm the slides in SLIDES/EVAC then command EVAC.'}
+                  : 'Arm the slides in IOS / GROUND then command EVAC.'}
             </div>
           </aside>
         </div>

@@ -50,12 +50,6 @@ function SpeedTape({ s }: { s: SimState }) {
       <clipPath id="speedClip">
         <rect x={16} y={72} width={80} height={506} />
       </clipPath>
-      <text x={20} y={50} className="pfd-label">
-        SPD
-      </text>
-      <text x={93} y={50} className="pfd-unit" textAnchor="end">
-        KT
-      </text>
       <g clipPath="url(#speedClip)">
         {ticks.map((v) => {
           const y = yFor(v);
@@ -86,9 +80,6 @@ function SpeedTape({ s }: { s: SimState }) {
         )}
         <g>
           <line x1={17} x2={94} y1={yFor(vls)} y2={yFor(vls)} stroke={C.amber} strokeWidth={1.6} />
-          <text x={22} y={yFor(vls) - 4} className="tape-small" fill={C.amber}>
-            VLS
-          </text>
         </g>
         <g>
           <line x1={17} x2={94} y1={yFor(f)} y2={yFor(f)} stroke={C.green} strokeWidth={1} opacity={0.8} />
@@ -119,9 +110,9 @@ function SpeedTape({ s }: { s: SimState }) {
       <text x={56} y={CY + 8} textAnchor="middle" className="pfd-value" fill={C.white}>
         {Math.round(ias)}
       </text>
-      {s.fcu.spdIsMach && (
-        <text x={56} y={CY + 45} textAnchor="middle" className="tape-small" fill={C.green}>
-          M {s.mach.toFixed(2)}
+      {s.mach > 0.5 && (
+        <text x={56} y={612} textAnchor="middle" className="pfd-info" fill={C.green}>
+          {s.mach.toFixed(2).replace(/^0/, '')}
         </text>
       )}
     </g>
@@ -143,12 +134,6 @@ function AltTape({ s }: { s: SimState }) {
       <clipPath id="altClip">
         <rect x={552} y={72} width={74} height={506} />
       </clipPath>
-      <text x={552} y={50} className="pfd-label">
-        ALT
-      </text>
-      <text x={626} y={50} className="pfd-unit" textAnchor="end">
-        FT
-      </text>
       <g clipPath="url(#altClip)">
         {ticks.map((v) => {
           const y = yFor(v);
@@ -185,7 +170,7 @@ function AltTape({ s }: { s: SimState }) {
       <text x={589} y={602} textAnchor="middle" className="tape-small" fill={C.cyan}>
         {s.baroStd ? 'STD' : `QNH ${s.qnhHpa}`}
       </text>
-      <text x={589} y={620} textAnchor="middle" className="tape-tiny" fill={C.dim}>
+      <text x={589} y={56} textAnchor="middle" className="tape-small" fill={C.cyan}>
         {s.fcu.alt >= 10000
           ? `FL${Math.round(s.fcu.alt / 100)}`
           : `${Math.round(s.fcu.alt)} FT`}
@@ -201,9 +186,6 @@ function Vsi({ s }: { s: SimState }) {
   return (
     <g>
       <rect x={642} y={110} width={66} height={430} rx={6} fill={C.tape} stroke={C.tapeBorder} />
-      <text x={675} y={100} textAnchor="middle" className="pfd-label">
-        V/S
-      </text>
       {ticks.map((t) => {
         const yy = CY - (t / 2200) * 150;
         return (
@@ -288,7 +270,7 @@ function HeadingTape({ s }: { s: SimState }) {
   );
 }
 
-function Horizon({ s }: { s: SimState }) {
+function Horizon({ s, ls }: { s: SimState; ls: boolean }) {
   const pitch = clamp(s.pitchDeg, -45, 45);
   const bank = clamp(s.bankDeg, -75, 75);
   const ladder: number[] = [];
@@ -446,7 +428,7 @@ function Horizon({ s }: { s: SimState }) {
         </g>
 
         {/* Localizer */}
-        <g opacity={s.radio.locValid ? 1 : 0.35}>
+        {ls && <g opacity={s.radio.locValid ? 1 : 0.35}>
           <line x1={CX - 84} x2={CX + 84} y1={CY + 230} y2={CY + 230} stroke={C.white} strokeWidth={1} />
           {[-2, -1, 1, 2].map((d) => (
             <circle key={d} cx={CX + d * 42} cy={CY + 230} r={2.2} fill={C.white} />
@@ -455,10 +437,10 @@ function Horizon({ s }: { s: SimState }) {
             d={`M${CX + clamp(s.radio.locDots, -2, 2) * 42} ${CY + 230} l-8 -6 l0 12 z`}
             fill={C.magenta}
           />
-        </g>
+        </g>}
 
         {/* Glide */}
-        <g opacity={s.radio.gsValid ? 1 : 0.35}>
+        {ls && <g opacity={s.radio.gsValid ? 1 : 0.35}>
           <line x1={516} x2={516} y1={CY - 84} y2={CY + 84} stroke={C.white} strokeWidth={1} />
           {[-2, -1, 1, 2].map((d) => (
             <circle key={d} cx={516} cy={CY + d * 42} r={2.2} fill={C.white} />
@@ -467,27 +449,17 @@ function Horizon({ s }: { s: SimState }) {
             d={`M516 ${CY - clamp(s.radio.gsDots, -2, 2) * 42} l-6 -8 l12 0 z`}
             fill={C.magenta}
           />
-        </g>
+        </g>}
 
-        {/* Wind and ground speed */}
-        <g transform={`translate(${HORIZON.x + 18} ${HORIZON.y + HORIZON.h - 24})`}>
-          <g transform={`rotate(${s.windDirDeg + 180})`}>
-            <line x1={0} y1={-12} x2={0} y2={10} stroke={C.white} strokeWidth={1.6} />
-            <path d="M0 -16 L-4 -8 L4 -8 Z" fill={C.white} />
-          </g>
-          <text x={16} y={4} className="pfd-small" fill={C.white}>
-            {Math.round(s.windDirDeg)}°/{Math.round(s.windKt)}
+        {ls && s.radio.ilsIdent && (
+          <text x={HORIZON.x + 10} y={HORIZON.y + HORIZON.h - 12} className="pfd-small" fill={C.magenta}>
+            {s.radio.ilsIdent} {s.radio.ilsFreq.toFixed(2)}
+            {s.radio.dmeNm != null ? ` ${s.radio.dmeNm.toFixed(1)} NM` : ''}
           </text>
-        </g>
-        <text x={HORIZON.x + HORIZON.w - 16} y={HORIZON.y + HORIZON.h - 22} textAnchor="end" className="pfd-small" fill={C.white}>
-          GS {Math.round(s.gsKt)} · TAS {Math.round(s.tasKt)}
-        </text>
-        <text x={HORIZON.x + 10} y={HORIZON.y + 17} className="pfd-small" fill={C.white}>
-          {s.radio.ilsIdent ? `${s.radio.ilsIdent} · ${s.radio.ilsFreq.toFixed(2)}` : 'ILS ---'}
-        </text>
+        )}
         {s.radioAltFt < 2500 && !s.onGround && (
-          <text x={CX} y={HORIZON.y + HORIZON.h - 24} textAnchor="middle" className="pfd-small" fill={C.white}>
-            RA {Math.round(s.radioAltFt / 10) * 10}
+          <text x={CX} y={HORIZON.y + HORIZON.h - 24} textAnchor="middle" className="pfd-info" fill={s.radioAltFt < 400 ? C.amber : C.green}>
+            {s.radioAltFt < 50 ? Math.round(s.radioAltFt / 5) * 5 : Math.round(s.radioAltFt / 10) * 10}
           </text>
         )}
       </g>
@@ -495,7 +467,7 @@ function Horizon({ s }: { s: SimState }) {
   );
 }
 
-export function PFD({ state: raw, side = 'CAPT' }: { state: SimState; side?: 'CAPT' | 'FO' }) {
+export function PFD({ state: raw, side = 'CAPT', ls = true }: { state: SimState; side?: 'CAPT' | 'FO'; ls?: boolean }) {
   // Each side shows its own ADR / IR (after the AIR DATA / ATT HDG switching).
   const src = sideSources(raw, side);
   const adr = raw.airData.adr[src.adr];
@@ -505,16 +477,10 @@ export function PFD({ state: raw, side = 'CAPT' }: { state: SimState; side?: 'CA
   const ws = raw.windshear.alert;
   return (
     <div className="pfd-wrap">
-      <svg className="pfd-svg" viewBox="0 0 720 780" role="img" aria-label="Primary Flight Display">
-        <rect x={0} y={0} width={720} height={780} rx={14} fill="#05080b" />
-        <text x={22} y={22} className="pfd-top-label">
-          PFD {side === 'CAPT' ? 1 : 2} · ADR {src.adr + 1} · IR {src.ir + 1}
-        </text>
-        <text x={698} y={22} textAnchor="end" className="pfd-top-label">
-          {state.fd ? 'FD' : 'FD OFF'} · {state.apStatus === 'OFF' ? 'AP OFF' : state.apStatus}
-        </text>
+      <svg className="pfd-svg" viewBox="0 36 720 648" role="img" aria-label="Primary Flight Display">
+        <rect x={0} y={36} width={720} height={648} rx={14} fill="#05080b" />
         <SpeedTape s={state} />
-        <Horizon s={state} />
+        <Horizon s={state} ls={ls} />
         <AltTape s={state} />
         <Vsi s={state} />
         <HeadingTape s={state} />
@@ -540,29 +506,6 @@ export function PFD({ state: raw, side = 'CAPT' }: { state: SimState; side?: 'CA
         {raw.flareMode && raw.systems.fctl.law === 'NORMAL' && (
           <text x={CX} y={HORIZON.y + 20} textAnchor="middle" className="pfd-small" fill={C.green}>FLARE</text>
         )}
-        <g>
-          <text x={22} y={704} className="pfd-small" fill={C.dim}>
-            PHASE
-          </text>
-          <text x={22} y={722} className="pfd-info" fill={C.white}>
-            {state.phase}
-          </text>
-          <text x={22} y={748} className="pfd-small" fill={C.dim}>
-            VLS {Math.round(vlsKt(state))} · TGT {state.targetSpeedKt} KT
-          </text>
-          <text x={360} y={704} textAnchor="middle" className="pfd-small" fill={C.dim}>
-            FLAPS {state.flaps} · GEAR {state.gearDown ? 'DOWN' : 'UP'} · SPD BRK {Math.round(state.spoilers * 100)}%
-          </text>
-          <text x={360} y={724} textAnchor="middle" className="pfd-info" fill={state.onGround ? C.green : C.dim}>
-            {state.onGround ? 'WOW · ON GROUND' : `RA ${Math.round(state.radioAltFt)} FT`}
-          </text>
-          <text x={698} y={704} textAnchor="end" className="pfd-small" fill={C.dim}>
-            OAT {Math.round(state.oatC)}°C
-          </text>
-          <text x={698} y={724} textAnchor="end" className="pfd-info" fill={C.white}>
-            M {state.mach.toFixed(2)}
-          </text>
-        </g>
       </svg>
     </div>
   );

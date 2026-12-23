@@ -69,9 +69,16 @@ export function HelpOverlay({ open, onClose }: HelpProps) {
               Type <b>DEL</b> then left LSK to delete a waypoint.
               Type <b>FL180</b>, <b>220</b> or <b>FL180/220</b> then left LSK to set an altitude/speed
               constraint on the waypoint (<b>-</b> clears it).
-              TAKEOFF computes V1/VR/V2 from weight and FLEX; HOLD, SEC, WX (METAR/ATIS + presets)
-              and APPR (ILS minima, missed approach) have their own pages.
+              <b>← →</b> turn the pages of a key, <b>↑ ↓</b> scroll the flight plan: INIT A/B,
+              PERF takeoff (V1/VR/V2), perf and approach, F-PLN then DEP/ARR and HOLD.
+              ATC COMM shows the METAR/ATIS and weather presets.
               DEP/ARR offers SID/STAR transition fixes to insert.
+            </p>
+            <h3>Overhead and ECAM</h3>
+            <p>
+              Dark cockpit: a pushbutton without light is normal; OFF, FAULT or ON show what is not.
+              <b> CLR</b> clears one failure, then each affected system, then the STATUS page; <b>RCL</b> recalls them.
+              Failures, doors, slides and <b>FAST ALIGN</b> are on the instructor station (I).
             </p>
             <h3>Progress file</h3>
             <p>

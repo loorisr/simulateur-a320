@@ -30,21 +30,17 @@ interface McduProps {
   send: (cmd: SimCommand) => void;
 }
 
-const PAGES: Array<{ id: Page; label: string }> = [
-  { id: 'INIT', label: 'INIT' },
-  { id: 'INITB', label: 'INIT B' },
-  { id: 'FPLN', label: 'F-PLN' },
-  { id: 'DIR', label: 'DIR' },
-  { id: 'PERF', label: 'PERF' },
-  { id: 'TAKEOFF', label: 'TAKEOFF' },
-  { id: 'RADNAV', label: 'RAD NAV' },
-  { id: 'APPR', label: 'APPR' },
-  { id: 'PROG', label: 'PROG' },
-  { id: 'FUELPRED', label: 'FUEL PRED' },
-  { id: 'DEPARR', label: 'DEP/ARR' },
-  { id: 'HOLD', label: 'HOLD' },
-  { id: 'SEC', label: 'SEC' },
-  { id: 'WX', label: 'WX' },
+/** Page keys of the keyboard; the slew keys ← → turn the pages of a key. */
+const PAGE_KEYS: Array<{ label: string; pages: Page[] }> = [
+  { label: 'DIR', pages: ['DIR'] },
+  { label: 'PROG', pages: ['PROG'] },
+  { label: 'PERF', pages: ['TAKEOFF', 'PERF', 'APPR'] },
+  { label: 'INIT', pages: ['INIT', 'INITB'] },
+  { label: 'F-PLN', pages: ['FPLN', 'DEPARR', 'HOLD'] },
+  { label: 'RAD NAV', pages: ['RADNAV'] },
+  { label: 'FUEL PRED', pages: ['FUELPRED'] },
+  { label: 'SEC F-PLN', pages: ['SEC'] },
+  { label: 'ATC COMM', pages: ['WX'] },
 ];
 
 interface Cell {
@@ -183,6 +179,21 @@ function McduComponent({ state, send }: McduProps) {
     else if (text === 'DEL') setScratch('');
     else if (text === 'SP') setScratch((s) => `${s} `);
     else setScratch((s) => (s.length < 24 ? s + text : s));
+  };
+
+  const pageKey = PAGE_KEYS.find((k) => k.pages.includes(page))!;
+  const turnPage = (step: number) => {
+    const n = pageKey.pages.length;
+    setPage(pageKey.pages[(pageKey.pages.indexOf(page) + step + n) % n]);
+  };
+  const lastOffset = Math.max(0, state.flightPlan.legs.length - 6);
+  const slew = (rows: number) => {
+    if (page === 'FPLN') setOffset((o) => Math.max(0, Math.min(lastOffset, o + rows)));
+  };
+  const airport = () => {
+    // AIRPORT key: next airport of the flight plan, the destination.
+    setPage('FPLN');
+    setOffset(lastOffset);
   };
 
   const lsk = (fn?: () => void) => () => fn?.();
@@ -948,19 +959,11 @@ function McduComponent({ state, send }: McduProps) {
         <span>MCDU</span>
         <span className="panel-sub">FMS 1</span>
       </div>
-      <div className="mcdu-tabs">
-        {PAGES.map((p) => (
-          <button key={p.id} type="button" className={page === p.id ? 'is-on' : ''} onClick={() => setPage(p.id)}>
-            {p.label}
-          </button>
-        ))}
-      </div>
-
       <div className="mcdu-screen">
         <div className="mcdu-screen-head">
           <span className="mcdu-airline">A320 SIM</span>
           <span className="mcdu-page-title">{title}</span>
-          <span className="mcdu-page-num">1/1</span>
+          <span className="mcdu-page-num">{pageKey.pages.indexOf(page) + 1}/{pageKey.pages.length}{pageKey.pages.length > 1 ? ' ←→' : ''}</span>
         </div>
         <div className="mcdu-lines">
           {pageCells.map((row, rowIndex) => (
@@ -984,14 +987,6 @@ function McduComponent({ state, send }: McduProps) {
             </div>
           ))}
         </div>
-
-        {page === 'FPLN' && (
-          <div className="mcdu-page-nav">
-            <button type="button" onClick={() => setOffset((o) => Math.max(0, o - 6))}>▲</button>
-            <span>{offset + 1}–{Math.min(offset + 6, plan.legs.length)} / {plan.legs.length}</span>
-            <button type="button" onClick={() => setOffset((o) => Math.min(Math.max(0, plan.legs.length - 6), o + 6))}>▼</button>
-          </div>
-        )}
 
         <div className="mcdu-scratch-row">
           <span className="mcdu-scratch-label">SCRATCHPAD</span>
@@ -1030,6 +1025,17 @@ function McduComponent({ state, send }: McduProps) {
         <div className="mcdu-status">{msg || state.mcduMessage || 'READY'}</div>
       </div>
 
+      <div className="mcdu-page-keys">
+        {PAGE_KEYS.map((k) => (
+          <button key={k.label} type="button" onClick={() => setPage(k.pages[0])}>{k.label}</button>
+        ))}
+        <button type="button" onClick={airport}>AIRPORT</button>
+        <button type="button" aria-label="Previous page" onClick={() => turnPage(-1)}>←</button>
+        <button type="button" aria-label="Next page" onClick={() => turnPage(1)}>→</button>
+        <button type="button" aria-label="Scroll up" onClick={() => slew(-1)}>↑</button>
+        <button type="button" aria-label="Scroll down" onClick={() => slew(1)}>↓</button>
+      </div>
+
       <div className="mcdu-keypad">
         {['ABCDEFGHIJKLM', 'NOPQRSTUVWXYZ', '0123456789./'].map((row) => (
           <div className="mcdu-key-row" key={row}>
@@ -1044,8 +1050,6 @@ function McduComponent({ state, send }: McduProps) {
           <button type="button" onClick={() => key('SP')}>SP</button>
           <button type="button" onClick={() => key('CLR')}>CLR</button>
           <button type="button" onClick={() => key('DEL')}>DEL</button>
-          <button type="button" className="mcdu-key-wide" onClick={() => setPage('FPLN')}>F-PLN</button>
-          <button type="button" className="mcdu-key-wide" onClick={() => setPage('INIT')}>INIT</button>
         </div>
       </div>
     </section>

@@ -1,8 +1,9 @@
-/** ADIRS: simplified inertial alignment (30 s). */
+/** ADIRS: inertial alignment, 7 min at rest (30 s with the instructor FAST ALIGN). */
 
 import type { SimState } from '../core/bus';
 
-export const ADIRS_ALIGN_SECONDS = 30;
+export const ADIRS_ALIGN_SECONDS = 420;
+const FAST_ALIGN_FACTOR = 14;
 
 export function toggleAdirsUnit(s: SimState, index: number): void {
   const unit = s.systems.adirs[index];
@@ -27,7 +28,12 @@ export function stepAdirs(s: SimState, dt: number): void {
     }
     if (!unit.aligned) {
       if (!s.systems.electrical.dcBusPowered) continue;
-      unit.alignRemaining = Math.max(0, unit.alignRemaining - dt);
+      // Motion detected on the ground: the alignment starts again.
+      if (s.onGround && s.gsKt > 2) {
+        unit.alignRemaining = ADIRS_ALIGN_SECONDS;
+        continue;
+      }
+      unit.alignRemaining = Math.max(0, unit.alignRemaining - dt * (s.instructor.fastAlign ? FAST_ALIGN_FACTOR : 1));
       if (unit.alignRemaining <= 0) unit.aligned = true;
     }
   }

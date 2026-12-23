@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { FailureId, FailureTrigger, SimState } from '../core/bus';
+import type { SystemControl } from '../systems';
 import type { SimCommand } from '../worker/protocol';
-import { FAILURE_LABELS, debriefCsv } from '../sim/instructor';
+import { FAILURE_LABELS, debriefCsv, failureActive } from '../sim/instructor';
 import { WEATHER_PRESETS, type Weather } from '../sim/weather';
 
 const TURBULENCE_LEVELS: Array<{ label: string; value: number | null }> = [
@@ -12,7 +13,7 @@ const TURBULENCE_LEVELS: Array<{ label: string; value: number | null }> = [
   { label: 'SEVERE', value: 0.85 },
 ];
 
-type Tab = 'FAIL' | 'WX' | 'LOG' | 'DEBRIEF';
+type Tab = 'FAIL' | 'GND' | 'WX' | 'LOG' | 'DEBRIEF';
 
 const TRIGGERS: Array<{ id: FailureTrigger; label: string; unit: string }> = [
   { id: 'NOW', label: 'NOW', unit: '' },
@@ -60,6 +61,8 @@ function FailTab({ state, send }: { state: SimState; send: (cmd: SimCommand) => 
           <button
             key={f}
             type="button"
+            className={failureActive(state, f) ? 'is-on' : ''}
+            aria-pressed={failureActive(state, f)}
             onClick={() => send({ type: 'instructor', action: 'schedule', failure: f, trigger, value })}
           >
             {FAILURE_LABELS[f]}
@@ -97,6 +100,59 @@ function FailTab({ state, send }: { state: SimState; send: (cmd: SimCommand) => 
         ICE {Math.round(state.iceAccretion * 100)} % · TURB {Math.round(state.turbulence * 100)} % ·
         W/S {state.windshear.active ? `${state.windshear.progressNm.toFixed(1)} NM` : 'OFF'}
       </p>
+    </div>
+  );
+}
+
+const DOORS = [
+  ['door1L', 'PAX 1L'],
+  ['door1R', 'PAX 1R'],
+  ['door2L', 'PAX 2L'],
+  ['door2R', 'PAX 2R'],
+  ['cargoFwd', 'CARGO FWD'],
+  ['cargoAft', 'CARGO AFT'],
+] as const;
+
+/** Cabin and ground crew actions, not available from the cockpit. */
+function GroundTab({ state, send }: { state: SimState; send: (cmd: SimCommand) => void }) {
+  const { doors, emergency, press } = state.systems;
+  const doorsAvailable = state.onGround && press.deltaPsi < 0.5;
+  return (
+    <div className="efb-section">
+      <div className="efb-row">
+        <button
+          type="button"
+          className={state.instructor.fastAlign ? 'is-on' : ''}
+          aria-pressed={state.instructor.fastAlign}
+          onClick={() => send({ type: 'instructor', action: 'fastAlign' })}
+        >
+          FAST ALIGN {state.instructor.fastAlign ? 'ON' : 'OFF'}
+        </button>
+        <span className="efb-note">IRS alignment in 30 s instead of 7 min</span>
+      </div>
+      <div className="ios-grid">
+        {DOORS.map(([id, label]) => (
+          <button key={id} type="button" className={doors[id] ? 'is-on' : ''} disabled={!doorsAvailable} onClick={() => send({ type: 'system', control: id })}>
+            {label} {doors[id] ? 'OPEN' : 'CLOSED'}
+          </button>
+        ))}
+        {(['1L', '1R', '2L', '2R'] as const).map((id, i) => {
+          const deployed = emergency.slidesDeployed[i];
+          const armed = emergency.slidesArmed[i];
+          return (
+            <button
+              key={id}
+              type="button"
+              className={armed || deployed ? 'is-on' : ''}
+              disabled={!state.onGround || doors[`door${id}`] || deployed}
+              onClick={() => send({ type: 'system', control: `slide${id}` as SystemControl })}
+            >
+              SLIDE {id} {deployed ? 'DEPLOYED' : armed ? 'ARMED' : 'DISARMED'}
+            </button>
+          );
+        })}
+      </div>
+      <p className="efb-note">Doors: on ground, cabin depressurized only. Opening an armed door deploys its slide.</p>
     </div>
   );
 }
@@ -242,7 +298,7 @@ export function InstructorStation({ state, send, onClose, tutorOn, onTutorToggle
         <header className="efb-head">
           <div>
             <h2>IOS — INSTRUCTOR STATION</h2>
-            <p>Failures, live weather, event log and debrief</p>
+            <p>Failures, doors and slides, live weather, event log and debrief</p>
           </div>
           <button
             type="button"
@@ -255,13 +311,14 @@ export function InstructorStation({ state, send, onClose, tutorOn, onTutorToggle
           <button type="button" className="overhead-close" onClick={onClose}>CLOSE (I)</button>
         </header>
         <div className="efb-tabs">
-          {(['FAIL', 'WX', 'LOG', 'DEBRIEF'] as const).map((t) => (
+          {(['FAIL', 'GND', 'WX', 'LOG', 'DEBRIEF'] as const).map((t) => (
             <button key={t} type="button" className={tab === t ? 'is-on' : ''} onClick={() => setTab(t)}>
-              {t === 'FAIL' ? 'FAILURES' : t === 'WX' ? 'WEATHER' : t}
+              {t === 'FAIL' ? 'FAILURES' : t === 'GND' ? 'GROUND' : t === 'WX' ? 'WEATHER' : t}
             </button>
           ))}
         </div>
         {tab === 'FAIL' && <FailTab state={state} send={send} />}
+        {tab === 'GND' && <GroundTab state={state} send={send} />}
         {/* Remount on any weather change (preset, MCDU) so APPLY never sends stale values. */}
         {tab === 'WX' && <WxTab key={JSON.stringify(state.weather)} state={state} send={send} />}
         {tab === 'LOG' && <LogTab state={state} />}

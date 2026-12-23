@@ -46,7 +46,7 @@ Navigateurs conseillés : Chrome, Firefox ou Edge récents (Web Worker, Web Audi
 | **6. Hydraulique et alertes** | Circuits green/blue/yellow, PTU, freins, feux, feu/fumée, MASTER WARN/CAUT, inventaire d’alertes des systèmes simulés | ✅ |
 | **7. Vol complet** | Scénario LFBO→LFPG, check-list 43 items, vol automatisé froid → arrêt moteurs | ✅ |
 
-Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion froid — parking LFBO** est ajouté : batteries coupées, APU arrêtée, écrans noirs. Ouvrir **OVHD (O)**, mettre BAT 1/2 et EXT PWR sous tension, démarrer l’APU, puis APU GEN ; les ADIRS s’alignent en 30 s.
+Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion froid — parking LFBO** est ajouté : batteries coupées, APU arrêtée, écrans noirs. Ouvrir **OVHD (O)**, mettre BAT 1/2 et EXT PWR sous tension, démarrer l’APU, puis APU GEN ; les ADIRS s’alignent en 7 min (30 s avec **FAST ALIGN**, poste IOS, onglet GROUND).
 
 ---
 
@@ -64,7 +64,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 10. **Deux moteurs** : N1/N2/EGT/débit/poussée indépendants, consommation carburant, masse = ZFW + carburant, panne sèche.
 11. **UI** : MCDU, FCU et barre de commandes mémorisés ; la carte Leaflet est chargée en différé.
 
-**Tests : 199 tests passent**, dont :
+**Tests : 212 tests passent**, dont :
 - **20 ILS sans vent** : toucher entre −60 et −240 ft/min, écart < 5 m, 300–900 m après le seuil, arrêt sur piste.
 - **20 ILS × vent de face 30 kt, travers 20 kt, arrière 10 kt** : mêmes critères.
 - décollage, AP/NAV/ALT, moteurs/carburant, QNH, Mach, CAT 3, relief, vent au sol.
@@ -91,8 +91,8 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 - **Cockpit A320 retravaillé** : glareshield avec FCU/EFIS horizontal et MASTER WARN/CAUT, baies PFD 1 / ND 1 / ECAM / MCDU, piédestal bas, panneaux sérigraphiés et vis.
 - **13 onglets SD** : ENG, BLEED, PRESS, ELEC, HYD, FUEL, APU, COND, DOOR, WHEEL, F/CTL, CRUISE, STATUS. BLEED, WHEEL, F/CTL, CRUISE et DOOR affichent les données simulées.
 - **Inverseurs de poussée** : bouton REV (ou R) au sol, freinage supplémentaire, information sur la page WHEEL.
-- **Portes et cargo** : 4 portes passagers + 2 soutes, commandes overhead, verrouillage en vol, alerte DOOR OPEN, page SD DOOR, **glissières armables/déployables** et commande **EVAC**.
-- **Overhead A320** : panneau bleu-gris (ADIRS, APU/FIRE, ELEC, HYD, FUEL, AIR COND, EXT LT, PRESS/TEMP, DOOR/SIGNS, SLIDES/EVAC), boutons rectangulaires, voyants, sélecteurs rotatifs ADIRS, poignées feu et EVAC rouge.
+- **Portes et cargo** : 4 portes passagers + 2 soutes, commandes au poste instructeur (IOS, onglet GROUND), verrouillage en vol, alerte DOOR OPEN, page SD DOOR, **glissières armables/déployables** et commande **EVAC**.
+- **Overhead A320** : panneau bleu-gris en trois colonnes, boutons à voyants, sélecteurs rotatifs, boutons feu et EVAC sous cache (voir v7).
 - **Synoptiques ECAM** : les 13 pages SD (ENG, BLEED, PRESS, ELEC, HYD, FUEL, APU, COND, DOOR, WHEEL, F/CTL, CRUISE, STATUS) ont un schéma SVG original avec valeurs simulées.
 - **E/WD enrichi** : cadrans ronds N1 (ligne rouge 104 %, repère N1 max ambre, position manette, N1 commandée) et EGT (915/950 °C), N2, débit, limite de poussée en haut à droite (TOGA/FLX/MCT/CLB), état AVAIL/IDLE, REV, flaps/slats, aérofreins, FOB et mémos/alertes. Bas de page SD : TAT, SAT, UTC, GW. Page ENG du SD au format CFM56 (F.USED, huile, vibrations).
 - **Style cockpit** : CSS/SVG uniquement, sans photo ni graphisme Airbus/FlyByWire copié. Les docs FlyByWire servent de référence de disposition et de comportement.
@@ -116,9 +116,9 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 
 ## Feu moteur et fumée cargo
 
-- **Injection** : panneau `SIM FAULTS` de l’overhead (`APU FIRE`, `ENG 1/2 FIRE`, `CARGO FWD/AFT SMOKE`).
-- **Feu moteur** : alerte rouge `ENG 1 FIRE` / `ENG 2 FIRE`, MASTER WARN, badge `FIRE` sur l’E/WD, ligne FEU sur STATUS. La poignée rouge `ENG 1/2 FIRE` décharge l’extincteur et coupe le moteur.
-- **Feu APU** : `APU FIRE`, MASTER WARN, poignée `APU FIRE` qui coupe l’APU et efface l’alerte ; page SD APU et STATUS mises à jour.
+- **Injection** : poste instructeur (I), onglet FAILURES (`APU FIRE`, `ENG 1/2 FIRE`, `ENG 1/2 FIRE (2 AGENTS)`, `CARGO FWD/AFT SMOKE`).
+- **Feu moteur** : alerte rouge `ENG 1 FIRE` / `ENG 2 FIRE`, MASTER WARN, badge `FIRE` sur l’E/WD, ligne FEU sur STATUS. Le bouton `ENG 1/2 FIRE` isole le moteur, puis `AGENT 1` et, si le feu persiste 30 s, `AGENT 2`.
+- **Feu APU** : `APU FIRE`, MASTER WARN, bouton `APU FIRE` qui coupe et isole l’APU, puis `AGENT` qui éteint le feu ; page SD APU et STATUS mises à jour.
 - **Fumée cargo détaillée** : détection `CARGO FWD/AFT SMOKE`, décharge halon, **temporisation de 12 s** pendant laquelle l’alerte reste active, puis extinction automatique et message `FEU ÉTEINT`.
 - Tests : `tests/fireSmoke.test.ts` et `tests/emergency.test.ts` couvrent injection, MASTER WARN, décharge, temporisation, extinction moteur/APU et indépendance des côtés.
 
@@ -128,9 +128,9 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 - **Reliée à la simulation** : armement, ouverture des portes et commande EVAC mettent la vue à jour. Le bouton EVAC de la barre supérieure est toujours actif : il ouvre la vue, puis `COMMANDER EVAC` / `ARRÊTER L’ÉVACUATION` y déclenche la commande.
 - Tests : `tests/evacuationVisuals.test.ts` couvre les quatre portes, l’armement, le déploiement et EVAC.
 
-- **Glissières 1L/1R/2L/2R** : armement/désarmement au sol, refus si la porte est ouverte ou en vol.
+- **Glissières 1L/1R/2L/2R** (IOS, onglet GROUND) : armement/désarmement au sol, refus si la porte est ouverte ou en vol.
 - **Déploiement** : ouvrir une porte dont la glissière est armée déploie la glissière et l’affiche sur SD DOOR/STATUS.
-- **EVAC** : commande rouge dans le panneau `SLIDES/EVAC`, sirène/lumières simulées et ouverture automatique des portes dont la glissière est armée.
+- **EVAC** : commande sous cache sur l’overhead, sirène/lumières simulées et ouverture automatique des portes dont la glissière est armée.
 - Tests : `tests/emergency.test.ts` couvre armement, déploiement, refus en vol/porte ouverte et commande EVAC.
 
 
@@ -145,7 +145,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 - **FUEL** : FUEL LOW, FUEL LO PR, FUEL IMBALANCE.
 - **F/CTL** : STALL, SPEED LOW, AUTOLAND.
 - **DOOR/CARGO** : DOOR OPEN, CARGO FWD/AFT SMOKE, glissières/EVAC.
-- **NAV** : ADIRS ALIGN ; **FIRE** : FIRE TEST.
+- **NAV** : IRS IN ALIGN ; **FIRE** : FIRE TEST.
 - Tests : `tests/alerts.test.ts` couvre chaque famille, le MASTER CAUT/WARN et la résolution des alertes.
 
 ## Électrique secours et RAT
@@ -159,7 +159,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 
 ## Hydraulique, air et moteurs (v3)
 
-- **Fuites hydrauliques** : LEAK G/B/Y depuis l’overhead, quantités réservoirs qui baissent, pressions et alertes associées ; **accumulateur freins** (quelques applications sans pression).
+- **Fuites hydrauliques** : HYD GREEN/BLUE/YELLOW LEAK depuis le poste instructeur, quantités réservoirs qui baissent, pressions et alertes associées ; **accumulateur freins** (quelques applications sans pression).
 - **Bleed/air** : fuites A/B (une fuite = pression dégradée + surchauffe duct, deux = supply perdu), **antigivre voilure + moteurs** avec pénalité carburant (+3 % voilure).
 - **FADEC** : HOT START (EGT), HUNG START (N2 stagnée), limite N1 redline, huile (quantité qui baisse, LO PR, HOT), EGT HIGH, vibration.
 - **Carburant** : température carburant (cold soak en croisière, alerte FUEL TEMP LOW), EFOB calculée.
@@ -203,9 +203,22 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 - **Sauvegardes** : un fichier abîmé est refusé avec un message, et le vol en cours continue.
 - Tests : `tests/flightRealism.test.ts`.
 
+## Réalisme v7 — systèmes par bus, flux ECAM, cockpit sombre
+
+- **Chaque équipement sur son bus** : pack 1, pompe BLUE et pompes carburant 1 sur AC 1 ; pack 2, pompe Y ELEC et pompes 2 sur AC 2. Les six pompes carburant ont chacune leur bouton. Nouvelles pannes AC BUS 1/2.
+- **Flux ECAM** : une panne primaire regroupe ses conséquences, affichées en **systèmes affectés** (`*HYD`, `*AIR`…). `CLR` efface la panne, puis chaque système, puis la page **STATUS** ; `RCL` rappelle les pannes. Les lignes d’action disparaissent une fois faites. La page SD suit la panne, puis la phase de vol.
+- **Deux manettes de poussée** : liées par défaut, séparées avec **SPLIT**. L’A/THR limite chaque moteur à la position de sa manette.
+- **Feu** : `FIRE P/B` (isole carburant, hydraulique, air et générateur), `AGENT 1` après 10 s, `AGENT 2` si le feu persiste 30 s. La panne `FIRE (2 AGENTS)` exige les deux bouteilles.
+- **APU** : volet d’air, montée en régime avec pic d’EGT (50 s), refroidissement de 60 s après usage du bleed.
+- **ADIRS** : alignement en 7 min, recommencé si l’avion bouge. **FAST ALIGN** (IOS, onglet GROUND) le ramène à 30 s.
+- **Cockpit sombre** : un bouton éteint est normal ; seuls OFF, FAULT, ON, AVAIL… s’allument. Overhead en trois colonnes comme l’avion. Pannes, portes et glissières passent au poste instructeur.
+- **Écrans épurés** : PFD sans les textes absents du vrai (phase, VLS, GS/TAS, vent), échelles LOC/G/S avec **LS** seulement ; pages ELEC, HYD et APU sans tableau redondant.
+- **MCDU** : touches de page réelles (DIR, PROG, PERF, INIT, F-PLN, RAD NAV, FUEL PRED, SEC F-PLN, ATC COMM, AIRPORT) ; `← →` tournent les pages, `↑ ↓` font défiler le plan de vol.
+- Tests : `tests/systemsV7.test.ts`, `tests/overheadLights.test.ts`.
+
 ## ECAM procédural et surveillance
 
-- **Touches ECAM** : CLR (inhibe les cautions 60 s), RCL, STS, EMER CANC (coupe l’audio d’urgence), T.O CONFIG (vérifie volets/spoilers/parking brake, résultat affiché).
+- **Touches ECAM** : CLR (une panne à la fois, puis systèmes affectés, puis STATUS), RCL (rappelle les pannes effacées), STS, EMER CANC (coupe l’audio d’urgence), T.O CONFIG (vérifie volets/spoilers/parking brake, résultat affiché).
 - **Limites** : N1 LIM 100.5 %, EGT LIM 950 °C, ILS avec identifiant, **CAT (I/III)** et pente ; mémos T.O INHIBIT / LDG INHIBIT selon la phase.
 - **TAWS** : PULL UP, TERRAIN AHEAD, TOO LOW GEAR, GLIDESLOPE (entraînement, sans base terrain réelle).
 - **TCAS** : 3 intrus déterministes, TA/RA avec ordre CLIMB/DESCEND, alerte ECAM.
@@ -214,7 +227,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 ## EFB et sol
 
 - **EFB** (touche C) : onglet LAND PERF (distance requise vs disponible selon GW, vent, volets et état de piste, avec marge et verdict), WEIGHT & BAL (PAX/cargo, CG et enveloppe), QRH (ENG FIRE, CARGO SMOKE, FUEL IMBALANCE, HYD LO, EMER ELEC, WINDSHEAR avec état live).
-- **Freinage réaliste** : anti-skid débrayable (overhead HYD, alerte ECAM), grip DRY 1 / WET 0,62 / CONTAMINATED 0,38 appliqué aux freins et à l’autobrake ; accumulateur conservé.
+- **Freinage réaliste** : anti-skid débrayable (barre inférieure, alerte ECAM), grip DRY 1 / WET 0,62 / CONTAMINATED 0,38 appliqué aux freins et à l’autobrake ; accumulateur conservé.
 - **Direction au sol** : palonnier (A/D, petit braquage) + **tiller Q/E** (grand braquage, pleine autorité à l’arrêt, évanoui à 60 kt) + frein différentiel (palonnier + freins).
 - **Montée/descente managées contraintes** : palier automatique aux contraintes ALT du point actif (< 25 NM) en CLB comme en DES.
 - **Aural** : cloche feu continue (coupée par EMER CANC), cavalry répétée sur AUTOLAND warning, chime cabine EVAC/caution, C-chord à 1000 ft de l’altitude, TA/RA TCAS.
@@ -237,7 +250,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 
 ## Phase 5 — air conditionné et pressurisation
 
-- **PACK 1/2**, **PACK FLOW** LO/NORM/HI, **HOT AIR 1/2**, **X BLEED** dans l’overhead.
+- **PACK 1/2**, **PACK FLOW** LO/NORM/HI, **HOT AIR**, **X BLEED** dans l’overhead.
 - **Trois zones** cockpit / cabine avant / cabine arrière : cibles réglables 18–30 °C par boutons, température lissée selon packs, débit, hot air et température extérieure.
 - **Sources d’air** : APU BLEED + X BLEED ou moteurs en marche ; sans AC ou sans air, les packs ne régulent plus.
 - **Pressurisation** : mode AUTO/MAN, altitude cabine, delta PSI, vanne de sortie ; cible automatique ≤ 8 000 ft en croisière, alerte au-dessus de 9 550 ft.
@@ -262,13 +275,12 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 - **Scénario avion froid** : batteries off, EXT PWR disponible, moteurs et APU arrêtés, ADIRS off ; PFD/ND/FCU/MCDU et ECAM noirs.
 - **Overhead** (`O`) : panneau data-driven, boutons réellement connectés à la simulation.
   - BAT 1/2, EXT PWR, GEN 1/2, APU MASTER/START/GEN.
-  - ADIRS 1/2/3 (OFF/NAV, alignement 30 s).
-  - Packs, hot air, pressurisation, hydraulique, pompes carburant, feux et portes/cargo.
-  - Les fonctions non simulées sont **grisées N/S**.
-- **Électricité** : AC bus alimenté par EXT PWR, APU GEN ou générateurs moteur ; DC bus par batteries/AC. Les écrans PFD/ND/FCU/MCDU s’éteignent réellement sans AC ; l’ECAM reste disponible sur batteries (DC).
+  - ADIRS 1/2/3 (OFF/NAV, alignement 7 min, 30 s avec FAST ALIGN).
+  - Packs, hot air, pressurisation, hydraulique, pompes carburant, feux.
+- **Électricité** : AC bus alimenté par EXT PWR, APU GEN ou générateurs moteur ; DC bus par batteries/AC. Les écrans s’éteignent selon leur bus (PFD 1 et FCU : AC ESS ; ND 1 et MCDU : AC ESS délesté sur batteries ; côté F/O : AC BUS 2) ; l’ECAM reste disponible sur batteries (DC).
 - **APU** : séquence de démarrage 50 s, N, EGT, débit carburant, générateur, prélèvement d’air (N/S pour l’air), panne si démarrage sans DC/carburant.
 - **ECAM** : E/WD (N1, EGT, débit, FOB, mémos/alarmes) + 13 pages SD ; page automatique sur APU pendant le démarrage.
-- **ADIRS** : alignement simulé, mémo `ADIRS ALIGN` sur l’ECAM.
+- **ADIRS** : alignement simulé, mémo `IRS IN ALIGN n MN` sur l’ECAM.
 
 Le cockpit est fonctionnel : overhead, auvent, PFD/ND, ECAM et piédestal. Le rendu reste construit en CSS/SVG, sans graphismes Airbus propriétaires.
 
@@ -394,7 +406,7 @@ Le moteur de simulation est **indépendant du navigateur** (`src/sim/simulation.
 Limites actuelles :
 - pas de relief hors des aéroports (sol à 0 ft) ni de détection de sortie de piste : se poser en douceur dans un champ n’est pas un accident ;
 - alertes ECAM : inventaire complet pour les systèmes simulés ; lois de vol simplifiées (modèle point-masse piloté en V/S : C*, THS et arrondi approchés, reconfiguration réduite aux cas principaux) ;
-- pages SD complètes visuellement, mais certaines valeurs restent simplifiées (synoptiques non interactifs) ;
+- pages SD complètes visuellement, mais certaines valeurs restent simplifiées ;
 - page DOOR et glissières/EVAC simulées avec **vue d’évacuation animée 2D** ; pas de rendu 3D des toboggans ;
 - cockpit en CSS/SVG : disposition et synoptiques améliorés, sans rendu 3D ni photos propriétaires ;
 - électrique : AC/DC 1-2, bus tie, TR, ESS TR, IDG et délestage simulés ; pas de panne TR individuelle ni de commutation ADIRS/AC ESS FEED ;

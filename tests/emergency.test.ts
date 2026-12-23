@@ -7,7 +7,7 @@ import {
 } from '../src/sim/simulation';
 
 describe('APU fire', () => {
-  it('triggers APU FIRE then the handle shuts down the APU', () => {
+  it('triggers APU FIRE then the FIRE P/B stops the APU and the agent puts it out', () => {
     resetSimulation('cold');
     applySimCommand({ type: 'system', control: 'bat1' });
     applySimCommand({ type: 'system', control: 'extPwr' });
@@ -26,11 +26,15 @@ describe('APU fire', () => {
     applySimCommand({ type: 'system', control: 'apuFireHandle' });
     runSimulation(0.5);
     s = getSimulationState();
+    expect(s.systems.failures.apuFire).toBe(true);
+    applySimCommand({ type: 'system', control: 'apuAgent' });
+    runSimulation(6);
+    s = getSimulationState();
     expect(s.systems.failures.apuFire).toBe(false);
     expect(s.systems.apu.available).toBe(false);
     expect(s.systems.apu.masterOn).toBe(false);
     expect(s.systems.warnings.items.some((i) => i.text === 'APU FIRE')).toBe(false);
-    expect(s.mcduMessage).toContain('EXTINGUISHER DISCHARGED');
+    expect(s.mcduMessage).toContain('FIRE EXTINGUISHED');
   });
 });
 

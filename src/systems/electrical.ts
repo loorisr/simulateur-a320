@@ -35,8 +35,10 @@ export function updateElectrical(s: SimState, dt = 0.1): void {
   const e = s.systems.electrical;
   const apu = s.systems.apu;
   const apuGenPowered = apu.genOn && apu.available;
-  const gen1Powered = e.gen1 && s.engines[0].running && !e.idgDisc[0];
-  const gen2Powered = e.gen2 && s.engines[1].running && !e.idgDisc[1];
+  // The FIRE P/B also deactivates the generator of its engine.
+  const drill = s.systems.failures.fireDrill;
+  const gen1Powered = e.gen1 && s.engines[0].running && !e.idgDisc[0] && !drill[0].handle;
+  const gen2Powered = e.gen2 && s.engines[1].running && !e.idgDisc[1] && !drill[1].handle;
   e.apuGenPowered = apuGenPowered;
   e.gen1Powered = gen1Powered;
   e.gen2Powered = gen2Powered;
@@ -44,8 +46,8 @@ export function updateElectrical(s: SimState, dt = 0.1): void {
   // Each side takes its own generator first; otherwise EXT PWR, APU GEN or the
   // opposite generator through the bus tie contactors (BUS TIE AUTO).
   const external = e.extPwr || apuGenPowered;
-  const ac1 = gen1Powered || (e.busTie && (external || gen2Powered));
-  const ac2 = gen2Powered || (e.busTie && (external || gen1Powered));
+  const ac1 = !e.busFault[0] && (gen1Powered || (e.busTie && (external || gen2Powered)));
+  const ac2 = !e.busFault[1] && (gen2Powered || (e.busTie && (external || gen1Powered)));
   e.ac1Powered = ac1;
   e.ac2Powered = ac2;
   e.busTieClosed = e.busTie && (gen1Powered !== gen2Powered || (!gen1Powered && !gen2Powered && external));

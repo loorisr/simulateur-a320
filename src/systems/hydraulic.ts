@@ -31,15 +31,16 @@ function hasFluid(c: HydraulicCircuit): boolean {
 export function updateHydraulics(s: SimState, dt = 0.1): void {
   const h = s.systems.hyd;
   const e = s.systems.electrical;
+  const drill = s.systems.failures.fireDrill;
   const eng1 = s.engines[0].running;
   const eng2 = s.engines[1].running;
   const anyEngine = eng1 || eng2;
 
   // Main pumps (engine-driven or electric) and their power sources.
-  h.green.pumpRunning = h.green.pumpOn && eng1;
+  h.green.pumpRunning = h.green.pumpOn && eng1 && !drill[0].handle;
   const blueElec = h.blue.pumpOn && e.ac1Powered && (anyEngine || h.blueOvrd);
   h.blue.pumpRunning = blueElec;
-  h.yellow.pumpRunning = h.yellow.pumpOn && eng2;
+  h.yellow.pumpRunning = h.yellow.pumpOn && eng2 && !drill[1].handle;
   const yellowElec = h.yellowElecPump && e.ac2Powered;
   const rat = e.ratPowered;
 

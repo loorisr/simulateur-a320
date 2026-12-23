@@ -1,4 +1,4 @@
-import { memo, useRef } from 'react';
+import { memo, useRef, useState } from 'react';
 import type { SimState } from '../core/bus';
 import { flapLabel } from '../core/bus';
 import type { SimCommand } from '../worker/protocol';
@@ -65,6 +65,8 @@ function StickPad({ send, stick }: { send: (cmd: SimCommand) => void; stick: Sim
 
 function BottomBarComponent({ state, send, onHelp }: BottomBarProps) {
   const brakeHeld = useRef(false);
+  // Levers move together unless split (single engine handling).
+  const [split, setSplit] = useState(false);
   const setBrake = (value: number) => {
     brakeHeld.current = value > 0;
     send({ type: 'brake', value });
@@ -83,25 +85,33 @@ function BottomBarComponent({ state, send, onHelp }: BottomBarProps) {
         <div className="control-head">
           <span className="control-title">THROTTLE</span>
           <span className="control-readout">
-            N1 {Math.round(state.n1)}% · {state.thrustRating}
+            N1 {Math.round(state.engines[0].n1)} / {Math.round(state.engines[1].n1)}% · {state.thrustRating}
           </span>
+          <button type="button" className={`lever-split ${split ? 'is-on' : ''}`} aria-pressed={split} onClick={() => setSplit((v) => !v)} title="Move each thrust lever separately">
+            SPLIT
+          </button>
         </div>
-        <input
-          className="throttle-slider"
-          type="range"
-          min={0}
-          max={100}
-          step={1}
-          value={Math.round(state.throttleLever * 100)}
-          onChange={(e) => send({ type: 'throttle', value: Number(e.target.value) / 100 })}
-          aria-label="Thrust levers"
-        />
+        {([0, 1] as const).map((i) => (
+          <label className="lever-row" key={i}>
+            {i + 1}
+            <input
+              className="throttle-slider"
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={Math.round(state.throttleLevers[i] * 100)}
+              onChange={(e) => send({ type: 'throttle', value: Number(e.target.value) / 100, engine: split ? i : undefined })}
+              aria-label={`Thrust lever ${i + 1}`}
+            />
+          </label>
+        ))}
         <div className="detent-row">
           {throttleDetents.map((d) => (
             <button
               key={d.label}
               type="button"
-              className={Math.abs(state.throttleLever - d.value) < 0.03 ? 'is-on' : ''}
+              className={state.throttleLevers.every((l) => Math.abs(l - d.value) < 0.03) ? 'is-on' : ''}
               onClick={() => send({ type: 'throttle', value: d.value })}
             >
               {d.label}
@@ -177,6 +187,20 @@ function BottomBarComponent({ state, send, onHelp }: BottomBarProps) {
             </button>
           ))}
           {state.autobrakeActive && <span className="autobrake-active">ACTIVE</span>}
+          <button
+            type="button"
+            className={state.systems.hyd.brakeFans ? 'is-on' : ''}
+            onClick={() => send({ type: 'system', control: 'brakeFans' })}
+          >
+            BRK FAN{state.systems.hyd.brakeHot ? ' HOT' : ''}
+          </button>
+          <button
+            type="button"
+            className={state.systems.hyd.antiSkid ? '' : 'is-off'}
+            onClick={() => send({ type: 'system', control: 'antiSkid' })}
+          >
+            A/SKID {state.systems.hyd.antiSkid ? 'ON' : 'OFF'}
+          </button>
         </div>
       </div>
 
@@ -223,11 +247,14 @@ function BottomBarComponent({ state, send, onHelp }: BottomBarProps) {
 
 const bottomSignature = (s: SimState): string =>
   [
-    s.n1.toFixed(0),
+    ...s.engines.map((e) => e.n1.toFixed(0)),
+    s.systems.hyd.brakeFans,
+    s.systems.hyd.brakeHot,
+    s.systems.hyd.antiSkid,
     s.stick.pitch.toFixed(2),
     s.stick.roll.toFixed(2),
     s.n1Cmd.toFixed(0),
-    s.throttleLever.toFixed(2),
+    ...s.throttleLevers.map((l) => l.toFixed(2)),
     s.thrustRating,
     s.flaps,
     s.gearDown,

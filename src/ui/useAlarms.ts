@@ -3,12 +3,15 @@ import type { SimState } from '../core/bus';
 
 /** Synthesized alarms (no external audio). */
 
-/** Continuous fire bell while a fire/smoke is active and not EMER CANC. */
+/** Continuous fire bell until the FIRE P/B is pushed, the MASTER WARN acknowledged or EMER CANC. */
 export function shouldFireBell(s: SimState): boolean {
   const f = s.systems.failures;
   const active =
-    f.engineFire.some(Boolean) || f.apuFire || f.cargoSmokeFwd || f.cargoSmokeAft;
-  return active && !s.systems.warnings.emerCancActive;
+    f.engineFire.some((fire, i) => fire && !f.fireDrill[i].handle) ||
+    (f.apuFire && !f.fireDrill[2].handle) ||
+    f.cargoSmokeFwd ||
+    f.cargoSmokeAft;
+  return active && !s.systems.warnings.emerCancActive && !s.systems.warnings.warnAck;
 }
 
 export type AlarmSound =

@@ -6,6 +6,7 @@ import { norm360, roundTo } from '../core/units';
 import { createFlightPlan } from '../fmgc/flightPlan';
 import { iasToTas, machFromTas, tasFromMach, tasToIas } from '../sim/atmosphere';
 import { createEngineState } from '../sim/engines';
+import { ADIRS_ALIGN_SECONDS } from '../systems/adirs';
 import { setFuelTotal } from '../systems/fuel';
 import {
   findIls,
@@ -121,7 +122,7 @@ function setupTakeoff(s: SimState): void {
   s.spoilerArmed = false;
   s.parkingBrake = true;
   s.brake = 0;
-  s.throttleLever = 0;
+  s.throttleLevers = [0, 0];
   s.thrustRating = 'IDLE';
   s.fd = true;
   s.ap1 = false;
@@ -175,7 +176,7 @@ function setupCruise(s: SimState): void {
   s.spoilers = 0;
   s.parkingBrake = false;
   s.brake = 0;
-  s.throttleLever = 0.72;
+  s.throttleLevers = [0.72, 0.72];
   s.thrustRating = 'CL';
   s.fd = true;
   s.ap1 = true;
@@ -260,7 +261,7 @@ export function applyApproachSetup(
   s.parkingBrake = false;
   s.brake = 0;
   s.spoilerArmed = true;
-  s.throttleLever = 0.72;
+  s.throttleLevers = [0.72, 0.72];
   s.thrustRating = 'CL';
   s.fd = true;
   s.ap1 = true;
@@ -339,7 +340,7 @@ function setupColdAndDark(s: SimState): void {
   s.n1 = 0;
   s.n1Cmd = 0;
   s.thrustLb = 0;
-  s.throttleLever = 0;
+  s.throttleLevers = [0, 0];
   s.thrustRating = 'IDLE';
   s.parkingBrake = true;
   s.flaps = 0;
@@ -393,6 +394,7 @@ function setupColdAndDark(s: SimState): void {
     idgDisc: [false, false],
     idgFault: [false, false],
     idgOilC: [15, 15],
+    busFault: [false, false],
   };
   s.systems.apu = {
     masterOn: false,
@@ -400,6 +402,8 @@ function setupColdAndDark(s: SimState): void {
     running: false,
     available: false,
     startTimer: 0,
+    flap: 0,
+    coolTimer: 0,
     rpm: 0,
     egtC: 15,
     bleedOn: false,
@@ -437,14 +441,14 @@ function setupColdAndDark(s: SimState): void {
   s.systems.warnings.warnAck = false;
   s.systems.warnings.cautAck = false;
   s.systems.warnings.lastKey = '';
-  s.systems.warnings.ecamClrUntil = 0;
-  s.systems.warnings.ecamRecalled = false;
+  s.systems.warnings.cleared = [];
+  s.systems.warnings.ecamStatus = false;
   s.systems.warnings.emerCancActive = false;
   s.systems.warnings.toConfigOk = null;
   s.systems.warnings.toConfigMsg = '';
-  s.systems.fuel.pumpLeft = false;
-  s.systems.fuel.pumpRight = false;
-  s.systems.fuel.pumpCenter = false;
+  s.systems.fuel.pumpLeft = [false, false];
+  s.systems.fuel.pumpRight = [false, false];
+  s.systems.fuel.pumpCenter = [false, false];
   s.systems.fuel.xFeed = false;
   s.systems.engineMode = 'NORM';
   s.systems.fuel.feedPressureLeft = false;
@@ -472,15 +476,15 @@ function setupColdAndDark(s: SimState): void {
   s.efobKg = 6500;
   s.efobTimeMin = 0;
   s.systems.adirs = [
-    { mode: 'OFF', aligned: false, alignRemaining: 30 },
-    { mode: 'OFF', aligned: false, alignRemaining: 30 },
-    { mode: 'OFF', aligned: false, alignRemaining: 30 },
+    { mode: 'OFF', aligned: false, alignRemaining: ADIRS_ALIGN_SECONDS },
+    { mode: 'OFF', aligned: false, alignRemaining: ADIRS_ALIGN_SECONDS },
+    { mode: 'OFF', aligned: false, alignRemaining: ADIRS_ALIGN_SECONDS },
   ];
   s.qnhHpa = 1013;
   s.baroStd = false;
   s.alerts.message = null;
   s.alerts.messageAt = 0;
-  s.mcduMessage = 'COLD AIRCRAFT — OPEN THE OVERHEAD (O)';
+  s.mcduMessage = 'COLD AIRCRAFT — OVERHEAD (O) · FAST ALIGN IN IOS (I)';
   s.mcduMessageAt = s.startedAt;
 }
 

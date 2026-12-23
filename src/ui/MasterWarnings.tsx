@@ -23,19 +23,12 @@ export function MasterWarnings({ state, send }: { state: SimState; send: (cmd: S
         MASTER CAUT
       </button>
       <div className="master-alerts">
-        {powered ? (
-          w.items.length > 0 ? (
-            w.items.slice(0, 4).map((item) => (
-              <span key={`${item.system}-${item.text}`} className={`master-alert ${item.severity}`}>
-                {item.system} · {item.text}
-              </span>
-            ))
-          ) : (
-            <span className="master-normal">SYSTEMS NORMAL</span>
-          )
-        ) : (
-          <span className="master-normal">ANNUNCIATORS UNPOWERED</span>
-        )}
+        {powered &&
+          w.items.filter((i) => !i.primary).slice(0, 4).map((item) => (
+            <span key={`${item.system}-${item.text}`} className={`master-alert ${item.severity}`}>
+              {item.system} · {item.text}
+            </span>
+          ))}
       </div>
     </div>
   );

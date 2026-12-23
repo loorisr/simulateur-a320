@@ -267,7 +267,7 @@ export default function App() {
     const throttleStep = (delta: number) => {
       const s = stateRef.current;
       if (!s) return;
-      const next = Math.max(0, Math.min(1, Math.round((s.throttleLever + delta) * 100) / 100));
+      const next = Math.max(0, Math.min(1, Math.round((Math.max(...s.throttleLevers) + delta) * 100) / 100));
       send({ type: 'throttle', value: next });
     };
 
@@ -458,7 +458,11 @@ export default function App() {
     );
   }
 
-  const acPower = state.systems.electrical.acBusPowered || state.systems.electrical.acEssPowered;
+  // CAPT displays on AC ESS (ND 1 and MCDU 1 shed on batteries), F/O on AC BUS 2.
+  const elec = state.systems.electrical;
+  const acEss = elec.acEssPowered;
+  const pfdPower = side === 'CAPT' ? acEss : elec.ac2Powered;
+  const ndPower = side === 'CAPT' ? acEss && !elec.staticInverterOn : elec.ac2Powered;
 
   const selectScenario = (scenarioId: string) => {
     send({ type: 'sim', action: 'reset', scenarioId });
@@ -641,7 +645,7 @@ export default function App() {
 
           <div className="glareshield-center">
             <span className="glareshield-engraving">GLARESHIELD · FCU / EFIS</span>
-            <ScreenPower on={acPower} label="FCU — AC BUS OFF">
+            <ScreenPower on={acEss} label="FCU — NO POWER">
               <FCU
                 state={state}
                 send={send}
@@ -675,10 +679,10 @@ export default function App() {
               <span>PFD {side === 'CAPT' ? 1 : 2}</span>
               <small>{side === 'CAPT' ? 'CAPT' : 'F/O'}</small>
             </div>
-            <ScreenPower on={acPower} label="AC BUS OFF">
+            <ScreenPower on={pfdPower} label={side === 'CAPT' ? 'AC ESS OFF' : 'AC BUS 2 OFF'}>
               <FMA state={state} />
               <Warnings state={state} />
-              <PFD state={state} side={side} />
+              <PFD state={state} side={side} ls={lsVisible} />
             </ScreenPower>
             <Isis state={state} />
           </section>
@@ -688,7 +692,7 @@ export default function App() {
               <span>ND {side === 'CAPT' ? 1 : 2}</span>
               <small>{side === 'CAPT' ? 'CAPT' : 'F/O'} · {ndMode} {ndRange}</small>
             </div>
-            <ScreenPower on={acPower} label="ND — AC BUS OFF">
+            <ScreenPower on={ndPower} label={side === 'CAPT' ? 'ND 1 — AC ESS SHED' : 'ND 2 — AC BUS 2 OFF'}>
               <ND state={state} mode={ndMode} rangeNm={ndRange} lsVisible={lsVisible} />
             </ScreenPower>
             <div className="map-tools">
@@ -735,10 +739,10 @@ export default function App() {
                   <span>MCDU</span>
                   <small>FMS 1</small>
                 </div>
-                <ScreenPower on={acPower} label="MCDU — AC BUS OFF">
+                <ScreenPower on={acEss && !elec.staticInverterOn} label="MCDU 1 — AC ESS SHED">
                   <MCDU state={state} send={send} />
                 </ScreenPower>
-                <PedestalAux state={state} />
+                <PedestalAux state={state} send={send} />
               </>
             )}
           </aside>

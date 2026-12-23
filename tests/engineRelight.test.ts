@@ -34,12 +34,12 @@ describe('in-flight engine relight', () => {
 
     s.systems.apu.available = false;
     s.systems.apu.bleedOn = false;
-    s.systems.fuel.pumpLeft = false;
-    s.systems.fuel.pumpCenter = false;
+    s.systems.fuel.pumpLeft = [false, false];
+    s.systems.fuel.pumpCenter = [false, false];
     s.systems.fuel.xFeed = false;
     expect(engineStartReadiness(s, 0)).toBe('NO_FEED');
 
-    s.systems.fuel.pumpLeft = true;
+    s.systems.fuel.pumpLeft = [true, true];
     s.fuelKg = 0;
     expect(engineStartReadiness(s, 0)).toBe('NO_FUEL');
   });

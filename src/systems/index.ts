@@ -7,7 +7,7 @@ import { handleFctlControl, updateFlightControls, type FctlControl } from './fli
 import { handleAirDataControl, stepAirData, type AirDataControl } from './airData';
 import { stepApu, startApu, toggleApuBleed, toggleApuGenerator, toggleApuMaster } from './apu';
 import { stepAdirs, toggleAdirsUnit } from './adirs';
-import { stepFuelSystem, toggleFuelControl } from './fuel';
+import { stepFuelSystem, toggleFuelControl, type FuelControl } from './fuel';
 import { handleAirControl, stepAir, stepAvionicsVent, type AirControl } from './air';
 import { handlePressControl, stepPressurization, type PressControl } from './pressurization';
 import { handleHydraulicControl, stepHydraulic, type HydraulicControl } from './hydraulic';
@@ -21,9 +21,10 @@ import {
   type EmergencyControl,
 } from './doors';
 import {
+  APU_LOOP,
+  dischargeAgent,
   dischargeCargo,
-  pullApuFireHandle,
-  pullEngineFireHandle,
+  pushFireButton,
   stepFailures,
   toggleApuFire,
   toggleCargoSmoke,
@@ -46,10 +47,7 @@ export type SystemControl =
   | 'adirs1'
   | 'adirs2'
   | 'adirs3'
-  | 'fuelLeft'
-  | 'fuelRight'
-  | 'fuelCenter'
-  | 'xFeed'
+  | FuelControl
   | 'engMode'
   | 'engMaster1'
   | 'engMaster2'
@@ -70,7 +68,7 @@ export type SystemControl =
   | 'toConfig';
 
 const AIR_CONTROLS = new Set<string>([
-  'pack1', 'pack2', 'packFlow', 'hotAir1', 'hotAir2', 'xBleed', 'wingAntiIce', 'engAntiIce1', 'engAntiIce2',
+  'pack1', 'pack2', 'packFlow', 'hotAir', 'xBleed', 'wingAntiIce', 'engAntiIce1', 'engAntiIce2',
   'bleedLeakA', 'bleedLeakB', 'tempCockpitUp', 'tempCockpitDown', 'tempFwdUp', 'tempFwdDown', 'tempAftUp',
   'tempAftDown', 'bleed1', 'bleed2', 'blowerOvrd', 'extractOvrd', 'avionicsSmoke',
 ]);
@@ -159,6 +157,12 @@ export function handleSystemControl(s: SimState, control: SystemControl): void {
     case 'fuelLeft':
     case 'fuelRight':
     case 'fuelCenter':
+    case 'fuelL1':
+    case 'fuelL2':
+    case 'fuelR1':
+    case 'fuelR2':
+    case 'fuelC1':
+    case 'fuelC2':
     case 'xFeed':
       toggleFuelControl(s, control);
       break;
@@ -252,16 +256,25 @@ export function handleSystemControl(s: SimState, control: SystemControl): void {
       toggleEngineFire(s, 1);
       break;
     case 'eng1FireHandle':
-      pullEngineFireHandle(s, 0);
+      pushFireButton(s, 0);
       break;
     case 'eng2FireHandle':
-      pullEngineFireHandle(s, 1);
+      pushFireButton(s, 1);
       break;
     case 'apuFire':
       toggleApuFire(s);
       break;
     case 'apuFireHandle':
-      pullApuFireHandle(s);
+      pushFireButton(s, APU_LOOP);
+      break;
+    case 'eng1Agent1':
+    case 'eng1Agent2':
+    case 'eng2Agent1':
+    case 'eng2Agent2':
+      dischargeAgent(s, Number(control[3]) - 1, control.endsWith('1') ? 0 : 1);
+      break;
+    case 'apuAgent':
+      dischargeAgent(s, APU_LOOP, 0);
       break;
     case 'cargoFwdSmoke':
       toggleCargoSmoke(s, 'fwd');

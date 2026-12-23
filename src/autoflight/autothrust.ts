@@ -17,6 +17,23 @@ export function thrustRatingFromLever(lever: number): SimState['thrustRating'] {
   return 'IDLE';
 }
 
+/** Same lever angle to N1 law as the FADEC manual mode, detents excluded. */
+export function leverN1(s: SimState, lever: number): number {
+  const idle = idleN1(s.altFt);
+  return idle + clamp(lever, 0, 1) * (100 - idle);
+}
+
+/**
+ * N1 command of one engine. Manual: its own lever. A/THR active: the A/THR
+ * target, limited by a lever left below the CL detent.
+ */
+export function engineN1(s: SimState, result: AutothrustResult, lever: number): number {
+  const rating = thrustRatingFromLever(lever);
+  const manual = detentN1(s, rating) ?? leverN1(s, lever);
+  if (!s.athr || s.onGround) return result.mode === 'THR_IDLE' ? result.n1Target : manual;
+  return rating === 'IDLE' ? Math.min(result.n1Target, manual) : result.n1Target;
+}
+
 export class AutothrustController {
   private integral = 55;
   private initialized = false;
@@ -39,11 +56,10 @@ export class AutothrustController {
     }
 
     if (!s.athr || s.onGround) {
-      const leverN1 = idle + clamp(s.throttleLever, 0, 1) * (100 - idle);
       let mode: AthrMode = 'THR_LVR';
       if (s.thrustRating === 'TOGA' && !s.athr) mode = 'MAN_TOGA';
       else if (s.thrustRating === 'FLX' && !s.athr) mode = 'MAN_FLX';
-      return { mode, n1Target: detentN1(s) ?? leverN1 };
+      return { mode, n1Target: detentN1(s) ?? leverN1(s, Math.max(...s.throttleLevers)) };
     }
 
     let mode: AthrMode;

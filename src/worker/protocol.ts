@@ -22,14 +22,15 @@ export type SimCommand =
   | { type: 'trim'; direction: number }
   | {
       type: 'instructor';
-      action: 'schedule' | 'cancel' | 'clear' | 'icing' | 'weather';
+      action: 'schedule' | 'cancel' | 'clear' | 'icing' | 'fastAlign' | 'weather';
       failure?: FailureId;
       weather?: Partial<Weather>;
       trigger?: FailureTrigger;
       value?: number;
       id?: number;
     }
-  | { type: 'throttle'; value: number }
+  /** Both thrust levers, or only the one of `engine`. */
+  | { type: 'throttle'; value: number; engine?: 0 | 1 }
   | { type: 'fcu'; control: FcuControl; action: FcuAction; value?: number }
   | { type: 'toggle'; what: 'spdMach' | 'hdgTrk' | 'vsFpa' | 'fd' | 'ls' }
   | { type: 'ap'; button: ApButton }
