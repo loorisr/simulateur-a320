@@ -1,4 +1,4 @@
-import type { SimState } from '../core/bus';
+import { restoreState, type SimState } from '../core/bus';
 import type { Weather } from '../sim/weather';
 
 export interface ProgressSnapshot {
@@ -47,7 +47,7 @@ export function parseSnapshot(text: string): ProgressSnapshot {
   if (typeof snapshot.state !== 'object' || typeof snapshot.scenarioId !== 'string') {
     throw new Error('Corrupted progress file');
   }
-  return snapshot as ProgressSnapshot;
+  return { ...(snapshot as ProgressSnapshot), state: restoreState(snapshot.state) };
 }
 
 /** Reads a user-picked file into a validated snapshot. */

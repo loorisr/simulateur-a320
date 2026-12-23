@@ -48,6 +48,15 @@ export function vmoKt(altFt: number): number {
   return altFt > 25000 ? 320 : 350;
 }
 
+/** Flap limit speeds by lever position (0 is not limited by the flaps). */
+export const VFE_KT = [250, 230, 215, 200, 185];
+const VLE_KT = 280;
+
+/** VMAX: the lowest of VMO, VLE (gear down) and VFE (flaps out). */
+export function vmaxKt(s: SimState): number {
+  return Math.min(vmoKt(s.altFt), s.gearDown ? VLE_KT : Infinity, s.flaps > 0 ? VFE_KT[s.flaps] : Infinity);
+}
+
 export interface ManagedTarget {
   iasKt: number;
   mach: number;

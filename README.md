@@ -56,7 +56,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 2. **LOC jusqu’au seuil** : validité étendue au-delà du seuil et jusqu’au ROLL OUT.
 3. **Toucher** : AP, A/THR et modes ne sont plus coupés en autoland ; ROLL OUT, spoilers et freinage auto restent actifs.
 4. **Relief lissé** : altitude d’aéroport/piste interpolée, plus de saut de 390 ft en finale.
-5. **Vent au sol** : la vitesse sol, la trace et le roulage tiennent compte du vent.
+5. **Vent au sol** : la vitesse sol tient compte du vent dans l’axe ; les pneus retiennent la composante de travers (v6).
 6. **Mach sélecté** : M 0.78 n’est plus interprété comme 3 kt.
 7. **F / S** : ordre corrigé.
 8. **QNH** : la météo n’est plus modifiée par le QNH ; l’AP suit l’altitude barométrique.
@@ -64,7 +64,7 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 10. **Deux moteurs** : N1/N2/EGT/débit/poussée indépendants, consommation carburant, masse = ZFW + carburant, panne sèche.
 11. **UI** : MCDU, FCU et barre de commandes mémorisés ; la carte Leaflet est chargée en différé.
 
-**Tests : 186 tests passent**, dont :
+**Tests : 199 tests passent**, dont :
 - **20 ILS sans vent** : toucher entre −60 et −240 ft/min, écart < 5 m, 300–900 m après le seuil, arrêt sur piste.
 - **20 ILS × vent de face 30 kt, travers 20 kt, arrière 10 kt** : mêmes critères.
 - décollage, AP/NAV/ALT, moteurs/carburant, QNH, Mach, CAT 3, relief, vent au sol.
@@ -187,9 +187,21 @@ Les trois scénarios v1 restent disponibles, et un quatrième scénario **Avion 
 - **Carburant** : réservoir central consommé en premier (CTR TK MODE AUTO, pompes arrêtées becs sortis), le transfert automatique central → ailes de type A321 est supprimé ; panne fuite + détection **FOB + FU** vs FOB initial (FUEL LEAK).
 - **Freins** : 4 roues, échauffement par **énergie** (≈ 58 kJ/°C par frein, réparti par le freinage différentiel), refroidissement lent, pression des pneus selon la température, **fusibles** au-delà de 800 °C (WHEEL TYRE LO PR).
 - **Météo** : turbulence selon le preset, **givrage** dans les nuages entre −20 et +5 °C (accrétion sans antigivre voilure : traînée, VLS +10 %), **microrafale** (vent de face, descendant, puis arrière) avec W/S AHEAD et WINDSHEAR sur le PFD.
-- **Poste instructeur** (touche I / bouton IOS) : pannes déclenchées maintenant, à V1, à une altitude, à une IAS ou après un délai ; conditions givrantes forcées ; journal des événements ; débriefing (V/S et g au toucher, g min/max, inclinaison max, dépassement VMO) et **export CSV** de la trajectoire (échantillon toutes les 5 s).
+- **Poste instructeur** (touche I / bouton IOS) : pannes déclenchées maintenant, à V1, à une altitude, à une IAS ou après un délai ; conditions givrantes forcées ; journal des événements ; débriefing (V/S et g au toucher, g min/max, inclinaison max, dépassement VMO/VFE/VLE) et **export CSV** de la trajectoire (échantillon toutes les 5 s).
 - **Mode instructeur** (poste IOS) : onglet **WEATHER** pour changer la météo en vol (presets, vent sol et FL350, QNH, température, turbulence AUTO/légère/modérée/sévère, microburst) ; le nouveau QNH apparaît dans le METAR/ATIS, à l’équipage de recaler l’altimètre. Bouton **MONITOR** : un moniteur pédagogique remplace la plaque du glareshield et affiche l’étape suivante de la checklist ainsi que les écarts (survitesse, VLS, 250 kt sous FL100, inclinaison, assiette, approche non stabilisée sous 1 000 ft : train, volets, vitesse, taux de descente, LOC/G/S, vitesse de roulage).
 - Tests : `tests/realismV5.test.ts`.
+
+## Réalisme v6 — remise de gaz, accidents, roulage
+
+- **Remise de gaz** : TOGA arme l’A/THR, qui prend la main à la réduction de poussée (manettes ramenées sur CL). La vitesse cible est limitée à **VFE − 5** volets sortis. Réarmer `APPR` relance la phase d’approche.
+- **OVERSPEED** : l’alerte surveille VMO/MMO, **VFE** (volets) et **VLE** (train, 280 kt).
+- **Loi de montée** : en CLB/OP CLB, le taux de montée absorbe l’excès de poussée pour tenir la vitesse cible.
+- **Accidents** : au-delà de **2 000 ft/min** à l’impact, le vol s’arrête (bandeau CRASH) jusqu’au choix d’un scénario ou au chargement d’une sauvegarde. Un atterrissage **train rentré** détruit les moteurs et l’avion glisse sur le ventre, sans freins ni direction. Le levier de train est verrouillé au sol.
+- **Autobrake** : LO/MED/MAX freinent aussi après un toucher manuel. En **RTO**, manettes ramenées au ralenti au-dessus de 72 kt avec MAX = freinage immédiat. Les freins (B) ou une remise de poussée le déconnectent.
+- **Roulage** : plus de glissade par vent de travers, l’avion se réaligne sur sa trajectoire au toucher. Une **panne moteur** fait dévier l’avion vers le moteur en panne, à contrer au palonnier (A/D).
+- **Facteur de charge** : il inclut les ressources, les mises en descente et la turbulence, donc les g min/max du débriefing sont réels.
+- **Sauvegardes** : un fichier abîmé est refusé avec un message, et le vol en cours continue.
+- Tests : `tests/flightRealism.test.ts`.
 
 ## ECAM procédural et surveillance
 
@@ -268,7 +280,7 @@ Le cockpit est fonctionnel : overhead, auvent, PFD/ND, ECAM et piédestal. Le re
 - **Capacités FMA** : `CAT 1`, `CAT 3 SINGLE` (1 AP + A/THR), `CAT 3 DUAL` (2 AP + A/THR).
 - **Sécurité** : voyant rouge `AUTOLAND` sous 200 ft en cas de perte d’AP ou de signal.
 - **Annonces** : 1000, 500, MINIMUM, 100, 50, 40, 30, 20, RETARD, via synthèse vocale (bip de secours).
-- **Autobrake** : boutons `OFF / LO / MED / MAX` dans la barre inférieure.
+- **Autobrake** : boutons `OFF / LO / MED / MAX` dans la barre inférieure, actif aussi en atterrissage manuel et en accélération-arrêt (voir v6).
 
 ---
 
@@ -380,6 +392,7 @@ Le moteur de simulation est **indépendant du navigateur** (`src/sim/simulation.
 | LFBZ | 27 | 111.35 |
 
 Limites actuelles :
+- pas de relief hors des aéroports (sol à 0 ft) ni de détection de sortie de piste : se poser en douceur dans un champ n’est pas un accident ;
 - alertes ECAM : inventaire complet pour les systèmes simulés ; lois de vol simplifiées (modèle point-masse piloté en V/S : C*, THS et arrondi approchés, reconfiguration réduite aux cas principaux) ;
 - pages SD complètes visuellement, mais certaines valeurs restent simplifiées (synoptiques non interactifs) ;
 - page DOOR et glissières/EVAC simulées avec **vue d’évacuation animée 2D** ; pas de rendu 3D des toboggans ;

@@ -1684,6 +1684,16 @@ input:focus-visible {
   font-size: 13px;
 }
 
+.crash-banner {
+  margin: 8px 12px;
+  padding: 12px;
+  border: 1px solid var(--red);
+  border-radius: 6px;
+  color: var(--red);
+  font-family: var(--mono);
+  text-align: center;
+}
+
 /* ---------- RESPONSIVE ---------- */
 
 @media (max-width: 1500px) {

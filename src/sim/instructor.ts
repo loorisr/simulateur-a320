@@ -5,7 +5,7 @@
 
 import type { FailureId, FailureTrigger, SimState } from '../core/bus';
 import { handleSystemControl, type SystemControl } from '../systems';
-import { vmoKt } from '../fmgc/performance';
+import { vmaxKt } from '../fmgc/performance';
 import { isaAtAltitude } from './atmosphere';
 import { qcFromIas } from '../systems/airData';
 
@@ -165,7 +165,7 @@ function stepDebrief(s: SimState): void {
     d.maxG = Math.max(d.maxG, s.gLoad);
     d.minG = Math.min(d.minG, s.gLoad);
     d.maxBankDeg = Math.max(d.maxBankDeg, Math.abs(s.bankDeg));
-    d.maxOverspeedKt = Math.max(d.maxOverspeedKt, s.iasKt - vmoKt(s.altFt));
+    d.maxOverspeedKt = Math.max(d.maxOverspeedKt, s.iasKt - vmaxKt(s));
   }
   if (s.time - d.lastSampleT >= SAMPLE_PERIOD_S) {
     d.lastSampleT = s.time;

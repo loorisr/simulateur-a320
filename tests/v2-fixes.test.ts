@@ -92,8 +92,14 @@ describe('v1 → v2 fixes', () => {
     cross.windDirDeg = 90;
     cross.windKt = 20;
     stepFlightModel(cross, 1 / 60, { vsFpm: 0, bankDeg: 0, pitchInput: 0, rollInput: 0 });
-    expect(cross.trackTrueDeg).not.toBeCloseTo(cross.hdgTrueDeg, 0);
-    expect(Math.abs(cross.trackTrueDeg - cross.hdgTrueDeg)).toBeGreaterThan(8);
+    // The tyres hold the crosswind: the track stays on the heading, a headwind slows the aircraft.
+    expect(cross.trackTrueDeg).toBeCloseTo(cross.hdgTrueDeg, 3);
+    const head = createScenario('takeoff');
+    head.tasKt = 80;
+    head.windDirDeg = head.hdgTrueDeg;
+    head.windKt = 20;
+    stepFlightModel(head, 1 / 60, { vsFpm: 0, bankDeg: 0, pitchInput: 0, rollInput: 0 });
+    expect(still.gsKt - head.gsKt).toBeCloseTo(20, 0);
     expect(still.trackTrueDeg).toBeCloseTo(still.hdgTrueDeg, 3);
   });
 

@@ -620,6 +620,12 @@ export default function App() {
         </div>
       </header>
 
+      {state.crashed && (
+        <div className="crash-banner" role="alert">
+          CRASH — {state.crashed} · Choose a scenario or load a save to restart
+        </div>
+      )}
+
       <QuickOverhead
         state={state}
         send={send}
@@ -634,7 +640,7 @@ export default function App() {
           </div>
 
           <div className="glareshield-center">
-            <span className="glareshield-engraving">GLA RESHIELD · FCU / EFIS</span>
+            <span className="glareshield-engraving">GLARESHIELD · FCU / EFIS</span>
             <ScreenPower on={acPower} label="FCU — AC BUS OFF">
               <FCU
                 state={state}

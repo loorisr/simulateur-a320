@@ -1,7 +1,7 @@
 /** Pedagogical monitor: next procedure step and deviations from a stabilized flight. */
 
 import type { SimState } from '../core/bus';
-import { vappKt, vlsKt, vmoKt } from '../fmgc/performance';
+import { vappKt, vlsKt, vmaxKt } from '../fmgc/performance';
 import { CHECKLIST_GROUPS } from './checklist';
 
 export interface TutorAdvice {
@@ -29,9 +29,9 @@ export function tutorAdvice(s: SimState): TutorAdvice {
       d.push(`TAXI SPEED ${Math.round(s.gsKt)} KT — MAX 30`);
     }
   } else {
-    const vmo = vmoKt(s.altFt);
+    const vmax = vmaxKt(s);
     const vls = Math.round(vlsKt(s));
-    if (ias > vmo) d.push(`OVERSPEED — REDUCE BELOW ${vmo} KT`);
+    if (ias > vmax) d.push(`OVERSPEED — REDUCE BELOW ${vmax} KT`);
     else if (s.altFt < 10000 && ias > 260 && s.phase !== 'APPROACH') d.push('SPEED LIMIT 250 KT BELOW FL100');
     if (s.aglFt > 50 && ias < vls - 5) d.push(`SPEED LOW — VLS ${vls} KT`);
     if (Math.abs(s.bankDeg) > 33) d.push(`BANK ${Math.round(Math.abs(s.bankDeg))}° — MAX 33°`);

@@ -1,7 +1,7 @@
 /** Vertical state machine: ALT, V/S, CLB, DES, G/S, SRS. */
 
 import type { SimState, VertArmed, VertMode } from '../core/bus';
-import { clamp, fpaToFpm } from '../core/units';
+import { FT_TO_M, G0, KT_TO_MS, clamp, fpaToFpm } from '../core/units';
 import { vsForAltitudeCapture } from './controlLaws';
 import { stepAutolandVertical } from './autoland';
 import { activeWaypoint } from '../fmgc/flightPlan';
@@ -119,7 +119,12 @@ export function stepVerticalGuidance(s: SimState, targetIasKt: number): Vertical
         vsCmd = vsForAltitudeCapture(error, 1500);
         break;
       }
-      vsCmd = clamp(600 + (s.iasKt - targetIasKt) * 42, 200, 2600);
+      // Speed on elevator: climb at the rate that absorbs the excess thrust
+      // (speedTrendKt is an 8 s trend), corrected by the speed error.
+      const accelMs2 = (s.speedTrendKt / 8) * KT_TO_MS;
+      const energyFpm = s.vsFpm + ((s.tasKt * KT_TO_MS * accelMs2) / G0 / FT_TO_M) * 60;
+      const minFpm = clamp(energyFpm * 0.3, 200, 1500);
+      vsCmd = clamp(energyFpm + (s.iasKt - targetIasKt) * 42, minFpm, 5000);
       // Do not descend below the target altitude.
       if (vsCmd > 0 && alt + (vsCmd / 60) * 1.2 > altTarget) {
         vsCmd = Math.max(150, (altTarget - alt) * 8);

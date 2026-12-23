@@ -616,6 +616,8 @@ export interface SimState {
   throttleLever: number;
   thrustRating: 'IDLE' | 'CL' | 'FLX' | 'TOGA';
   onGround: boolean;
+  /** Reason of the accident; the simulation is frozen until a new scenario or a load. */
+  crashed: string | null;
   flaps: number; // 0, 1, 2, 3, 4 (FULL)
   gearDown: boolean;
   spoilers: number; // 0..1
@@ -1042,6 +1044,7 @@ export function createInitialState(): SimState {
     throttleLever: 0,
     thrustRating: 'IDLE',
     onGround: true,
+    crashed: null,
     flaps: 1,
     gearDown: true,
     spoilers: 0,
@@ -1217,6 +1220,40 @@ export function createInitialState(): SimState {
       messageAt: 0,
     },
   };
+}
+
+/** Fills the missing fields from the defaults; throws on a value of the wrong type. */
+function fillFrom<T>(defaults: T, value: unknown, path: string): T {
+  if (value === undefined) return defaults;
+  if (defaults === null) return value as T;
+  const bad = () => new Error(`Corrupted progress file (${path})`);
+  if (Array.isArray(defaults)) {
+    if (!Array.isArray(value) || value.length < defaults.length) throw bad();
+    return value.map((v, i) => (i < defaults.length ? fillFrom(defaults[i], v, `${path}[${i}]`) : v)) as T;
+  }
+  if (typeof defaults === 'object') {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) throw bad();
+    const source = value as Record<string, unknown>;
+    const out: Record<string, unknown> = { ...source };
+    for (const [key, def] of Object.entries(defaults)) out[key] = fillFrom(def, source[key], `${path}.${key}`);
+    return out as T;
+  }
+  // Labels, modes and nullable readings may legitimately be null; numbers and flags are checked by type.
+  if (value !== null && typeof value !== typeof defaults) throw bad();
+  if (typeof defaults === 'number' && !Number.isFinite(value)) throw bad();
+  return value as T;
+}
+
+/** Validates a saved state; fields added since an older save get their defaults. */
+export function restoreState(saved: unknown): SimState {
+  const defaults = createInitialState();
+  // The route is variable-length: its legs are checked below, not against the default route.
+  const s = fillFrom({ ...defaults, flightPlan: { ...defaults.flightPlan, legs: [] as FlightPlan['legs'] } }, saved, 'state');
+  if (!(saved as SimState | null)?.flightPlan?.legs) s.flightPlan = defaults.flightPlan;
+  for (const leg of [...s.flightPlan.legs, ...(s.secFlightPlan?.legs ?? [])]) {
+    if (!leg || !Number.isFinite(leg.lat) || !Number.isFinite(leg.lon)) throw new Error('Corrupted progress file (flight plan)');
+  }
+  return s;
 }
 
 export const FLAPS_LABELS = ['UP', '1', '2', '3', 'FULL'] as const;

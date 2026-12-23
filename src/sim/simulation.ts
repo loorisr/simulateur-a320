@@ -1,7 +1,7 @@
 /** Standalone simulation engine, usable in the Web Worker or without a browser. */
 
 
-import { alertMessage, createInitialState, mcduMessage, type SimState } from '../core/bus';
+import { alertMessage, mcduMessage, restoreState, type SimState } from '../core/bus';
 import { clamp, norm360, roundTo } from '../core/units';
 import { createScenario } from './scenarios';
 import type { SimCommand } from '../worker/protocol';
@@ -33,7 +33,9 @@ import {
   managedSpeed,
   targetSpeed as effectiveTargetSpeed,
   todDistanceNm,
+  VFE_KT,
   vlsKt,
+  vmaxKt,
   vmoKt,
   zeroFuelWeightKg,
 } from '../fmgc/performance';
@@ -59,6 +61,9 @@ import {
 } from '../navdata/database';
 import { findProcedure } from '../fmgc/procedures';
 
+
+/** Thrust lever position of the CL detent. */
+const CL_LEVER = 0.72;
 
 let state: SimState = createScenario('takeoff');
 let weather: Weather = {
@@ -197,7 +202,8 @@ function refreshTargets(): void {
   const target = effectiveTargetSpeed(state, managed);
   state.managedSpeedKt = Math.round(managed.iasKt);
   state.managedMach = Math.round(managed.mach * 1000) / 1000;
-  state.targetSpeedKt = Math.round(target.iasKt);
+  // With the flaps out the FMGC never targets more than VFE - 5.
+  state.targetSpeedKt = Math.round(state.flaps > 0 ? Math.min(target.iasKt, vmaxKt(state) - 5) : target.iasKt);
   state.targetMach = Math.round(target.mach * 1000) / 1000;
   state.targetIsMach = target.isMach;
 }
@@ -283,12 +289,28 @@ function autoTransitions(): void {
 
   if (!wasOnGround && state.onGround) {
     recordTouchdown(state, lastAirVsFpm, Math.max(lastAirG, 1 + Math.abs(lastAirVsFpm) / 1200));
+    if (state.crashed) {
+      state.ap1 = false;
+      state.ap2 = false;
+      state.apStatus = 'OFF';
+      state.athr = false;
+      state.throttleLever = 0;
+      state.autolandPhase = 'OFF';
+      state.autolandWarning = false;
+      state.phase = 'DONE';
+      state.alerts.stall = false;
+      logEvent(state, `CRASH — ${state.crashed}`);
+      message(`CRASH — ${state.crashed}`);
+      wasOnGround = true;
+      return;
+    }
     const autolandTouchdown =
       state.autolandPhase === 'LAND' ||
       state.autolandPhase === 'ALIGN' ||
       state.autolandPhase === 'FLARE' ||
       state.autolandPhase === 'ROLL_OUT';
     state.phase = 'DONE';
+    state.autobrakeActive = state.autobrake !== 'OFF' && state.gearDown;
     if (autolandTouchdown) {
       state.autolandPhase = 'ROLL_OUT';
       state.vertMode = 'ROLL_OUT';
@@ -297,7 +319,6 @@ function autoTransitions(): void {
       state.latArmed = null;
       state.autolandWarning = false;
       if (state.spoilerArmed) state.spoilers = 1;
-      state.autobrakeActive = state.autobrake !== 'OFF';
       message('ROLL OUT — AUTOMATIC BRAKING');
     } else {
       // Manual touchdown: the AP and A/THR disconnect.
@@ -313,7 +334,17 @@ function autoTransitions(): void {
       state.autolandPhase = 'OFF';
       if (state.spoilerArmed) state.spoilers = 1;
       syncManualToState();
-      message('TOUCHDOWN — BRAKE (B)');
+      message(
+        !state.gearDown
+          ? 'GEAR UP LANDING — ENGINES DESTROYED'
+          : state.autobrakeActive
+            ? `TOUCHDOWN — AUTOBRAKE ${state.autobrake}`
+            : 'TOUCHDOWN — BRAKE (B)',
+      );
+      if (!state.gearDown) {
+        alert('GEAR UP LANDING');
+        logEvent(state, 'GEAR UP LANDING');
+      }
     }
   }
 
@@ -324,6 +355,8 @@ function autoTransitions(): void {
     state.phase !== 'GO_AROUND'
   ) {
     state.vertMode = state.fcu.alt > state.altFt + 100 ? 'CLB' : 'ALT';
+    // Thrust reduction: with the A/THR armed the levers come back to CL.
+    if (state.athr && state.throttleLever > CL_LEVER) state.throttleLever = CL_LEVER;
     state.latMode = state.fcu.hdgManaged
       ? 'NAV'
       : state.fcu.hdgIsTrk
@@ -360,6 +393,7 @@ function autoTransitions(): void {
 }
 
 function step(dt: number): void {
+  if (state.crashed) return;
   state.time += dt;
   refreshTargets();
 
@@ -423,11 +457,15 @@ function step(dt: number): void {
     state.brake = clamp(brakeAxis, 0, 1);
     if (state.autolandPhase === 'ROLL_OUT') {
       steerInput = autolandGroundSteer(state);
-      const grip = runwayFriction(state.runwayCond);
-      const autoBrake = autobrakeBrake(state.autobrake, state.iasKt, grip);
-      state.autobrakeActive = autoBrake > 0;
-      state.brake = Math.max(state.brake, autoBrake);
-      if (state.iasKt < 5) state.brake = 1;
+    }
+    if (state.autobrakeActive && (brakeAxis > 0.1 || state.throttleLever > 0.1)) {
+      state.autobrakeActive = false;
+      message('AUTOBRAKE OFF — PILOT ACTION');
+    }
+    if (state.autobrakeActive) {
+      const autoBrake = autobrakeBrake(state.autobrake, state.iasKt, runwayFriction(state.runwayCond));
+      // Holds the aircraft once stopped, until the pilot takes over.
+      state.brake = Math.max(state.brake, state.iasKt < 5 ? 1 : autoBrake);
     }
     if (state.brake > 0.05) state.parkingBrake = false;
   }
@@ -582,7 +620,6 @@ function disconnectAp(reason = 'AP OFF'): void {
     state.vertArmed = null;
     state.latMode = null;
     state.latArmed = null;
-    state.autobrakeActive = false;
   }
   if (wasOn) {
     state.alerts.apOffAt = state.time;
@@ -602,6 +639,8 @@ function armApproach(): void {
     return;
   }
   state.fd = true;
+  // After a go-around, a new approach activates the approach phase again.
+  if (state.phase === 'CLIMB') state.phase = 'APPROACH';
   state.latArmed = 'LOC';
   state.vertArmed = 'GS';
   if (state.fcu.alt > 5000) state.fcu.alt = 3000;
@@ -794,6 +833,15 @@ function handleFcu(control: string, action: string): void {
   }
 }
 
+/** RTO: levers back to idle above 72 kt with MAX armed brakes at once. */
+function rejectTakeoff(): void {
+  if (state.phase !== 'TAKEOFF' || !state.onGround || state.iasKt < 72) return;
+  if (state.spoilerArmed) state.spoilers = 1;
+  if (state.autobrake !== 'MAX') return;
+  state.autobrakeActive = true;
+  message('REJECTED TAKEOFF — AUTOBRAKE MAX');
+}
+
 /** Slats on GREEN/BLUE, flaps on GREEN/YELLOW: one pair is enough to move. */
 function flapsHydOk(s: SimState): boolean {
   return greenOk(s) || yellowOk(s) || s.systems.hyd.blue.pressurePsi > 1450;
@@ -808,8 +856,7 @@ function handleConfig(action: string, autobrake?: import('../core/bus').Autobrak
         break;
       }
       if (s.flaps >= 4) break;
-      const vfe = [250, 230, 215, 200, 185];
-      if (s.iasKt > vfe[s.flaps + 1] + 10) {
+      if (s.iasKt > VFE_KT[s.flaps + 1] + 10) {
         message('VFE EXCEEDED — RETRACT FLAPS');
         break;
       }
@@ -828,6 +875,10 @@ function handleConfig(action: string, autobrake?: import('../core/bus').Autobrak
       break;
     }
     case 'gear': {
+      if (s.onGround) {
+        message('GEAR LEVER LOCKED ON GROUND');
+        break;
+      }
       // Retraction needs GREEN; extension falls back on gravity.
       if (s.gearDown && !greenOk(s)) {
         message('HYD G LO — GEAR RETRACTION UNAVAILABLE');
@@ -855,7 +906,10 @@ function handleConfig(action: string, autobrake?: import('../core/bus').Autobrak
       break;
     case 'parkingBrake':
       s.parkingBrake = !s.parkingBrake;
-      if (s.parkingBrake) s.brake = 0;
+      if (s.parkingBrake) {
+        s.brake = 0;
+        s.autobrakeActive = false;
+      }
       message(s.parkingBrake ? 'PARKING BRAKE ON' : 'PARKING BRAKE OFF');
       break;
     case 'reversers': {
@@ -872,6 +926,7 @@ function handleConfig(action: string, autobrake?: import('../core/bus').Autobrak
         s.athr = false;
         s.throttleLever = 0;
         message('REVERSERS DEPLOYED — DECELERATION');
+        rejectTakeoff();
       } else {
         message('REVERSERS STOWED');
       }
@@ -1289,7 +1344,9 @@ function handleAp(button: string): void {
         s.phase = 'GO_AROUND';
         s.throttleLever = 1;
         s.thrustRating = 'TOGA';
-        s.athr = false;
+        // The go-around arms the A/THR: it takes over at the thrust reduction.
+        s.athr = true;
+        s.fcu.spdManaged = true;
         s.fcu.alt = Math.max(5000, s.altFt + 3000);
         s.fcu.altManaged = false;
         s.vertMode = 'SRS';
@@ -1338,6 +1395,7 @@ function handleCommand(cmd: SimCommand): void {
     case 'throttle': {
       const value = clamp(cmd.value, 0, 1);
       const delta = Math.abs(value - state.throttleLever);
+      const toIdle = value < 0.1 && state.throttleLever >= 0.1;
       state.throttleLever = value;
       state.thrustRating = thrustRatingFromLever(value);
       if (state.athr && delta > 0.03 && value < 0.95) {
@@ -1345,6 +1403,7 @@ function handleCommand(cmd: SimCommand): void {
         state.alerts.athrOffAt = state.time;
         message('A/THR OFF — LEVERS');
       }
+      if (toIdle) rejectTakeoff();
       if (state.parkingBrake && value > 0.4) state.parkingBrake = false;
       if (state.onGround && state.reverserDeployed && value > 0.3) {
         // Forward thrust with reversers deployed stows them for safety.
@@ -1405,10 +1464,19 @@ function handleCommand(cmd: SimCommand): void {
       else if (cmd.action === 'timeScale') {
         state.timeScale = [1, 2, 4, 8].includes(cmd.value ?? 1) ? (cmd.value ?? 1) : 1;
       } else if (cmd.action === 'loadState') {
-        if (cmd.weather) weather = { ...weather, ...cmd.weather };
-        if (cmd.state) {
-          loadSimulationState(cmd.state as SimState);
-          message('PROGRESS LOADED');
+        const previous = { state, weather };
+        try {
+          if (cmd.weather) weather = { ...weather, ...cmd.weather };
+          if (cmd.state) {
+            loadSimulationState(cmd.state as SimState);
+            message('PROGRESS LOADED');
+          }
+        } catch {
+          // Corrupted file: the flight in progress goes on.
+          ({ state, weather } = previous);
+          resetTransientState();
+          syncManualToState();
+          message('LOAD FAILED — CORRUPTED FILE');
         }
       } else if (cmd.action === 'reset') {
         state = createScenario(cmd.scenarioId ?? 'takeoff');
@@ -1503,30 +1571,9 @@ export function resetSimulation(scenarioId = 'takeoff'): void {
   applySimCommand({ type: 'sim', action: 'reset', scenarioId });
 }
 
-/** Loads a state built by a scenario or a test bench. */
-/** Fills fields missing from older save files with the current defaults. */
-function withDefaults<T>(defaults: T, value: unknown): T {
-  if (value === undefined) return defaults;
-  if (
-    defaults === null ||
-    typeof defaults !== 'object' ||
-    Array.isArray(defaults) ||
-    value === null ||
-    typeof value !== 'object' ||
-    Array.isArray(value)
-  ) {
-    return value as T;
-  }
-  const out: Record<string, unknown> = { ...(value as Record<string, unknown>) };
-  for (const [key, def] of Object.entries(defaults as Record<string, unknown>)) {
-    out[key] = withDefaults(def, (value as Record<string, unknown>)[key]);
-  }
-  return out as T;
-}
-
+/** Loads a state built by a scenario, a test bench or a save file. Throws if it is corrupted. */
 export function loadSimulationState(next: SimState): void {
-  // Older saves: every field added since is filled from the defaults.
-  state = withDefaults(createInitialState(), next);
+  state = restoreState(next);
   resetTransientState();
   state.paused = false;
   refreshTargets();

@@ -4,7 +4,7 @@ import type { SimState } from '../core/bus';
 import { clamp, norm360 } from '../core/units';
 import { isaAtAltitude } from './atmosphere';
 import { windAt, type Weather } from './weather';
-import { vlsKt, vmoKt } from '../fmgc/performance';
+import { vlsKt, vmaxKt } from '../fmgc/performance';
 import { magneticVariationDeg } from '../core/geo';
 import { votedIasKt } from '../systems/airData';
 
@@ -43,6 +43,6 @@ export function updateAdirs(s: SimState, weather: Weather): void {
   s.alerts.speedLow = !s.onGround && adrIas < vls && adrIas > 20;
   // No aural stall warning in normal law (alpha protection).
   s.alerts.stall = !s.onGround && s.systems.fctl.law !== 'NORMAL' && s.iasKt < vls * 0.85;
-  s.alerts.overspeed = !s.onGround && (adrIas > vmoKt(s.altFt) + 4 || s.mach > 0.82);
+  s.alerts.overspeed = !s.onGround && (adrIas > vmaxKt(s) + 4 || s.mach > 0.82);
   clamp(s.vsFpm, -7000, 6000);
 }

@@ -10,8 +10,8 @@ import {
   FT_TO_M,
   G0,
   KT_TO_MS,
-  LB_TO_N,
   MS_TO_KT,
+  angleDiff,
   clamp,
   norm360,
   toDeg,
@@ -35,7 +35,12 @@ export const A320 = {
   spoilerDrag: 0.055,
   rollingFriction: 0.018,
   brakeMax: 0.38,
+  /** Fuselage sliding on the runway, gear up. */
+  bellyFriction: 0.4,
 };
+
+/** Above this sink rate the landing is an accident (hard landing alert from 1250 fpm). */
+export const CRASH_SINK_FPM = 2000;
 
 export interface FlightModelCommand {
   vsFpm: number;
@@ -106,8 +111,10 @@ function stepOnGround(
   const cd0 = A320.cd0 + A320.flapDrag[flaps] + (s.gearDown ? A320.gearDrag : 0);
   const drag = q * A320.wingAreaM2 * cd0;
   const thrust = s.engines[0].thrustN + s.engines[1].thrustN;
-  const rolling = s.parkingBrake ? weight * 0.5 : weight * A320.rollingFriction;
-  const brakeFactor = s.systems.hyd.brakePressurePsi > 500 ? 1 : 0.05;
+  const rolling = !s.gearDown
+    ? weight * A320.bellyFriction
+    : s.parkingBrake ? weight * 0.5 : weight * A320.rollingFriction;
+  const brakeFactor = !s.gearDown ? 0 : s.systems.hyd.brakePressurePsi > 500 ? 1 : 0.05;
   // Slippery runways and a failed/disconnected anti-skid degrade braking.
   const grip =
     runwayFriction(s.runwayCond) * (s.systems.hyd.antiSkid ? 1 : 0.75);
@@ -134,16 +141,21 @@ function stepOnGround(
   // Wind only acts once the aircraft is moving.
   const wind = windComponents({ directionDeg: s.windDirDeg, speedKt: s.windKt });
   const windFactor = clamp(s.tasKt / 50, 0, 1);
-  const east = s.tasKt * Math.sin(toRad(s.hdgTrueDeg)) + wind.east * windFactor;
-  const north = s.tasKt * Math.cos(toRad(s.hdgTrueDeg)) + wind.north * windFactor;
-  s.gsKt = Math.hypot(east, north);
-  s.trackTrueDeg = norm360(toDeg(Math.atan2(east, north)));
-  s.trackMagDeg = norm360(s.trackTrueDeg - s.magVarDeg);
+  // The tyres hold the crosswind: only the wind along the runway changes the ground speed.
+  const alongWind = wind.east * Math.sin(toRad(s.hdgTrueDeg)) + wind.north * Math.cos(toRad(s.hdgTrueDeg));
+  s.gsKt = Math.max(0, s.tasKt + alongWind * windFactor);
+  // Touchdown with a crab angle: the main gear swings the nose onto the track.
+  let slip = angleDiff(s.hdgTrueDeg, s.trackTrueDeg);
+  const decrab = slip * Math.min(1, dt / 0.4);
+  slip -= decrab;
+  s.hdgTrueDeg = norm360(s.hdgTrueDeg + decrab);
 
   // Ground steering: AP rollout has priority; otherwise the rudder pedals
   // (small nosewheel deflection) blend with the tiller (large deflection at
   // low speed). Pedals + brakes also give differential braking.
-  if (cmd.steerInput != null) {
+  if (!s.gearDown) {
+    // Sliding on the fuselage: no steering.
+  } else if (cmd.steerInput != null) {
     const steerRate =
       s.autolandPhase === 'ROLL_OUT'
         ? clamp(10 - s.tasKt * 0.03, 3, 10)
@@ -156,12 +168,20 @@ function stepOnGround(
     const tiller = clamp(cmd.tillerInput ?? 0, -1, 1);
     const tillerAuth = clamp(1 - s.tasKt / 60, 0, 1);
     const rudderRate = clamp(7 - s.tasKt * 0.035, 1.4, 7) * 0.35;
-    let yaw = rudder * rudderRate + tiller * 22 * tillerAuth;
+    // The rudder gains authority with the airspeed and holds an engine failure at V1.
+    const rudderAero = 0.65 * (s.tasKt / 145) ** 2;
+    let yaw = rudder * (rudderRate + rudderAero) + tiller * 22 * tillerAuth;
     if (s.brake > 0.1) yaw += rudder * s.brake * 9 * grip;
     if (Math.abs(yaw) > 0.03) {
       s.hdgTrueDeg = norm360(s.hdgTrueDeg + yaw * dt);
     }
   }
+
+  const thrustDiff = s.engines[0].thrustN - s.engines[1].thrustN;
+  const asymYaw = clamp(thrustDiff / 110000, -1, 1) * 0.9 * clamp(s.tasKt / 60, 0, 1);
+  s.hdgTrueDeg = norm360(s.hdgTrueDeg + asymYaw * dt);
+  s.trackTrueDeg = norm360(s.hdgTrueDeg + slip);
+  s.trackMagDeg = norm360(s.trackTrueDeg - s.magVarDeg);
 
   if (s.gsKt > 0.5) {
     const distNm = (s.gsKt * dt) / 3600;
@@ -173,7 +193,7 @@ function stepOnGround(
   // A nose-down mistrimmed THS needs a larger stick input to rotate.
   const vr = s.perf.vr;
   const mistrim = Math.max(0, thsForTakeoff(s.perf.cgPct) - s.thsDeg);
-  if (s.tasKt >= vr - 1 && cmd.vsFpm > 120 + mistrim * 250) {
+  if (s.gearDown && s.tasKt >= vr - 1 && cmd.vsFpm > 120 + mistrim * 250) {
     s.onGround = false;
     s.altFt = s.groundElevFt + 4;
     s.vsFpm = clamp(cmd.vsFpm, 500, 2200);
@@ -253,7 +273,9 @@ function stepInAir(
   // Alpha and displayed attitude, consistent with the required lift.
   const alphaRad = (cl - A320.flapCl0[flaps]) / 5.35;
   s.pitchDeg = clamp(gammaDeg + toDeg(alphaRad) + 0.4, -15, 35);
-  s.gLoad = clamp(1 / cosBank, 1, 2.6);
+  // Load factor: turn plus the vertical acceleration (pull-up, push-over).
+  const vertG = ((s.vsFpm - prevVs) * FT_TO_M) / 60 / Math.max(dt, 0.001) / G0;
+  s.gLoad += (clamp((1 + vertG) / cosBank, -1, 2.6) - s.gLoad) * Math.min(1, dt / 0.2);
 
   // Turn: w = g tan(phi) / V.
   const turnRateDeg = toDeg((G0 * Math.tan(toRad(s.bankDeg))) / tasMs);
@@ -289,6 +311,19 @@ function stepInAir(
     s.bankDeg = 0;
     s.aglFt = 0;
     if (s.spoilerArmed) s.spoilers = 1;
+    if (descentRate > CRASH_SINK_FPM) {
+      s.crashed = `IMPACT AT ${Math.round(descentRate)} FPM`;
+      s.tasKt = 0;
+      s.iasKt = 0;
+      s.gsKt = 0;
+    }
+    if (s.crashed || !s.gearDown) {
+      // Engines destroyed by the impact, or by the scrape on a gear-up landing.
+      for (const eng of s.engines) {
+        eng.running = false;
+        eng.failure = 'SEIZURE';
+      }
+    }
     if (descentRate > 1250) {
       s.alerts.hardLandingAt = s.time;
       s.alerts.message = 'HARD LANDING';

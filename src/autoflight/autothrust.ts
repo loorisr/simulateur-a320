@@ -48,6 +48,11 @@ export class AutothrustController {
 
     let mode: AthrMode;
     const vert = s.vertMode;
+    if (vert === 'SRS' && s.thrustRating === 'TOGA') {
+      // A/THR armed: the levers hold TOGA until the thrust reduction altitude.
+      this.integral = max;
+      return { mode: 'MAN_TOGA', n1Target: max };
+    }
     if (vert === 'CLB' || vert === 'OP_CLB' || vert === 'SRS') {
       mode = 'THR_CLB';
       const n1 = climbN1(s.altFt);

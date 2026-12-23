@@ -4,7 +4,7 @@
  */
 
 import type { SimState } from '../core/bus';
-import { clamp } from '../core/units';
+import { FT_TO_M, G0, clamp } from '../core/units';
 import type { Weather } from './weather';
 
 /** Turbulence intensity 0..1 per preset (convective cells, gusty wind). */
@@ -50,7 +50,9 @@ export function stepWeatherEffects(s: SimState, weather: Weather, dt: number): v
   const lowFactor = s.radioAltFt < 3000 ? 1 : s.altFt < 20000 ? 0.6 : 0.3;
   s.turbulence = s.onGround ? 0 : (weather.turbulence ?? TURBULENCE[preset] ?? 0) * lowFactor;
   if (s.turbulence > 0) {
-    s.vsFpm += gust(s.time, 1) * s.turbulence * 900 * dt;
+    const gustFpmPerS = gust(s.time, 1) * s.turbulence * 900;
+    s.vsFpm += gustFpmPerS * dt;
+    s.gLoad += (gustFpmPerS * FT_TO_M) / 60 / G0;
     s.bankDeg += gust(s.time, 7) * s.turbulence * 6 * dt;
     s.tasKt += gust(s.time, 3) * s.turbulence * 4 * dt;
   }
